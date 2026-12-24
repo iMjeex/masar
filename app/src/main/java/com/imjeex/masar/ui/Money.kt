@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -282,9 +283,11 @@ private fun DailyCard(d: Money.Daily, modifier: Modifier) = Card(modifier.testTa
 
 @Composable
 private fun Tile(title: String, sub: String, art: Int?, modifier: Modifier, onClick: () -> Unit) = Card(modifier.fillMaxHeight(), onClick, 14) {
+    // a narrow phone or large letters: the picture gives way to the words
+    val conf = LocalConfiguration.current; val side = if (conf.screenWidthDp / conf.fontScale < 345) 34.dp else 54.dp
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) { Text(title, style = t.titleMedium); Text(sub, style = t.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        if (art != null) Image(painterResource(art), null, Modifier.size(54.dp)) else Box(Modifier.size(54.dp).clip(CircleShape).background(moneyColor(1).copy(alpha = if (dark) .26f else .17f)), Alignment.Center) { Icon(Icons.HandCoins, null, Modifier.size(26.dp), tint = moneyInk(1)) }
+        if (art != null) Image(painterResource(art), null, Modifier.size(side)) else Box(Modifier.size(side).clip(CircleShape).background(moneyColor(1).copy(alpha = if (dark) .26f else .17f)), Alignment.Center) { Icon(Icons.HandCoins, null, Modifier.size(side / 2), tint = moneyInk(1)) }
     }
 }
 
