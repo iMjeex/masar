@@ -79,7 +79,8 @@ class LifeScreensTest {
         tapDown("review"); see("review_sheet"); type("review_good", "خلصت الدروس"); tapDown("later_مذاكرة إدارة"); until("next week") { l -> l.events.first { it.id == 5L }.day == day("2027-01-11") }; shot("e6_review"); tapDown("review_save"); gone("review_sheet"); until("reviewed") { it.review(day("2027-01-03"))?.good == "خلصت الدروس" }; aside(); rule.onNodeWithTag("look_back").performScrollTo(); shot("e7_reviewed"); tapDown("week_before"); shot("e8_before")
     }
     @Test fun aReminderSaysItsName() {
-        lived(); open("2027-01-05T18:00:00"); val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); fun last() = nm.allNotifications.last()
+        lived(); open("2027-01-05T18:00:00"); val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); 
+        fun last() = nm.allNotifications.last()
         now = ms("2027-01-05T18:30:01"); runBlocking { app.sayEvents(ms("2027-01-05T18:30:00")) }; assertEquals("موعد أسنان", shadowOf(last()).contentTitle.toString()); assertEquals("بعد 30 دقيقة، الساعة 7:00 م", shadowOf(last()).contentText.toString())
         now = ms("2027-01-05T18:59:02"); runBlocking { app.sayEvents(ms("2027-01-05T18:59:00")) }; assertEquals("one notice, not four", 1, nm.size()); assertEquals("بعد دقيقة، الساعة 7:00 م", shadowOf(last()).contentText.toString())
         now = ms("2027-01-05T19:20:00"); nm.setNotificationsEnabled(true); app.getSystemService(NotificationManager::class.java).cancelAll(); runBlocking { app.sayEvents(ms("2027-01-05T18:59:00")) }; assertEquals("too late is no news", 0, nm.size())
