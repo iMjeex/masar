@@ -59,7 +59,7 @@ fun rememberLiveClock(): LiveClock {
 private class Life(val modifier: Modifier, val now: () -> Float)
 @Composable
 private fun life(on: Boolean = true): Life {
-    val clock = LocalLive.current; var seen by remember { mutableStateOf(true) }; val active = on && seen
+    val clock = LocalLive.current; var seen by remember { mutableStateOf(false) }; val active = on && seen
     DisposableEffect(active) { if (active) clock.watchers++; onDispose { if (active) clock.watchers-- } }
     // a layer of its own, so its movement does not draw the card around it again
     return Life(Modifier.onVisibilityChanged(minFractionVisible = .01f) { seen = it }.graphicsLayer {}) { if (active) clock.seconds.floatValue else Snapshot.withoutReadObservation { clock.seconds.floatValue } }

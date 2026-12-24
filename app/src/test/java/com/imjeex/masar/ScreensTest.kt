@@ -96,7 +96,7 @@ class ScreensTest {
         now += 600_000; tapDown("pause"); until("paused") { it.prefs.run?.pausedLeft == 1200 }; shot("33_paused")
         now += 3_600_000; tapDown("resume"); until("goes on") { it.prefs.run?.let { r -> r.pausedLeft == null && r.left(now) == 1200 } == true }
         // the app is closed; the time runs out; the phone wakes the receiver
-        scene.close(); now += 1_200_000; runBlocking { assertNotNull(app.finishIfDue()); assertNull("only once", app.finishIfDue()) }
+        scene.close(); now += 1_200_000; val k = runBlocking { app.dao.sessionList().size }; runBlocking { app.finishIfDue(); app.finishIfDue(); assertEquals("only once", k + 1, app.dao.sessionList().size) }
         until("lit") { it.candles(d) == was + 1 && it.prefs.run == null && it.sessions.last().let { s -> s.seconds == 1800 && s.candle && s.day == d } }
         open(); tap("tab_LEARN"); see("start"); shot("34_lit")
         // stopped by hand: the time counts, the candle does not
@@ -127,6 +127,17 @@ class ScreensTest {
         now += 1_800_000; app.pauseSession(); until("a pause at zero finishes it") { it.prefs.run == null && it.candles(d) == was + 1 }
         app.startSession("إكسل", 600); until("runs") { it.prefs.run != null }; now += 60_000; app.pauseSession(); until("paused") { it.prefs.run?.pausedLeft == 540 }
         now += 24 * 3600_000L; app.resumeSession(); until("again") { it.prefs.run?.pausedLeft == null }; now += 540_000; runBlocking { app.rearm() }; until("counted on the day it was finished") { it.candles(d + 1) == 1 && it.prefs.run == null }
+    }
+
+    @Test fun whatTheSecondTestersFound() {
+        day("24T14:50:00", "52_before_three"); val d = Days.of(now, 900); rule.onNodeWithTag("date").assertTextEquals("الخميس 24 ديسمبر، ويومك للحين الأربعاء")
+        tapDown("mood_2"); until("mood") { it.mood(d)?.level == 2 }; tapDown("mood_2"); until("taken back") { it.mood(d) == null }
+        tap("tab_ME"); shot("53_me"); tapDown("set_money"); type("budget", "4000"); tap("money_save"); gone("money_sheet"); tapDown("set_learn"); tap("goal_minutes_more"); until("30") { it.prefs.sessionMinutes == 30 }
+        listOf("إكسل", "الدبلوم", "إنجليزي").forEach { tapDown("drop_$it"); if (it == "إكسل") shot("54_drop"); tap("yes"); until("dropped") { a -> it !in a.prefs.fields } }; back("learn_sheet"); shot("55_budget")
+        tap("tab_LEARN"); see("first_field"); shot("56_no_fields"); tapDown("first_field"); type("field_name", "تحليل"); tap("field_save"); gone("field_sheet"); tapDown("start"); until("runs for the new length") { it.prefs.run?.let { r -> r.field == "تحليل" && r.total == 1800 } == true }; shot("57_going"); app.stopSession(); until("over") { it.prefs.run == null }
+        tapDown("minutes_more"); tap("tab_ME"); tapDown("set_learn"); tap("goal_minutes_more"); until("35") { it.prefs.sessionMinutes == 35 }; tap("goal_minutes_more"); until("40") { it.prefs.sessionMinutes == 40 }; back("learn_sheet"); tap("tab_LEARN"); tapDown("start"); until("the setting counts again") { it.prefs.run?.total == 2400 }; app.stopSession()
+        val n = app.all.value.done.count { it.habitId == 2L }; tap("tab_HABITS"); tap("edit_2"); tapDown("habit_remove"); until("gone") { it.habits.none { h -> h.id == 2L } }; gone("habit_sheet"); shot("58_removed")
+        app.saveHabit(null, "قراءة", "book"); until("back with its days") { it.habits.any { h -> h.id == 2L } && it.habits.size == 5 }; assertEquals(n, app.all.value.daysOf(app.all.value.habits.first { it.id == 2L }))
     }
 
     private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }

@@ -69,14 +69,22 @@ private fun Start(all: All, app: App, wish: MutableState<String>, length: Mutabl
         Chip("مجال جديد", false, Modifier.testTag("new_field"), Icons.Plus) { adding = true }
     }
     Stepper("المدة", minutes, minutes(minutes), 5..180, 5, "minutes") { length.intValue = it }
-    var heard by remember { mutableStateOf(true) }; val owner = LocalLifecycleOwner.current
-    LaunchedEffect(Unit) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { heard = NotificationManagerCompat.from(ctx).areNotificationsEnabled() || (all.sessions.isEmpty() && Build.VERSION.SDK_INT >= 33) } }
-    if (!heard) TextButton({ runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) } }, Modifier.fillMaxWidth()) { Text("الإشعارات مقفلة، فما راح تسمع نهاية الجلسة وأنت برا التطبيق. اضغط وافتحها", style = t.bodySmall, color = c.error, textAlign = TextAlign.Center) }
-    MainButton("ابدأ", Modifier.fillMaxWidth().testTag("start"), Icons.Play, field.isNotEmpty()) {
+    if (all.sessions.isNotEmpty()) Unheard()     // before the first session he has not been asked yet
+    if (fields.isEmpty()) MainButton("أضف أول مجال", Modifier.fillMaxWidth().testTag("first_field"), Icons.Plus) { adding = true }
+    else MainButton("ابدأ", Modifier.fillMaxWidth().testTag("start"), Icons.Play, field.isNotEmpty()) {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
         app.startSession(field, minutes * 60)
     }
     if (adding) FieldSheet({ adding = false }) { n -> wish.value = n; app.write { prefs { p -> if (n in p.fields) p else p.copy(fields = p.fields + n) } } }
+}
+
+/** One line when the phone would keep the end of a session to itself. */
+@Composable
+private fun Unheard() {
+    val ctx = LocalContext.current; var heard by remember { mutableStateOf(true) }; val owner = LocalLifecycleOwner.current
+    // the wait: while the phone is still asking him, nothing is known
+    LaunchedEffect(Unit) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { delay(700); heard = NotificationManagerCompat.from(ctx).areNotificationsEnabled() } }
+    if (!heard) TextButton({ runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) } }, Modifier.fillMaxWidth()) { Text("الإشعارات مقفلة، فما راح تسمع نهاية الجلسة وأنت برا التطبيق. اضغط وافتحها", style = t.bodySmall, color = c.error, textAlign = TextAlign.Center) }
 }
 
 @Composable
@@ -105,8 +113,9 @@ private fun Going(r: Run, app: App) = Card(Modifier.fillMaxWidth()) {
         Text("${left / 60}:${(left % 60).toString().padStart(2, '0')}", Modifier.testTag("left"), style = t.displayLarge, color = c.onSurface, textAlign = TextAlign.Center)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
             if (paused) MainButton("كمّل", Modifier.weight(1f).testTag("resume"), Icons.Play) { app.resumeSession() } else MainButton("وقفة", Modifier.weight(1f).testTag("pause"), Icons.Pause) { app.pauseSession() }
-            QuietButton("خلّصها", Modifier.weight(1f).testTag("stop"), Icons.Square) { stopping = true }
+            QuietButton("أنهيها", Modifier.weight(1f).testTag("stop"), Icons.Square) { stopping = true }
         }
+        Unheard()
     }
-    if (stopping) Ask("تخلّص الجلسة الحين؟", if (r.total - left >= 60) "ينحسب لك ${time(r.total - left)} تعلّم. الشمعة تضوي لما تكمل الجلسة لآخرها." else "ما صار لها دقيقة، فما راح تنحسب.", "إيه، خلّصها", { stopping = false }, "كمّل الجلسة") { app.stopSession() }
+    if (stopping) Ask("تنهيها قبل وقتها؟", if (r.total - left >= 60) "ينحسب لك ${time(r.total - left)} تعلّم. الشمعة تضوي لما تكمل الجلسة لآخرها." else "ما صار لها دقيقة، فما راح تنحسب.", "إيه، أنهيها", { stopping = false }, "كمّل الجلسة") { app.stopSession() }
 }

@@ -38,8 +38,11 @@ class PhoneTest {
     @Test fun aa_theKeyboardDoesNotHideTheLine() {
         open(); find("عادات اليوم"); ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("زين").click(); Thread.sleep(1200)
         ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("سطر عن يومك (اختياري)").click(); Thread.sleep(2500); shot("07_keyboard")
-        val field = ui.wait(Until.findObject(By.focused(true)), 5000)!!.visibleBounds; val keys = ui.findObject(By.pkg("com.google.android.inputmethod.latin"))?.visibleBounds
-        if (keys != null) assertTrue("line $field under keyboard $keys", field.bottom <= keys.top + 8); ui.pressBack()
+        val field = ui.wait(Until.findObject(By.focused(true)), 5000)!!.visibleBounds; val keys = android.graphics.Rect()
+        ins.uiAutomation.apply { serviceInfo = serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS } }
+        ins.uiAutomation.windows.first { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }.getBoundsInScreen(keys)
+        val root = ui.findObject(By.res("com.google.android.inputmethod.latin", "keyboard_holder"))?.visibleBounds?.top ?: keys.top
+        assertTrue("a real keyboard: $keys", keys.height() > 400); assertTrue("line $field under keyboard $root", field.bottom <= root + 8); ui.pressBack()
     }
 
     @Test fun b_sessionEndsWhileAway() {
@@ -50,6 +53,6 @@ class PhoneTest {
         while (nm.activeNotifications.isEmpty() && Clock.now() < until) Thread.sleep(500)
         assertEquals("told once", 1, nm.activeNotifications.size)
         val s = runBlocking { app.dao.sessionList() }; assertEquals(1, s.size); assertTrue(s[0].candle && s[0].seconds == 62)
-        ui.openNotification(); find("ضوّت شمعة جديدة"); shot("05_notice"); find("ضوّت شمعة جديدة").click(); find("كل جلسة تخلصها تضوي شمعة"); Thread.sleep(1500); shot("06_lit")
+        ui.openNotification(); find("ضوّيت شمعة جديدة"); shot("05_notice"); find("ضوّيت شمعة جديدة").click(); find("كل جلسة تخلصها تضوي شمعة"); Thread.sleep(1500); shot("06_lit")
     }
 }
