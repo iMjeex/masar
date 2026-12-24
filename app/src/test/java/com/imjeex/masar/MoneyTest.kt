@@ -57,7 +57,8 @@ class MoneyTest {
     }
     @Test fun anInstalmentLeftUnpaidIsOwedTwice() {
         val loan = Plan(60, Due.DEBT, "قرض", 9_000_00, 0, 800_00); val m = base().copy(plans = listOf(loan), dues = listOf(Due(1, 100, Due.DEBT, 60, "قرض", 800_00, true)))
-        fun n(x: Money) = x.next(200, 0).map { it.name to it.amount }; assertEquals(listOf("قرض (من شهر فات)" to 800_00L, "قرض" to 800_00L), n(m)); assertEquals("paid is paid", listOf("قرض" to 800_00L), n(m.copy(dues = m.dues.map { it.copy(paidAt = 5) })))
+        fun n(x: Money) = x.next(200, 0).map { it.name to it.amount }
+        assertEquals(listOf("قرض (من شهر فات)" to 800_00L, "قرض" to 800_00L), n(m)); assertEquals("paid is paid", listOf("قرض" to 800_00L), n(m.copy(dues = m.dues.map { it.copy(paidAt = 5) })))
         val two = m.copy(dues = listOf(Due(1, 100, Due.DEBT, 60, "قرض", 800_00, true), Due(2, 100, Due.DEBT, 60, "قرض (من شهر فات)", 800_00, false))); assertEquals("two months late is one line", listOf("قرض (من شهر فات)" to 1_600_00L, "قرض" to 800_00L), n(two)); assertEquals(1_600_00L - 800_00, two.lateOf(loan, 100))
         assertEquals("never more than the debt", listOf("قرض (من شهر فات)" to 800_00L, "قرض" to 200_00L), n(m.copy(plans = listOf(loan.copy(target = 1_000_00))))); assertTrue("a goal is not a debt", m.copy(plans = listOf(loan.copy(kind = Due.GOAL)), dues = listOf(Due(1, 100, Due.GOAL, 60, "قرض", 800_00, true))).next(200, 0).none { it.late }); assertEquals("the late part is not an extra", 0, two.extras(two.month!!, loan).size)
     }
