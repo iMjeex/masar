@@ -59,7 +59,7 @@ class MoneyScreensTest {
     /** A month with a bit of everything, ten days old, and the one before it. */
     private fun lived() = runBlocking {
         val a = ms("2026-11-27T16:00:00"); val b = ms("2026-12-27T16:00:00"); val h = 3600_000L; val d = 24 * h
-        val cats = listOf("مطاعم" to "food", "بقالة" to "basket", "قهوة وشاهي" to "coffee", "السيارة" to "car", "اشتراكات جوال" to "phone", "مغسلة ملابس" to "shirt", "أخرى وعرضية" to "package").mapIndexed { i, (n, k) -> Category(i + 1L, n, k, i, i, example = i == 5) }     // as the first version had them; val car = Money.starterItems(cats[3]).mapIndexed { i, x -> x.copy(id = 40L + i) }
+        val cats = listOf("مطاعم" to "food", "بقالة" to "basket", "قهوة وشاهي" to "coffee", "السيارة" to "car", "اشتراكات جوال" to "phone", "مغسلة ملابس" to "shirt", "أخرى وعرضية" to "package").mapIndexed { i, (n, k) -> Category(i + 1L, n, k, i, i, example = i == 5) }; val car = Money.starterItems(cats[3]).mapIndexed { i, x -> x.copy(id = 40L + i) }
         app.dao.putMonths(listOf(Month(1, a, 3_500_00, java.time.LocalDate.of(2026, 12, 27).toEpochDay(), b), Month(2, b, 7_500_00, java.time.LocalDate.of(2027, 1, 27).toEpochDay())))
         app.dao.putCategories(cats); app.dao.putItems(car + Item(50, 3, "قهوة") + Item(51, 3, "شاهي"))
         app.dao.putPlans(listOf(Plan(60, Due.GOAL, "لابتوب", 5_000_00, 1_500_00, 500_00), Plan(61, Due.GOAL, "سفرة", 3_000_00, 0, 300_00), Plan(62, Due.DEBT, "قرض السيارة", 12_000_00, 6_000_00, 800_00)))
