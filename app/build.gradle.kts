@@ -26,6 +26,7 @@ android {
         isIncludeAndroidResources = true
         all {
             it.maxHeapSize = "3g"
+            it.testLogging { events("started", "passed", "failed") }
             it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware"
             it.systemProperties["roborazzi.test.record"] = "true"
         }

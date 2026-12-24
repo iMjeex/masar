@@ -18,14 +18,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 9.6.0, cache-read-only: false }
       - name: Build and test
-        run: VERSION_CODE=${{ github.run_number }} gradle --no-daemon --continue testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest 2>&1 | tee build.txt; exit ${PIPESTATUS[0]}
+        run: |
+          mkdir -p res; (sleep 540; for p in $(pgrep -f GradleWorkerMain); do jstack $p >> res/stuck.txt; kill $p; done) &     # a test that never ends says where it stands
+          VERSION_CODE=${{ github.run_number }} gradle --no-daemon --continue testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest 2>&1 | tee build.txt; exit ${PIPESTATUS[0]}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: masar-apk, path: app/build/outputs/apk/release/*.apk }
       - name: Results
         if: always()
         run: |
-          mkdir -p res; cp -r app/build/shots res/ 2>/dev/null || true; grep -E '^e: |^w: .*deprec|FAILED|error:|What went wrong|Exception' -A3 build.txt | head -150 > res/errors.txt || true
+          mkdir -p res; grep -E ' (STARTED|PASSED|FAILED)$' build.txt | tail -5 > res/last.txt; cp -r app/build/shots res/ 2>/dev/null || true; grep -E '^e: |^w: .*deprec|FAILED|error:|What went wrong|Exception' -A3 build.txt | head -150 > res/errors.txt || true
           python3 - <<'P' > res/tests.txt
           import glob, xml.etree.ElementTree as E
           for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
