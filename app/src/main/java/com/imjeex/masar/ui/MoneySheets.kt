@@ -117,8 +117,8 @@ fun PlanSheet(b: Money, p: Plan?, kind: Int, mo: Month, m: Moment, app: App, clo
 @Composable
 fun MoreSheet(b: Money, p: Plan, mo: Month, app: App, close: () -> Unit, say: Say) = Sheet(close, "more_sheet", if (p.kind == Due.GOAL) "أضف لـ«${p.name}»" else "سدد زيادة من ${p.name}") {
     var sum by rememberSaveable { mutableStateOf("") }; var saved by remember { mutableStateOf(false) }
-    val rest = (p.target - b.reached(p)).coerceAtLeast(0); val a = amount(sum); val over = a > rest
-    Text(if (over) "باقي ${money(rest)} بس ويكمل" else "ينقص من «آمن للصرف» وينضاف له.", Modifier.testTag("more_says"), style = t.bodyMedium, color = if (over) c.error else c.onSurfaceVariant); MoneyField(sum, { sum = it }, "كم؟", "more_amount", big = true)
+    val late = b.lateOf(p, mo.id); val rest = (p.target - b.reached(p) - late).coerceAtLeast(0); val a = amount(sum); val over = a > rest
+    Text(if (over) "باقي ${money(rest)} بس" + if (late > 0) "، غير ${money(late)} من الشهر اللي فات" else " ويكمل" else "ينقص من «آمن للصرف» وينضاف له.", Modifier.testTag("more_says"), style = t.bodyMedium, color = if (over) c.error else c.onSurfaceVariant); MoneyField(sum, { sum = it }, "كم؟", "more_amount", big = true)
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("more_save"), enabled = a > 0 && !over) { if (!saved) { saved = true; val e = Due(Ids.next(), mo.id, p.kind, p.id, p.name, a, false, Clock.now()); app.addToPlan(p, e); say("انضاف ${money(a)} لـ«${p.name}»", "تراجع") { app.dropExtra(p, e) }; close() } }
 }
 

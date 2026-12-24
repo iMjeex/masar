@@ -52,7 +52,10 @@ fun App.pay(d: Due) = change { m -> m.dues.firstOrNull { it.id == d.id }?.let { 
 /** This month's part set anew by what is left, unless it is paid. */
 private suspend fun App.setPart(p: Plan, month: Long, now: Boolean) {
     val m = moneyNow(); val mine = m.dues.filter { it.month == month && it.kind == p.kind && it.plan == p.id && it.monthly }; if (mine.any { it.paid }) return
-    mine.forEach { dao.dropDue(it.id) }; if (now) m.part(p, month)?.let { dao.putDues(listOf(it)) }
+    mine.forEach { dao.dropDue(it.id) }
+    // the debt itself was made smaller than what is late of it
+    val rest = (p.target - m.reached(p)).coerceAtLeast(0); if (m.lateOf(p, month) > rest) { m.dues.filter { it.month == month && it.plan == p.id && it.kind == p.kind && it.late && !it.paid }.forEach { if (rest > 0) dao.putDues(listOf(it.copy(amount = rest))) else dao.dropDue(it.id) }; return }
+    if (now) m.part(p, month)?.let { dao.putDues(listOf(it)) }
 }
 /** Saves a goal or a debt. [now]: its part is held from this salary too. */
 fun App.savePlan(p: Plan?, kind: Int, name: String, target: Long, start: Long, monthly: Long, now: Boolean = true) = change { m ->
@@ -108,9 +111,9 @@ fun moneyPages(m: Money): List<Page> {
     val kinds = listOf("فاتورة", "ادخار", "دين")
     return listOf(
         Page("المصاريف", listOf("التاريخ", "التصنيف", "البند", "الملاحظة", "المبلغ", "النوع", "شهر الراتب"), m.spends.sortedBy { it.at }.map { listOf(Moment(it.at), cat(it.category), m.everyItem.firstOrNull { i -> i.id == it.item }?.name, it.note.ifBlank { null }, Riyals(it.amount), if (it.amount < 0) "استرجاع" else "مصروف", label(it.month)) }),
-        Page("الالتزامات", listOf("شهر الراتب", "النوع", "الاسم", "المبلغ", "الحالة", "تاريخ الدفع"), m.dues.filter { it.month > 0 }.map { listOf(label(it.month), kinds[it.kind], it.name, Riyals(it.amount), if (it.paid) "مدفوع" else "ما اندفع", it.paidAt?.let(::Moment)) }),
+        Page("الالتزامات", listOf("شهر الراتب", "النوع", "الاسم", "المبلغ", "الحالة", "تاريخ الدفع"), m.dues.filter { it.month > 0 }.map { listOf(label(it.month), kinds[it.kind], it.name, Riyals(it.amount), if (it.paid) "مدفوع" else if (it.month == m.month?.id) "ما اندفع" else if (it.kind == Due.GOAL) "ما تم الادخار" else "انتقل للشهر اللي بعده", it.paidAt?.let(::Moment)) }),
         Page("الدخل", listOf("التاريخ", "المصدر", "المبلغ", "شهر الراتب"), (m.months.map { listOf(Moment(it.startedAt), "الراتب", Riyals(it.salary), label(it.id)) to it.startedAt } + m.incomes.map { listOf(Moment(it.at), it.source.ifBlank { "بدون مصدر" }, Riyals(it.amount), label(it.month)) to it.at }).sortedBy { it.second }.map { it.first }),
-        Page("الشهور", listOf("بداية الشهر", "نهايته", "الدخل", "الفواتير", "الادخار", "الديون", "المصاريف", "الباقي"), m.months.map { listOf(Moment(it.startedAt), it.closedAt?.let(::Moment), Riyals(m.income(it)), Riyals(m.held(it, Due.BILL)), Riyals(m.held(it, Due.GOAL)), Riyals(m.held(it, Due.DEBT)), Riyals(m.spent(it)), Riyals(m.free(it))) }),
+        Page("الشهور", listOf("بداية الشهر", "نهايته", "فائض من قبل", "الدخل", "الفواتير", "الادخار", "الديون", "المصاريف", "الباقي"), m.months.map { listOf(Moment(it.startedAt), it.closedAt?.let(::Moment), Riyals(m.carried(it)), Riyals(m.earned(it)), Riyals(m.held(it, Due.BILL)), Riyals(m.held(it, Due.GOAL)), Riyals(m.held(it, Due.DEBT)), Riyals(m.spent(it)), Riyals(m.free(it))) }),
         Page("الأهداف والديون", listOf("النوع", "الاسم", "المبلغ كامل", "وصلت", "الباقي", "كل شهر"), m.plans.map { listOf(if (it.kind == Due.GOAL) "هدف" else "دين", it.name, Riyals(it.target), Riyals(m.reached(it)), Riyals((it.target - m.reached(it)).coerceAtLeast(0)), Riyals(it.monthly)) }),
     )
 }

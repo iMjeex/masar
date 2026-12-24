@@ -28,6 +28,8 @@ data class Income(@PrimaryKey val id: Long, val month: Long, val amount: Long, v
 @Entity(tableName = "money_due", indices = [Index("month")])
 data class Due(@PrimaryKey val id: Long, val month: Long, val kind: Int, val plan: Long, val name: String, val amount: Long, val monthly: Boolean, val paidAt: Long? = null) {
     val paid get() = paidAt != null
+    /** Left unpaid in the month before, and owed again beside the new one. */
+    val late get() = name.endsWith(Money.LATE)
     companion object { const val BILL = 0; const val GOAL = 1; const val DEBT = 2 }
 }
 
@@ -59,18 +61,32 @@ data class Money(
     fun items(c: Category) = everyItem.filter { it.category == c.id && !it.hidden }
 
     fun incomesOf(m: Month) = incomes.filter { it.month == m.id }
-    fun income(m: Month) = m.salary + incomesOf(m).sumOf { it.amount }
+    /** What each month began with from the one before it: what was in hand when that one was closed. An overspent month passes nothing on. */
+    private val carry: Map<Long, Long> by lazy {
+        val more = incomes.groupBy { it.month }; val paid = dues.filter { it.paid }.groupBy { it.month }; val out = spends.groupBy { it.month }; var hand = 0L
+        months.associate { m -> val from = hand; hand = (from + m.salary + more[m.id].orEmpty().sumOf { it.amount } - paid[m.id].orEmpty().sumOf { it.amount } - out[m.id].orEmpty().sumOf { it.amount }).coerceAtLeast(0); m.id to from }
+    }
+    fun carried(m: Month): Long = carry[m.id] ?: 0
+    fun before(m: Month): Month? = months.getOrNull(months.indexOfFirst { it.id == m.id } - 1)
+    fun earned(m: Month) = m.salary + incomesOf(m).sumOf { it.amount }
+    fun income(m: Month) = carried(m) + earned(m)
+    /** Really with him now: what is held for unpaid bills is still in it. This is what goes on to the next month, and those bills go with it. */
+    fun inHand(m: Month) = income(m) - duesOf(m).filter { it.paid }.sumOf { it.amount } - spent(m)
     fun duesOf(m: Month) = dues.filter { it.month == m.id }
     /** Bills that begin with the next salary; nothing is held for them yet. */
     fun waiting(m: Month) = dues.filter { it.month == -m.id }
     /** Put into a goal or a debt beside the month's part. */
-    fun extras(m: Month, p: Plan) = duesOf(m).filter { it.kind == p.kind && it.plan == p.id && !it.monthly }
-    fun held(m: Month, kind: Int) = duesOf(m).filter { it.kind == kind }.sumOf { it.amount }
+    fun extras(m: Month, p: Plan) = duesOf(m).filter { it.kind == p.kind && it.plan == p.id && !it.monthly && !it.late }
+    /** What is still owed of a debt from the month before. */
+    fun lateOf(p: Plan, month: Long) = dues.filter { it.month == month && it.kind == p.kind && it.plan == p.id && it.late && !it.paid }.sumOf { it.amount }
+    /** What a month counts: all it owes while it is open; once closed only what was paid, since the rest went on to the next. */
+    fun counted(m: Month) = duesOf(m).filter { it.paid || m.closedAt == null }
+    fun held(m: Month, kind: Int) = counted(m).filter { it.kind == kind }.sumOf { it.amount }
     fun spendsOf(m: Month) = spends.filter { it.month == m.id }
     fun spent(m: Month) = spendsOf(m).sumOf { it.amount }
 
     /** Safe to spend until the salary: what came in, less every bill, saving and instalment of the month (paid or not), less what was spent. */
-    fun free(m: Month) = income(m) - duesOf(m).sumOf { it.amount } - spent(m)
+    fun free(m: Month) = income(m) - counted(m).sumOf { it.amount } - spent(m)
 
     /** Days until the salary, today among them. */
     fun daysLeft(m: Month, today: Long): Int = (m.nextPay - today).toInt().coerceAtLeast(1)
@@ -122,15 +138,18 @@ data class Money(
     fun billIn(m: Month, words: String): Due? { val said = QuickAdd.same(words).split(' '); return duesOf(m).filter { it.kind == Due.BILL }.firstOrNull { d -> QuickAdd.same(d.name.removeSuffix(LATE)).split(' ').filter { it != "فاتوره" && it.isNotEmpty() }.let { it.isNotEmpty() && said.containsAll(it) } } }
     fun nameOf(category: Long, item: Long): String = everyItem.firstOrNull { it.id == item }?.name ?: everyCategory.firstOrNull { it.id == category }?.name.orEmpty()
 
-    /** What a new salary brings with it: the monthly bills again, those left unpaid as late, and the month's part of every goal and debt. */
+    /** What a new salary brings with it: the monthly bills again, those left unpaid as late, the month's part of every goal and debt, and beside it the instalments left unpaid. */
     fun next(id: Long, now: Long): List<Due> {
         val old = month ?: months.lastOrNull(); val bills = old?.let(::duesOf).orEmpty().filter { it.kind == Due.BILL }
         return bills.filter { !it.paid }.map { it.copy(id = Ids.next(), month = id, name = it.name.removeSuffix(LATE) + LATE, monthly = false) } +
             (bills.filter { it.monthly } + old?.let(::waiting).orEmpty()).map { it.copy(id = Ids.next(), month = id, paidAt = null) } +
-            plans.filter { !it.hidden }.mapNotNull { part(it, id) }
+            plans.filter { !it.hidden }.flatMap { p ->
+                val owed = if (p.kind != Due.DEBT || old == null) 0 else minOf(duesOf(old).filter { it.kind == Due.DEBT && it.plan == p.id && !it.paid }.sumOf { it.amount }, p.target - reached(p)).coerceAtLeast(0)
+                listOfNotNull(if (owed > 0) Due(Ids.next(), id, p.kind, p.id, p.name + LATE, owed, false) else null, part(p, id, owed))
+            }
     }
     /** This month's part of a plan, or null when nothing is left or nothing is set. */
-    fun part(p: Plan, month: Long): Due? { val a = minOf(p.monthly, p.target - reached(p)); return if (a <= 0) null else Due(Ids.next(), month, p.kind, p.id, p.name, a, true) }
+    fun part(p: Plan, month: Long, late: Long = lateOf(p, month)): Due? { val a = minOf(p.monthly, p.target - reached(p) - late); return if (a <= 0) null else Due(Ids.next(), month, p.kind, p.id, p.name, a, true) }
 
     companion object {
         const val LATE = " (من شهر فات)"

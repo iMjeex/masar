@@ -27,6 +27,8 @@ object Days {
     private val months = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
     fun date(ms: Long): String = Instant.ofEpochMilli(ms).atZone(Clock.zone).let { "${names[it.dayOfWeek.value - 1]} ${it.dayOfMonth} ${months[it.monthValue - 1]}" }
     fun dayDate(day: Long): String = LocalDate.ofEpochDay(day).let { "${names[it.dayOfWeek.value - 1]} ${it.dayOfMonth} ${months[it.monthValue - 1]}" }
+    /** The month whose salary runs until [nextPay]: until 27 January it is "ديسمبر", also when it came a little early or late. */
+    fun salaryMonth(nextPay: Long): String = months[LocalDate.ofEpochDay(nextPay).minusMonths(1).monthValue - 1]
     fun weekday(day: Long): String = names[LocalDate.ofEpochDay(day).dayOfWeek.value - 1]
     /** One letter for the row of days: ح ن ث ر خ ج س. */
     fun letter(day: Long): String = listOf("ن", "ث", "ر", "خ", "ج", "س", "ح")[LocalDate.ofEpochDay(day).dayOfWeek.value - 1]
