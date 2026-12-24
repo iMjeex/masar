@@ -72,7 +72,7 @@ fun PlansPage(b: Money, mo: Month, kind: Int, app: App, back: () -> Unit, open: 
             val got = b.reached(p); val rest = (p.target - got).coerceAtLeast(0); val due = b.duesOf(mo).firstOrNull { it.kind == kind && it.plan == p.id && it.monthly }
             Card(Modifier.fillMaxWidth().testTag("plan_${p.name}")) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Image(painterResource(if (goal) jar(b.share(p)) else R.drawable.money_rope), null, Modifier.size(84.dp))
+                    Image(painterResource(if (goal) jar(b.share(p)) else chain(b.share(p))), null, Modifier.size(84.dp))
                     Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) { CardTitle(p.name, Modifier.weight(1f)); IconButton({ open(MoneySheet.EditPlan(p, kind)) }, Modifier.testTag("edit_plan_${p.name}")) { Icon(Icons.Pencil, "عدّل ${p.name}", Modifier.size(19.dp), tint = c.onSurfaceVariant) } }
                         Text((if (goal) "وفّرت " else "سددت ") + "${money(got)} من ${money(p.target)}", Modifier.testTag("got_${p.name}"), style = t.bodyMedium, color = c.onSurfaceVariant); Bar(b.share(p))
@@ -85,7 +85,7 @@ fun PlansPage(b: Money, mo: Month, kind: Int, app: App, back: () -> Unit, open: 
                 }
             }
         }
-        if (l.isEmpty()) item { Card(Modifier.fillMaxWidth(), pad = 24) { Image(painterResource(if (goal) R.drawable.jar_0 else R.drawable.money_rope), null, Modifier.size(120.dp).align(Alignment.CenterHorizontally)) } }
+        if (l.isEmpty()) item { Card(Modifier.fillMaxWidth(), pad = 24) { Image(painterResource(if (goal) R.drawable.jar_0 else R.drawable.chain_2), null, Modifier.size(120.dp).align(Alignment.CenterHorizontally)) } }
         item { QuietButton(if (goal) "أضف هدف" else "أضف دين", Modifier.fillMaxWidth().testTag("add_plan"), Icons.Plus) { open(MoneySheet.EditPlan(null, kind)) } }
     }
 }

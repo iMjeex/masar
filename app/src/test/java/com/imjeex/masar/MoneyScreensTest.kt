@@ -1,0 +1,128 @@
+package com.imjeex.masar
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.database.sqlite.SQLiteDatabase
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.imjeex.masar.data.*
+import com.imjeex.masar.logic.Clock
+import com.imjeex.masar.logic.Days
+import com.imjeex.masar.scene.Art
+import com.imjeex.masar.ui.Live
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDateTime
+import java.util.TimeZone
+
+/** The money pages, used as he would use them. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ar-w393dp-h852dp-xhdpi")
+@OptIn(ExperimentalRoborazziApi::class)
+class MoneyScreensTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private lateinit var scene: ActivityScenario<MainActivity>
+    private val app get() = ApplicationProvider.getApplicationContext<App>()
+    private var now = 0L
+    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
+    @After fun after() { if (::scene.isInitialized) scene.close(); app.db.close() }
+    private fun ms(s: String) = LocalDateTime.parse(s).atZone(Clock.zone).toInstant().toEpochMilli()
+    private fun see(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } }
+    private fun gone(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isEmpty() } }
+    private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
+    private fun tapDown(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performClick(); rule.waitForIdle() }
+    private fun find(list: String, tag: String) { see(list); rule.onNodeWithTag(list).performScrollToNode(hasTestTag(tag)); rule.waitForIdle() }
+    private fun type(tag: String, s: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performTextReplacement(s); rule.waitForIdle() }
+    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(250); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
+    private fun until(what: String, f: (Money) -> Boolean) { try { rule.waitUntil(10_000) { f(app.all.value.money) } } catch (e: Throwable) { throw AssertionError("$what: ${app.all.value.money}", e) }; rule.waitForIdle() }
+    private fun down(tag: String, by: Float) { rule.onNodeWithTag(tag).performTouchInput { swipeUp(startY = height * .8f, endY = height * (.8f - by)) }; rule.waitForIdle() }
+    private fun text(tag: String, s: String) = rule.onAllNodesWithTag(tag, true).onFirst().assertTextEquals(s)
+    private fun open(at: String, look: Int = 0) { now = ms(at); runBlocking { app.dao.putSettings(Prefs(true, "مجيد", 900, 900, salary = 7500, look = look).rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); tap("tab_MONEY") }
+    private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
+
+    /** A month with a bit of everything, ten days old, and the one before it. */
+    private fun lived() = runBlocking {
+        val a = ms("2026-11-27T16:00:00"); val b = ms("2026-12-27T16:00:00"); val h = 3600_000L; val d = 24 * h
+        val cats = Money.starterCategories().mapIndexed { i, c -> c.copy(id = i + 1L, example = i == 5) }; val car = Money.starterItems(cats[3]).mapIndexed { i, x -> x.copy(id = 40L + i) }
+        app.dao.putMonths(listOf(Month(1, a, 7_500_00, 0, b), Month(2, b, 7_500_00, java.time.LocalDate.of(2027, 1, 27).toEpochDay())))
+        app.dao.putCategories(cats); app.dao.putItems(car + Item(50, 3, "قهوة") + Item(51, 3, "شاهي"))
+        app.dao.putPlans(listOf(Plan(60, Due.GOAL, "لابتوب", 5_000_00, 1_500_00, 500_00), Plan(61, Due.GOAL, "سفرة", 3_000_00, 0, 300_00), Plan(62, Due.DEBT, "قرض السيارة", 12_000_00, 6_000_00, 800_00)))
+        app.dao.putDues(listOf(Due(70, 1, Due.BILL, 0, "إيجار", 1_800_00, true, a + d), Due(71, 1, Due.GOAL, 60, "لابتوب", 500_00, true, a + d), Due(72, 2, Due.BILL, 0, "إيجار", 1_800_00, true, b + d), Due(73, 2, Due.BILL, 0, "فاتورة زين", 349_00, true), Due(74, 2, Due.BILL, 0, "تمارا", 220_00, false), Due(75, 2, Due.GOAL, 60, "لابتوب", 500_00, true, b + d), Due(76, 2, Due.GOAL, 61, "سفرة", 300_00, true), Due(77, 2, Due.DEBT, 62, "قرض السيارة", 800_00, true)))
+        app.dao.putIncomes(listOf(Income(80, 2, 450_00, "أرباح أسهم", b + 2 * d), Income(81, 1, 200_00, "أرباح أسهم", a + 2 * d)))
+        app.dao.putSpends((0..8).flatMap { listOf(Spend(100L + it, 2, 3, 50, 15_00, b + it * d + 3 * h, "قهوة"), Spend(200L + it, 2, 1, 0, 32_00 + it * 100L, b + it * d + 5 * h)) } + listOf(Spend(300, 2, 4, 40, 90_00, b + 2 * d), Spend(301, 2, 4, 41, 35_00, b + 4 * d), Spend(302, 2, 2, 0, 210_00, b + d, "مقاضي"), Spend(303, 2, 3, 51, 24_00, b + 3 * d), Spend(304, 2, 7, 0, 120_00, b + 5 * d, "أمازون"), Spend(305, 2, 7, 0, -60_00, b + 6 * d, "أمازون"), Spend(400, 1, 3, 50, 40_00, a + 2 * d), Spend(401, 1, 1, 0, 700_00, a + 9 * d)))
+        app.all.first { it.money.spends.size == 27 && it.money.plans.size == 3 && it.money.months.size == 2 && it.money.dues.size == 8 && it.money.everyItem.size == 7 }
+    }
+
+    @Test fun theFirstSalary() {
+        open("2026-12-24T20:00:00"); see("money_start"); shot("80_start"); text("salary_amount", "كم نزل راتبك؟", ); tapDown("extra_add"); type("extra_0", "٥٠٠"); type("extra_name_0", "بيع"); shot("80b_extra"); tapDown("month_start"); see("money")
+        until("begun") { m -> m.month?.let { it.salary == 7_500_00L && it.nextPay == java.time.LocalDate.of(2026, 12, 27).toEpochDay() && m.income(it) == 8_000_00L } == true && m.categories.size == 7 && m.everyItem.size == 5 }; shot("81_empty"); text("free", "8,000")
+        down("money", .6f); shot("81b_empty_down")
+        type("quick", "قهوة 15 وبنزين 50"); see("read_1"); text("place_0", "قهوة وشاهي"); text("place_1", "بنزين"); rule.onNodeWithTag("quick").performScrollTo(); shot("82_quick"); tapDown("quick_save"); until("two spends") { m -> m.spends.map { it.amount to it.note } == listOf(15_00L to "قهوة", 50_00L to "بنزين") && m.categories.count { !it.example } == 2 }; text("free", "7,935")
+        type("quick", "قهوة 15"); tap("read_0"); see("place_sheet"); shot("83_place"); tapDown("place_مطاعم"); gone("place_sheet"); text("place_0", "مطاعم"); tapDown("quick_save"); until("moved") { it.spends.last().category == it.categories.first { c -> c.name == "مطاعم" }.id }
+        type("quick", "قهوة 20"); text("place_0", "مطاعم")     // as he put it the last time
+    }
+    @Test fun billsGoalsDebts() {
+        open("2026-12-27T16:30:00"); tapDown("month_start"); see("money"); until("next month's salary") { it.month?.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() }
+        val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); assertNull("nothing to remind of", alarm.nextScheduledAlarm)
+        tapDown("go_bills"); see("bills"); tap("add_bill"); type("bill_name", "إيجار"); type("bill_amount", "1800"); shot("84_bill"); tapDown("bill_save"); gone("bill_sheet"); tap("add_bill"); type("bill_name", "زين"); type("bill_amount", "349.50"); tapDown("bill_once"); tapDown("bill_save"); gone("bill_sheet")
+        until("held") { m -> m.free(m.month!!) == (7500 - 1800) * 100L - 349_50 }; rule.waitUntil(5000) { alarm.nextScheduledAlarm != null }; assertEquals("at his waking time tomorrow", ms("2026-12-28T15:00:00"), alarm.nextScheduledAlarm!!.triggerAtMs)
+        tap("pay_إيجار"); until("paid, and still held") { m -> m.dues.first { it.name == "إيجار" }.paid && m.free(m.month!!) == (7500 - 1800) * 100L - 349_50 }; shot("85_bills")
+        now = ms("2026-12-28T15:00:00"); runBlocking { app.sayUnpaid(); app.remind() }; val n = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.last(); assertEquals("زين", shadowOf(n).contentText.toString()); assertFalse("no amounts on a locked screen", n.extras.toString().contains("349")); assertEquals(ms("2026-12-29T15:00:00"), alarm.nextScheduledAlarm!!.triggerAtMs)
+        tap("pay_زين"); rule.waitUntil(5000) { alarm.nextScheduledAlarm == null }; tap("money_back"); see("money")
+        tapDown("go_goals"); see("goals"); shot("86_no_goals"); tap("add_plan"); type("plan_name", "لابتوب"); type("plan_target", "3000"); type("plan_monthly", "500"); type("plan_start", "1000"); shot("87_goal"); tapDown("plan_save"); gone("plan_sheet"); until("a part of the month") { m -> m.dues.any { it.kind == Due.GOAL && it.amount == 500_00L } && m.reached(m.plans[0]) == 1_000_00L }
+        tap("part_لابتوب"); until("put in") { it.reached(it.plans[0]) == 1_500_00L }; tap("more_لابتوب"); type("more_amount", "1500"); tapDown("more_save"); gone("more_sheet"); until("full") { it.share(it.plans[0]) == 1f }; shot("88_goal_full")
+        tap("money_back"); tapDown("go_debts"); tap("add_plan"); type("plan_name", "قرض"); type("plan_target", "9000"); type("plan_monthly", "700"); tapDown("plan_save"); gone("plan_sheet"); until("debt") { m -> m.dues.any { it.kind == Due.DEBT && it.amount == 700_00L } }
+        tap("edit_plan_قرض"); type("plan_monthly", "900"); tapDown("plan_save"); gone("plan_sheet"); until("its part follows") { m -> m.dues.filter { it.kind == Due.DEBT }.map { it.amount } == listOf(900_00L) }; tap("edit_plan_قرض"); tapDown("plan_remove"); tap("yes"); until("gone and free again") { m -> m.dues.none { it.kind == Due.DEBT } && m.plansOf(Due.DEBT).isEmpty() }
+    }
+    @Test fun aLivedMonth() {
+        lived(); open("2027-01-05T17:00:00"); see("money"); shot("90_home"); val b = app.all.value.money; val mo = b.month!!; text("free", money(b.free(mo))); assertEquals(7_950_00 - 1_800_00 - 349_00 - 220_00 - 500_00 - 300_00 - 800_00 - b.spent(mo), b.free(mo))
+        tap("safe"); see("line_bills"); shot("91_how"); tap("safe"); down("money", .5f); shot("92_home_2"); down("money", .7f); shot("93_home_3"); down("money", .7f); shot("94_home_4")
+        rule.onNodeWithTag("money").performTouchInput { swipeDown(startY = height * .1f, endY = height * .95f) }; rule.waitForIdle(); tapDown("go_bills"); see("bills"); shot("95_bills"); tap("money_back"); tapDown("go_goals"); see("goals"); shot("96_goals"); tap("money_back"); tapDown("go_debts"); see("debts"); shot("97_debts"); tap("money_back"); tapDown("go_incomes"); see("incomes"); shot("98_incomes"); tap("edit_month"); see("month_sheet"); shot("98b_month"); type("salary_edit", "8000"); tapDown("month_save"); gone("month_sheet"); until("salary") { it.month?.salary == 8_000_00L }
+        tap("money_back"); tapDown("go_months"); see("months"); shot("99_months")
+    }
+    @Test fun spendingInItsPlaces() {
+        lived(); open("2027-01-05T17:00:00"); tapDown("go_spends"); see("spends"); shot("a0_spends"); tap("open_السيارة"); see("item_بنزين"); shot("a1_items"); val was = app.all.value.money.let { it.free(it.month!!) }
+        tap("item_بنزين"); see("put_sheet"); type("put_amount", "60"); type("put_note", "فل"); shot("a2_put"); tapDown("put_save"); gone("put_sheet"); until("spent") { m -> m.free(m.month!!) == was - 60_00 && m.spends.last().let { it.item == 40L && it.note == "فل" } }
+        tap("plus_أخرى وعرضية"); tap("put_back"); type("put_amount", "100"); rule.onNodeWithTag("put_save").assertIsNotEnabled(); shot("a3_too_much"); type("put_amount", "20"); tapDown("put_save"); gone("put_sheet"); until("came back") { m -> m.free(m.month!!) == was - 40_00 }
+        tap("open_أخرى وعرضية"); tapDown("mend_120"); see("mend_sheet"); shot("a4_mend"); type("mend_amount", "100"); tapDown("place_بقالة"); tapDown("mend_save"); gone("mend_sheet"); until("mended and moved") { m -> m.spends.first { it.id == 304L }.let { it.amount == 100_00L && it.category == 2L } && m.spends.size == 29 }
+        back("put_sheet"); find("spends", "add_category"); tap("add_category"); type("category_name", "حيوانات"); type("item_new", "أكل"); tap("item_add"); see("item_name_0"); shot("a5_category"); tapDown("category_save"); gone("category_sheet"); until("a new one, last") { m -> m.categories.last().let { it.name == "حيوانات" && m.items(it).map { i -> i.name } == listOf("أكل") } }
+        rule.onNodeWithTag("spends").performScrollToIndex(0); val first = app.all.value.money.categories.map { it.name }.take(2); rule.onNodeWithTag("drag_${first[0]}", true).performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(0f, 40f)); repeat(6) { moveBy(androidx.compose.ui.geometry.Offset(0f, 30f)) }; up() }; until("carried down") { it.categories.map { c -> c.name }.take(2) == first.reversed() }
+        find("spends", "edit_مطاعم"); tap("edit_مطاعم"); tapDown("category_remove"); until("hidden, still counted") { m -> m.categories.none { it.name == "مطاعم" } && m.drains(m.month!!).any { it.name == "مطاعم" } }; shot("a6_removed")
+    }
+    @Test fun aNewSalary() {
+        lived(); open("2027-01-27T16:00:00"); see("salary_late"); shot("b0_late"); tap("salary_late"); see("salary_sheet"); shot("b1_salary"); tapDown("month_start"); gone("salary_sheet")
+        until("a new month with its bills") { m -> m.months.size == 3 && m.month!!.let { x -> x.nextPay == java.time.LocalDate.of(2027, 2, 27).toEpochDay() && m.duesOf(x).map { it.name }.toSet() == setOf("فاتورة زين (متأخر)", "تمارا", "إيجار", "فاتورة زين", "لابتوب", "سفرة", "قرض السيارة") && m.spent(x) == 0L } }; shot("b2_new")
+        app.undoMonth(); until("as it was") { m -> m.months.size == 2 && m.month?.id == 2L && m.dues.size == 8 }; shot("b3_undone")
+    }
+    @Test fun atNight() { lived(); open("2027-01-05T23:00:00"); shot("c0_night"); down("money", .8f); shot("c1_night"); down("money", .7f); shot("c2_night"); rule.onNodeWithTag("money").performTouchInput { swipeDown(startY = height * .1f, endY = height * .95f) }; tapDown("go_spends"); shot("c3_night") }
+    @Test @Config(fontScale = 1.5f) fun bigLetters() { lived(); open("2027-01-05T17:00:00"); shot("c4_big"); down("money", .6f); shot("c5_big"); down("money", .6f); shot("c6_big") }
+    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { lived(); open("2027-01-05T17:00:00"); shot("c7_small"); down("money", .7f); shot("c8_small") }
+
+    /** The phone holds a database of the first stage: the update must leave all of it as it was. */
+    @Test fun theUpdateKeepsWhatIsThere() {
+        val f = app.getDatabasePath("masar.db").apply { parentFile!!.mkdirs(); delete() }; val o = JSONObject(File("schemas/com.imjeex.masar.data.MasarDb/1.json").readText()).getJSONObject("database")
+        SQLiteDatabase.openOrCreateDatabase(f, null).use { d ->
+            o.getJSONArray("entities").let { a -> repeat(a.length()) { i -> val e = a.getJSONObject(i); val t = e.getString("tableName"); d.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", t)); e.optJSONArray("indices")?.let { x -> repeat(x.length()) { j -> d.execSQL(x.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", t)) } } } }
+            o.getJSONArray("setupQueries").let { a -> repeat(a.length()) { d.execSQL(a.getString(it)) } }; d.version = 1
+            d.execSQL("INSERT INTO habit VALUES (1,'قراءة','book',0,20800,0)"); d.execSQL("INSERT INTO habit_done VALUES (1,20810)"); d.execSQL("INSERT INTO session VALUES (7,20810,'إكسل',1500,1)"); d.execSQL("INSERT INTO mood VALUES (20810,4,'زين')"); Prefs(true, "مجيد", salary = 7500).rows().filter { it.name != "payday" }.forEach { d.execSQL("INSERT INTO setting VALUES (?,?)", arrayOf(it.name, it.value)) }
+        }
+        runBlocking {
+            assertEquals(listOf(Habit(1, "قراءة", "book", 0, 20800)), app.dao.habitList()); assertEquals(listOf(Done(1, 20810)), app.dao.doneList()); assertEquals(listOf(Session(7, 20810, "إكسل", 1500, true)), app.dao.sessionList()); assertEquals(listOf(Mood(20810, 4, "زين")), app.dao.moodList()); assertEquals(Prefs(true, "مجيد", salary = 7500), app.prefsNow()); assertEquals(Money(), app.moneyNow())
+            app.startMonth(7_500_00, emptyList(), 20900).join(); assertEquals(1, app.moneyNow().months.size); val text = app.backup(); val m = app.moneyNow(); app.db.replaceAll(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())); assertEquals(Money(), app.moneyNow()); app.restore(Backup.read(text)!!); assertEquals(m, app.moneyNow()); assertEquals(1, app.dao.habitList().size)
+        }
+    }
+}

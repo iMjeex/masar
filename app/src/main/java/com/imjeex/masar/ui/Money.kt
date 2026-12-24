@@ -142,7 +142,7 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             val debts = b.plansOf(Due.DEBT); val owe = debts.sumOf { (it.target - b.reached(it)).coerceAtLeast(0) }; val more = b.incomesOf(mo).sumOf { it.amount }
-            Tile("الديون", if (debts.isEmpty()) "ما عليك شي مسجل" else if (owe == 0L) "سددتها كلها" else "باقي ${money(owe)}", R.drawable.money_rope, Modifier.weight(1f).testTag("go_debts")) { go("debts") }
+            Tile("الديون", if (debts.isEmpty()) "ما عليك شي مسجل" else if (owe == 0L) "سددتها كلها" else "باقي ${money(owe)}", chain(if (owe == 0L) 1f else debts.sumOf { b.reached(it).coerceAtMost(it.target) }.toFloat() / debts.sumOf { it.target }), Modifier.weight(1f).testTag("go_debts")) { go("debts") }
             Tile("مبالغ إضافية", if (more == 0L) "أرباح، بيع، هدية" else "دخل لك ${money(more)}", null, Modifier.weight(1f).testTag("go_incomes")) { go("incomes") }
         }
         Card(Modifier.fillMaxWidth(), pad = 0) {
@@ -163,6 +163,8 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
     }
 }
 fun jar(share: Float) = when { share >= 1f -> R.drawable.jar_3; share >= .5f -> R.drawable.jar_2; share > 0f -> R.drawable.jar_1; else -> R.drawable.jar_0 }
+/** A debt: locked, then parted, then open. */
+fun chain(share: Float) = when { share >= 1f -> R.drawable.chain_2; share >= .5f -> R.drawable.chain_1; else -> R.drawable.chain_0 }
 
 /** The one number he opens the page for, and on a tap how it came to be. */
 @Composable
