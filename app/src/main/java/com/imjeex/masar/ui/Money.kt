@@ -54,7 +54,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 typealias Say = (String, String?, () -> Unit) -> Unit
 
@@ -200,7 +199,7 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
             Column(Modifier.padding(top = 6.dp)) {
                 Line("دخلك", income, "incomes", go); Line("الفواتير", -b.held(mo, Due.BILL), "bills", go); Line("ادخار الأهداف", -b.held(mo, Due.GOAL), "goals", go); Line("أقساط الديون", -b.held(mo, Due.DEBT), "debts", go); Line("اللي صرفته", -b.spent(mo), "spends", go)
                 HorizontalDivider(Modifier.padding(vertical = 4.dp), color = c.outlineVariant); Line("الباقي", free, null, go); val wait = b.duesOf(mo).filter { !it.paid }.sumOf { it.amount }
-                if (wait > 0) Text("منها ${money(wait)} ريال محجوزة لشي ما دفعته للحين.", style = t.bodySmall, color = c.onSurfaceVariant)
+                if (wait > 0) Text("من اللي انحسم فوق ${money(wait)} ريال لشي ما دفعته للحين.", style = t.bodySmall, color = c.onSurfaceVariant)
                 Text("الفواتير والأقساط محجوزة من راتبك حتى قبل ما تدفعها، عشان ما تنصرف بالغلط.", style = t.bodySmall, color = c.onSurfaceVariant)
             }
         }
@@ -306,14 +305,13 @@ private fun Where(b: Money, mo: Month, m: Moment, dayStart: Int) = Card(Modifier
         drains.drop(4).sumOf { it.amount }.let { if (it > 0) add(Triple("غيرها", it, c.outline)) }; b.free(mo).let { if (it > 0) add(Triple("الباقي", it, c.surfaceContainerHighest)) }
     }
     val sum = parts.sumOf { it.second }.toFloat()
-    // the rounding falls on what is left, so the list makes a hundred
-    val shares = parts.map { percent(it.second, income) }.let { l -> if (b.free(mo) > 0) l.dropLast(1) + "\u200E${(100 - parts.dropLast(1).sumOf { (it.second * 100.0 / income).roundToInt() }).coerceAtLeast(1)}%" else l }
+    val pcts = if (b.free(mo) >= 0) shares(parts.map { it.second }) else parts.map { percent(it.second, income) }
     Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
-        Canvas(Modifier.size(124.dp).semantics { contentDescription = "توزيع راتبك: " + parts.indices.joinToString("، ") { "${parts[it].first} ${shares[it]}" } }) {
+        Canvas(Modifier.size(124.dp).semantics { contentDescription = "توزيع راتبك: " + parts.indices.joinToString("، ") { "${parts[it].first} ${pcts[it]}" } }) {
             val w = 22.dp.toPx(); var at = -90f; val gap = if (parts.size > 1) 2f else 0f
             parts.forEach { (_, a, color) -> val turn = 360f * a / sum; drawArc(color, at + gap / 2, (turn - gap).coerceAtLeast(.5f), false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w)); at += turn }
         }
-        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) { parts.forEachIndexed { i, (n, _, color) -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(11.dp).clip(CircleShape).background(color).border(1.dp, c.outline.copy(alpha = .5f), CircleShape)); Text(n, Modifier.weight(1f), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(shares[i], style = t.titleSmall) } } }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) { parts.forEachIndexed { i, (n, _, color) -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(11.dp).clip(CircleShape).background(color).border(1.dp, c.outline.copy(alpha = .5f), CircleShape)); Text(n, Modifier.weight(1f), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(pcts[i], style = t.titleSmall) } } }
     }
     Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
         val spent = drains.sumOf { it.amount }

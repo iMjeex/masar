@@ -90,6 +90,7 @@ class MoneyTest {
         assertEquals(listOf("قهوة" to 15_00L, "مطاعم" to 30_00L), m.often(now).map { it.name to it.amount })
     }
     @Test fun moneyIsWrittenAndRead() {
+        assertEquals("a hundred, and the rest is what the page says above", listOf("50%", "4%", "3%", "2%", "1%", "1%", "39%"), shares(listOf(3969L, 324, 210, 159, 125, 60, 3103)).map { it.drop(1) }); assertEquals(listOf("0%"), shares(listOf(0L)).map { it.drop(1) })
         assertEquals("2,145", money(2_145_00)); assertEquals("12.50", money(12_50)); assertEquals("\u200E-5", money(-5_00)); assertEquals("0", money(0)); assertEquals("1,000,000.05", money(1_000_000_05))
         assertEquals("12.5", amountText("١٢٫٥")); assertEquals("2500", amountText("2,500")); assertEquals("1.23", amountText("1.2.345")); assertEquals(12_50, amount("12.5")); assertEquals(0, amount(".")); assertEquals(0, amount("")); assertEquals(29, amount("0.29"))
     }

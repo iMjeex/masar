@@ -162,6 +162,12 @@ fun plain(h: Long): String = money(h).replace(",", "")
 fun times(n: Int) = when { n == 1 -> "مرة"; n == 2 -> "مرتين"; n % 100 in 3..10 -> "$n مرات"; else -> "$n مرة" }
 /** Rounded; something is never shown as nothing. The mark before it keeps % on the same side in every line. */
 fun percent(part: Long, all: Long): String = if (all <= 0) "\u200E0%" else (part * 100.0 / all).roundToLong().let { if (it == 0L && part > 0) "\u200E<1%" else "\u200E$it%" }
+/** The parts of a whole in percents that make exactly a hundred: what is over goes to those nearest the next one. */
+fun shares(l: List<Long>): List<String> {
+    val all = l.sum(); if (all <= 0) return l.map { "\u200E0%" }; val whole = l.map { (it * 100 / all).toInt() }.toMutableList()
+    l.indices.sortedByDescending { l[it] * 100 % all }.take(100 - whole.sum()).forEach { whole[it]++ }
+    return whole.mapIndexed { i, n -> if (n == 0 && l[i] > 0) "\u200E<1%" else "\u200E$n%" }
+}
 fun itemsCount(n: Int) = when { n == 1 -> "بند واحد"; n == 2 -> "بندين"; n % 100 in 3..10 -> "$n بنود"; else -> "$n بند" }
 fun monthsCount(n: Int) = when { n == 1 -> "شهر واحد"; n == 2 -> "شهرين"; n % 100 in 3..10 -> "$n شهور"; else -> "$n شهر" }
 fun spendsCount(n: Int) = when { n == 0 -> "بدون مصاريف"; n == 1 -> "مصروف واحد"; n == 2 -> "مصروفين"; n % 100 in 3..10 -> "$n مصاريف"; else -> "$n مصروف" }
