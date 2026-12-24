@@ -97,7 +97,8 @@ class MoneyReceiver : BroadcastReceiver() {
 
 // ---------------------------------------------------------------- for Excel
 fun moneyPages(m: Money): List<Page> {
-    fun label(id: Long) = m.months.firstOrNull { it.id == id }?.let { dateOf(it.startedAt).toString() }.orEmpty(); fun cat(id: Long) = m.everyCategory.firstOrNull { it.id == id }?.name.orEmpty()
+    fun label(id: Long) = m.months.firstOrNull { it.id == id }?.let { dateOf(it.startedAt).toString() }.orEmpty()
+    fun cat(id: Long) = m.everyCategory.firstOrNull { it.id == id }?.name.orEmpty()
     val kinds = listOf("فاتورة", "ادخار", "دين")
     return listOf(
         Page("المصاريف", listOf("التاريخ", "التصنيف", "البند", "الملاحظة", "المبلغ", "النوع", "شهر الراتب"), m.spends.sortedBy { it.at }.map { listOf(Moment(it.at), cat(it.category), m.everyItem.firstOrNull { i -> i.id == it.item }?.name, it.note.ifBlank { null }, Riyals(it.amount), if (it.amount < 0) "استرجاع" else "مصروف", label(it.month)) }),

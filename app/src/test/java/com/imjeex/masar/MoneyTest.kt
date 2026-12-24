@@ -1,0 +1,88 @@
+package com.imjeex.masar
+
+import com.imjeex.masar.data.*
+import com.imjeex.masar.logic.*
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.*
+import java.util.TimeZone
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = android.app.Application::class)
+class MoneyTest {
+    private val z = ZoneId.of("Asia/Riyadh")
+    init { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")) }
+    private fun at(s: String) = LocalDateTime.parse(s).atZone(z).toInstant().toEpochMilli()
+    private fun day(s: String) = LocalDate.parse(s).toEpochDay()
+
+    private val cats = listOf(Category(1, "مطاعم", "food", 0, 0), Category(2, "قهوة وشاهي", "coffee", 1, 1), Category(3, "السيارة", "car", 2, 2), Category(4, "بقالة", "basket", 3, 3), Category(9, "أخرى وعرضية", "package", 6, 9))
+    private val items = listOf(Item(31, 3, "بنزين"), Item(32, 3, "غسيل سيارة"), Item(33, 3, "تغيير زيت"))
+    private fun base(vararg spends: Spend) = Money(listOf(Month(100, at("2026-12-27T16:00:00"), 7_500_00, day("2027-01-27"))), everyCategory = cats, everyItem = items, spends = spends.toList())
+
+    @Test fun whatIsSafeToSpend() {
+        val m = base(Spend(1, 100, 2, 0, 15_00, at("2026-12-28T17:00:00")), Spend(2, 100, 1, 0, 60_00, at("2026-12-27T17:00:00")), Spend(3, 100, 1, 0, -20_00, at("2026-12-28T18:00:00"))).copy(
+            incomes = listOf(Income(5, 100, 500_00, "بيع", 0)), dues = listOf(Due(6, 100, Due.BILL, 0, "إيجار", 2_000_00, true, 5), Due(7, 100, Due.BILL, 0, "زين", 300_00, true), Due(8, 100, Due.GOAL, 50, "لابتوب", 500_00, true), Due(9, 100, Due.DEBT, 60, "قرض", 700_00, true)))
+        val x = m.month!!; assertEquals(8_000_00, m.income(x)); assertEquals("bills paid or not, saving, instalment, spending", (8000 - 2000 - 300 - 500 - 700 - 55) * 100L, m.free(x))
+        val today = day("2026-12-28"); assertEquals(30, m.daysLeft(x, today)); val d = m.daily(x, today, 900, 0); assertEquals("a refund counts against the day", -5_00, d.spent); assertEquals((m.free(x) - 5_00) / 30, d.limit)
+        assertEquals("his own budget can only make it smaller", (1_000_00 - 55_00 - 5_00) / 30, m.daily(x, today, 900, 1_000_00).limit); assertEquals(1, m.daysLeft(x, day("2027-02-03")))
+        assertEquals("after an over-spent start nothing is open", 0, m.copy(months = listOf(x.copy(salary = 0))).daily(x.copy(salary = 0), today, 900, 0).limit)
+    }
+    @Test fun theLimitStaysStillWhileHeSpends() {
+        val x = base().month!!; val today = day("2026-12-30"); val a = base().daily(x, today, 900, 0); val b = base(Spend(1, 100, 1, 0, 80_00, at("2026-12-30T20:00:00"))).daily(x, today, 900, 0)
+        assertEquals(a.limit, b.limit); assertEquals(a.left - 80_00, b.left)
+        assertEquals("the small hours belong to the day that began at three", 80_00, base(Spend(1, 100, 1, 0, 80_00, at("2026-12-31T02:00:00"))).daily(x, today, 900, 0).spent)
+    }
+    @Test fun goalsAndDebts() {
+        val laptop = Plan(50, Due.GOAL, "لابتوب", 3_000_00, 1_000_00, 800_00); val m = base().copy(plans = listOf(laptop), dues = listOf(Due(1, 100, Due.GOAL, 50, "لابتوب", 800_00, true, 9), Due(2, 100, Due.GOAL, 50, "لابتوب", 900_00, false, 9), Due(3, 100, Due.GOAL, 50, "لابتوب", 800_00, true)))
+        assertEquals("only what was put in", 2_700_00, m.reached(laptop)); assertEquals("the last part is only what is left", 300_00, m.part(laptop, 200)!!.amount); assertNull(m.part(laptop.copy(target = 2_700_00), 200)); assertNull(m.part(laptop.copy(monthly = 0), 200)); assertEquals(.9f, m.share(laptop), .001f)
+    }
+    @Test fun aNewSalaryBringsItsBills() {
+        val m = base().copy(dues = listOf(Due(1, 100, Due.BILL, 0, "إيجار", 2_000_00, true, 5), Due(2, 100, Due.BILL, 0, "كهرب", 200_00, true), Due(3, 100, Due.BILL, 0, "مخالفة", 150_00, false), Due(4, 100, Due.BILL, 0, "هدية", 100_00, false, 5), Due(5, 100, Due.GOAL, 50, "سفرة", 300_00, true)), plans = listOf(Plan(50, Due.GOAL, "سفرة", 1_000_00, 0, 300_00), Plan(51, Due.DEBT, "قديم", 100_00, 0, 100_00, true)))
+        assertEquals(listOf("كهرب (متأخر)" to false, "مخالفة" to false, "إيجار" to true, "كهرب" to true, "سفرة" to true), m.next(200, 0).map { it.name to it.monthly }); assertTrue(m.next(200, 0).all { !it.paid && it.month == 200L }); assertEquals("each its own", 5, m.next(200, 0).map { it.id }.toSet().size)
+        val again = m.copy(months = m.months + Month(200, 1, 1, 1), dues = listOf(Due(9, 200, Due.BILL, 0, "كهرب (متأخر)", 200_00, false))).let { it.copy(months = it.months.sortedBy { x -> x.id }) }
+        assertEquals("late is said once", listOf("كهرب (متأخر)"), again.next(300, 0).filter { it.kind == Due.BILL }.map { it.name })
+    }
+    @Test fun paydays() {
+        assertEquals(listOf(day("2026-12-27"), day("2027-01-27")), Money.paydays(day("2026-12-24"), 27)); assertEquals(listOf(day("2027-01-27"), day("2027-02-27")), Money.paydays(day("2026-12-27"), 27))
+        assertEquals("the 31st of a short month is its last day", listOf(day("2027-02-28"), day("2027-03-31")), Money.paydays(day("2027-01-31"), 31))
+    }
+    @Test fun oneLineIsUnderstood() {
+        fun r(s: String) = QuickAdd.read(s).map { Triple(it.name, it.amount, it.back) }
+        assertEquals(listOf(Triple("قهوة", 15_00L, false)), r("قهوة 15")); assertEquals(r("قهوة 15"), r("قهوة ١٥ ريال")); assertEquals(r("قهوة 15"), r("قهوة بـ15")); assertEquals(r("قهوة 15"), r("15 قهوة")); assertEquals(r("قهوة 15"), r("قهوة 15ريال"))
+        assertEquals(listOf(Triple("قهوة", 15_00L, false), Triple("بنزين", 50_00L, false)), r("قهوة 15 وبنزين 50")); assertEquals(r("قهوة 15 وبنزين 50"), r("15 قهوة و50 بنزين")); assertEquals(r("قهوة 15 وبنزين 50"), r("قهوة 15، بنزين 50"))
+        assertEquals("a word that begins with و stays whole", listOf(Triple("قهوة", 15_00L, false), Triple("وجبة", 30_00L, false)), r("قهوة 15 وجبة 30")); assertEquals(listOf(Triple("فاتورة مغسلة", 12_50L, false)), r("فاتورة مغسلة 12.5")); assertEquals(listOf(Triple("ثلاجة", 2_500_00L, false)), r("ثلاجة 2,500"))
+        assertEquals(listOf(Triple("أمازون", 100_00L, true)), r("استرجاع أمازون 100")); assertEquals(listOf(Triple("", 20_00L, false)), r("20")); assertEquals(emptyList<Any>(), r("قهوة")); assertEquals(emptyList<Any>(), r("")); assertEquals(emptyList<Any>(), r("قهوة 0"))
+    }
+    @Test fun aWordFindsItsPlace() {
+        val m = base(); fun p(s: String, x: Money = m) = QuickAdd.place(s, x)
+        assertEquals(2L to 0L, p("قهوة")); assertEquals(2L to 0L, p("لاتيه")); assertEquals(3L to 31L, p("بنزين")); assertEquals(3L to 33L, p("زيت")); assertEquals(1L to 0L, p("شاورما")); assertEquals(4L to 0L, p("البقالة")); assertEquals(9L to 0L, p("شي غريب")); assertEquals(9L to 0L, p(""))
+        assertEquals("as he put it the last time", 1L to 0L, p("القهوة", base(Spend(1, 100, 1, 0, 15_00, 0, "قهوة")))); assertEquals("not to a place that is gone", 2L to 0L, p("قهوة", base(Spend(1, 100, 1, 0, 15_00, 0, "قهوة")).let { it.copy(everyCategory = it.everyCategory.map { c -> if (c.id == 1L) c.copy(hidden = true) else c }) })); assertNull(QuickAdd.place("قهوة", Money()))
+        assertEquals("a renamed category is still found by its picture", 2L to 0L, p("كابتشينو", m.copy(everyCategory = cats.map { if (it.id == 2L) it.copy(name = "مشروبات") else it })))
+    }
+    @Test fun whatTheNumbersSay() {
+        val old = Month(50, at("2026-11-27T16:00:00"), 7_500_00, 0, at("2026-12-27T16:00:00"))
+        val m = base(Spend(1, 100, 2, 0, 90_00, at("2026-12-29T17:00:00"), "قهوة"), Spend(2, 100, 3, 31, 40_00, at("2026-12-29T18:00:00")), Spend(3, 100, 3, 32, 60_00, at("2026-12-28T18:00:00")), Spend(4, 50, 2, 0, 50_00, at("2026-11-28T18:00:00"), "قهوة"), Spend(5, 50, 2, 0, 500_00, at("2026-12-20T18:00:00"))).let { it.copy(months = listOf(old) + it.months) }
+        val x = m.month!!; assertEquals(listOf("السيارة" to 100_00L, "قهوة وشاهي" to 90_00L), m.drains(x).map { it.name to it.amount }); assertEquals("داخل السيارة: غسيل سيارة 60%، بنزين 40%", m.inside(x, cats[2])); assertNull(m.inside(x, cats[1]))
+        assertEquals("قهوة وشاهي زادت 80% عن نفس الوقت من الشهر اللي فات", m.grew(x, at("2026-12-29T20:00:00"))); assertNull("too early to say", m.atTheEnd(x, day("2026-12-28"), 900)); assertEquals(m.free(x) - 190_00 / 3 * 28, m.atTheEnd(x, day("2026-12-29"), 900))
+    }
+    @Test fun whatHeBuysAgain() {
+        val now = at("2027-01-05T16:00:00"); fun s(i: Long, a: Long, n: String, d: Int, c: Long = 2) = Spend(i, 100, c, 0, a, now - d * 86_400_000L, n)
+        val m = base(s(1, 15_00, "قهوة", 1), s(2, 15_00, "قهوة", 2), s(3, 15_00, "قهوة", 3), s(4, 9_00, "كرك", 1), s(5, 30_00, "", 1, 1), s(6, 30_00, "", 4, 1), s(7, 5_00, "قديم", 90), s(8, 5_00, "قديم", 91))
+        assertEquals(listOf("قهوة" to 15_00L, "مطاعم" to 30_00L), m.often(now).map { it.name to it.amount })
+    }
+    @Test fun moneyIsWrittenAndRead() {
+        assertEquals("2,145", money(2_145_00)); assertEquals("12.50", money(12_50)); assertEquals("\u200E-5", money(-5_00)); assertEquals("0", money(0)); assertEquals("1,000,000.05", money(1_000_000_05))
+        assertEquals("12.5", amountText("١٢٫٥")); assertEquals("2500", amountText("2,500")); assertEquals("1.23", amountText("1.2.345")); assertEquals(12_50, amount("12.5")); assertEquals(0, amount(".")); assertEquals(0, amount("")); assertEquals(29, amount("0.29"))
+    }
+    private fun full() = base(Spend(1, 100, 3, 31, 40_00, at("2026-12-29T18:00:00"), "بنزين & <91>"), Spend(2, 100, 2, 0, -5_50, at("2026-12-30T18:00:00"))).copy(incomes = listOf(Income(5, 100, 500_00, "بيع \"جوال\"", 7)), dues = listOf(Due(6, 100, Due.BILL, 0, "إيجار", 2_000_00, true, 5), Due(7, 100, Due.DEBT, 60, "قرض", 700_00, true)), plans = listOf(Plan(60, Due.DEBT, "قرض", 9_000_00, 0, 700_00)))
+    @Test fun theBackupHoldsMoney() {
+        val b = BackupData(emptyList(), emptyList(), emptyList(), emptyList(), Prefs(true, payday = 25).rows(), full()); val text = Backup.write(b); val r = Backup.read(text)!!; assertEquals(b.money, r.money); assertEquals(25, Prefs.of(r.settings).payday)
+        val old = JSONObject(text).apply { remove("money"); put("version", 1) }.toString(); assertEquals("a file from the first stage", Money(), Backup.read(old)!!.money); assertNull(Backup.read(JSONObject(text).put("version", 3).toString()))
+    }
+    @Test fun theExcelFile() { val f = File("build/shots").apply { mkdirs() }; File(f, "money.xlsx").writeBytes(Xlsx.write(moneyPages(full()))) }
+}
