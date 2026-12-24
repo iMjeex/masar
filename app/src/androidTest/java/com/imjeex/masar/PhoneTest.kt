@@ -35,7 +35,7 @@ class PhoneTest {
     }
 
     /** The line about the day is the lowest thing on the page: it has to come up over the keyboard. */
-    @Test fun a2_theKeyboardDoesNotHideTheLine() {
+    @Test fun aa_theKeyboardDoesNotHideTheLine() {
         open(); find("عادات اليوم"); ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("زين").click(); Thread.sleep(1200)
         ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("سطر عن يومك (اختياري)").click(); Thread.sleep(2500); shot("07_keyboard")
         val field = ui.wait(Until.findObject(By.focused(true)), 5000)!!.visibleBounds; val keys = ui.findObject(By.pkg("com.google.android.inputmethod.latin"))?.visibleBounds
