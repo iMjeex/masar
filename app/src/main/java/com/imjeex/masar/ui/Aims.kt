@@ -38,12 +38,14 @@ private val pinColors = listOf(0, 1, 4)     // in the colours of the village
 /** How far a goal is: by its steps, or by what has been saved for it. */
 fun aimShare(a: Aim, all: All): Float = if (a.doneDay > 0) 1f else if (a.plan > 0) all.money.plans.firstOrNull { it.id == a.plan }?.let { all.money.share(it) } ?: 0f else all.life.stepsOf(a).let { l -> if (l.isEmpty()) 0f else l.count { it.done }.toFloat() / l.size }
 
+fun reached(l: List<Aim>) = l.count { it.doneDay > 0 }.let { if (it == 0) "${l.size} قدامك" else if (it == l.size) "تحققت كلها" else "تحقق $it من ${l.size}" }
+
 /** Goals as photos pinned to a board, each a little crooked. */
 @Composable
 fun AimsPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
     val l = all.life.aims.filter { !it.hidden }.sortedBy { it.doneDay > 0 }; var open by remember { mutableStateOf<Aim?>(null) }; var edit by remember { mutableStateOf<Aim?>(null) }; var new by remember { mutableStateOf(false) }
-    Page("aims", "أهدافي", if (l.isEmpty()) null else "${l.count { it.doneDay > 0 }} تحقق من ${l.size}", back) {
-        if (l.isEmpty()) item { Card(Modifier.fillMaxWidth(), pad = 24) { Image(painterResource(R.drawable.thing_goal), null, Modifier.size(128.dp).align(Alignment.CenterHorizontally)); Text("علّق هدفك هنا كصورة، وقسّمه خطوات صغيرة.", Modifier.fillMaxWidth().padding(top = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center) } }
+    Page("aims", "أهدافي", if (l.isEmpty()) null else reached(l), back) {
+        if (l.isEmpty()) item { Card(Modifier.fillMaxWidth(), pad = 24) { Image(painterResource(R.drawable.thing_goal), null, Modifier.size(128.dp).align(Alignment.CenterHorizontally)); Text("علّق هدفك هنا قدام عينك، وقسّمه خطوات صغيرة.", Modifier.fillMaxWidth().padding(top = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center) } }
         items(l.chunked(2)) { pair -> Row(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(16.dp)) { pair.forEachIndexed { i, a -> Photo(a, all, listOf(-2.2f, 1.7f, 1.3f, -1.6f)[(l.indexOf(a) % 4)], Modifier.weight(1f).padding(top = if (i == 1) 10.dp else 0.dp)) { open = a } }; if (pair.size == 1) Spacer(Modifier.weight(1f)) } }
         item { QuietButton("هدف جديد", Modifier.fillMaxWidth().testTag("add_aim"), Icons.Plus) { new = true } }
     }
@@ -82,13 +84,13 @@ private fun AimSheet(a: Aim?, all: All, app: App, say: Say, close: () -> Unit) =
     val steps = remember { mutableStateListOf<Step>().apply { a?.let { addAll(all.life.stepsOf(it)) } } }; var new by rememberSaveable { mutableStateOf("") }; val savings = all.money.plansOf(Due.GOAL)
     fun add() { if (new.isNotBlank()) steps.add(Step(Ids.next(), a?.id ?: 0, new.trim())); new = "" }
     Field(title, { title = it.cut(50) }, "وش هدفك؟ مثل: أحترف الإكسل", "aim_title")
-    if (savings.isNotEmpty()) { Text("كيف تقيسه؟", style = t.titleSmall, color = c.onSurfaceVariant); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Chip("بخطوات", plan == 0L, Modifier.testTag("aim_steps")) { plan = 0 }; savings.forEach { p -> Chip("ادخار ${p.name}", plan == p.id, Modifier.testTag("aim_plan_${p.name}")) { plan = p.id } } } }
+    if (savings.isNotEmpty() || plan != 0L) { Text("كيف تقيسه؟", style = t.titleSmall, color = c.onSurfaceVariant); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { Chip("بخطوات", plan == 0L, Modifier.testTag("aim_steps")) { plan = 0 }; savings.forEach { p -> Chip("ادخار ${p.name}", plan == p.id, Modifier.testTag("aim_plan_${p.name}")) { plan = p.id } } } }
     if (plan == 0L) {
         Text("خطواته", style = t.titleSmall, color = c.onSurfaceVariant)
         steps.forEachIndexed { i, s -> Row(verticalAlignment = Alignment.CenterVertically) { Field(s.text, { steps[i] = s.copy(text = it.cut(80)) }, "الخطوة ${i + 1}", "aim_step_$i", Modifier.weight(1f)); IconButton({ steps.removeAt(i) }) { Icon(Icons.Trash2, "شيل ${s.text}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } } }
         Row(verticalAlignment = Alignment.CenterVertically) { Field(new, { new = it.cut(80) }, "خطوة جديدة", "step_new", Modifier.weight(1f)); IconButton({ add() }, Modifier.testTag("step_add"), enabled = new.isNotBlank()) { Icon(Icons.Plus, "أضف الخطوة", Modifier.size(22.dp), tint = if (new.isNotBlank()) c.tertiary else c.outline) } }
-        Text("صورته", style = t.titleSmall, color = c.onSurfaceVariant)
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(6.dp), maxItemsInEachRow = 6) { habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "صورة ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }; repeat((6 - habitIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) } }
+        Text("رمزه", style = t.titleSmall, color = c.onSurfaceVariant)
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(6.dp), maxItemsInEachRow = 6) { habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }; repeat((6 - habitIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) } }
     }
     Row(verticalAlignment = Alignment.CenterVertically) { Text("الدبوس", Modifier.weight(1f), style = t.titleSmall, color = c.onSurfaceVariant); pins.forEachIndexed { i, p -> Box(Modifier.size(52.dp).clip(CircleShape).background(if (pin == i) c.secondaryContainer else Color.Transparent).selectable(pin == i, role = Role.RadioButton) { pin = i }.semantics { contentDescription = "دبوس ${i + 1}" }, Alignment.Center) { Image(painterResource(p), null, Modifier.height(36.dp)) } } }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("aim_save"), enabled = title.isNotBlank()) { if (!saved) { saved = true; add(); app.saveAim((a ?: Aim(Ids.next(), "", "", 0)).copy(title = title.trim(), icon = icon, pin = pin, plan = plan), steps.filter { it.text.isNotBlank() }); close() } }

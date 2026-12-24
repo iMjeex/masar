@@ -15,6 +15,8 @@ data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val
     val order get() = if (minute >= 0) minute * 2 + 1 else partStart(part) * 2
 }
 val partNames = listOf("صباح", "ظهر", "مساء")
+/** The hour a part stands for when none is given. */
+val partHour = listOf(9, 15, 20)
 fun partStart(part: Int) = listOf(0, 12 * 60, 18 * 60)[part]
 fun partOf(minute: Int) = if (minute < 12 * 60) 0 else if (minute < 18 * 60) 1 else 2
 
@@ -67,8 +69,11 @@ data class Life(
     fun journalOn(day: Long) = journal.firstOrNull { it.day == day }
     fun review(week: Long) = reviews.firstOrNull { it.week == week }
     fun stepsOf(a: Aim) = steps.filter { it.aim == a.id }
-    /** Days on which something here was done. */
-    val activeDays: Set<Long> by lazy { (readings.map { it.day } + journal.filter { !it.empty }.map { it.day } + focus.filter { it.done }.map { it.day } + eventsDone.map { it.day }).toSet() }
+    /** Days on which something here was done. An activity stands on the calendar's day; before the hour at which his day begins it still belongs to the day before. */
+    fun activeDays(dayStart: Int): Set<Long> {
+        val by = events.associateBy { it.id }; val went = eventsDone.map { d -> val m = by[d.event]?.let { if (it.minute >= 0) it.minute else partHour[it.part] * 60 } ?: dayStart; if (m < dayStart) d.day - 1 else d.day }
+        return (readings.map { it.day } + journal.filter { !it.empty }.map { it.day } + focus.filter { it.done }.map { it.day } + went).toSet()
+    }
 }
 
 /** The Sunday a day's week began on. */
@@ -78,7 +83,8 @@ fun eventMs(day: Long, minute: Int): Long = LocalDate.ofEpochDay(day).atStartOfD
 /** How he usually sleeps, when there are enough nights to say it. */
 data class Nights(val minutes: Int, val from: Int, val to: Int)
 fun nights(l: List<Sleep>): Nights? {
-    if (l.size < 5) return null; val last = l.sortedBy { it.start }.takeLast(14)
+    // a night he forgot to end says nothing about the others
+    val last = l.filter { it.minutes <= 16 * 60 }.sortedBy { it.start }.takeLast(14); if (last.size < 5) return null
     // a mean of times goes around the clock: 23:50 and 00:10 make midnight
     fun mean(ms: List<Long>): Int { var x = 0.0; var y = 0.0; ms.forEach { val a = Clock.minuteOfDay(it) / 1440.0 * 2 * Math.PI; x += Math.cos(a); y += Math.sin(a) }; return Math.floorMod(Math.round(Math.atan2(y, x) / (2 * Math.PI) * 1440), 1440L).toInt() }
     return Nights(last.sumOf { it.minutes } / last.size, mean(last.map { it.start }), mean(last.map { it.stop }))
@@ -106,9 +112,9 @@ fun badges(all: All): List<Badge> {
     return listOf(
         Badge("أول شمعة", "candle", candles, 1), Badge("25 شمعة", "candle", candles, 25), Badge("100 شمعة", "candle", candles, 100),
         Badge("10 ساعات تعلّم", "hours", hours, 10), Badge("50 ساعة تعلّم", "hours", hours, 50),
-        Badge("7 أيام", "days", all.activeDays, 7), Badge("30 يوم", "days", all.activeDays, 30), Badge("100 يوم", "days", all.activeDays, 100), Badge("200 يوم", "days", all.activeDays, 200),
+        Badge("7 أيام إنجاز", "days", all.activeDays, 7), Badge("30 يوم إنجاز", "days", all.activeDays, 30), Badge("100 يوم إنجاز", "days", all.activeDays, 100), Badge("200 يوم إنجاز", "days", all.activeDays, 200),
         Badge("أول كتاب", "book", done, 1), Badge("5 كتب", "book", done, 5), Badge("12 كتاب", "book", done, 12),
-        Badge("30 شي حلو", "good", good, 30), Badge("مراجع أسبوعه", "week", l.reviews.size, 4),
+        Badge("30 شي حلو", "good", good, 30), Badge("4 مراجعات أسبوع", "week", l.reviews.size, 4),
         Badge("هدف تحقق", "goal", l.aims.count { it.doneDay > 0 }, 1), Badge("دين انتهى", "debt", all.money.plans.count { it.kind == Due.DEBT && !it.hidden && it.target > 0 && all.money.reached(it) >= it.target }, 1),
     )
 }
@@ -116,5 +122,6 @@ fun badges(all: All): List<Badge> {
 private fun n(n: Int, one: String, two: String, few: String, many: String) = when { n == 1 -> one; n == 2 -> two; n % 100 in 3..10 -> "$n $few"; else -> "$n $many" }
 fun booksCount(x: Int) = if (x == 0) "ولا كتاب" else n(x, "كتاب واحد", "كتابين", "كتب", "كتاب")
 fun pagesCount(x: Int) = if (x == 0) "0 صفحة" else n(x, "صفحة وحدة", "صفحتين", "صفحات", "صفحة")
+fun eventsCount(x: Int) = n(x, "نشاط واحد", "نشاطين", "أنشطة", "نشاط")
 fun stepsCount(x: Int) = if (x == 0) "بدون خطوات" else n(x, "خطوة وحدة", "خطوتين", "خطوات", "خطوة")
 fun hours(minutes: Int): String = time(minutes * 60)

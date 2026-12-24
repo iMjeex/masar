@@ -72,7 +72,7 @@ fun BooksPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
         Field(at, { at = digits(it).take(5) }, "الصفحة، من ${b.pages}", "log_page", number = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(5, 10, 20).forEach { k -> Chip("+$k", false, Modifier.testTag("log_$k")) { at = "${(n + k).coerceAtMost(b.pages)}" } }; Chip("خلصته", n >= b.pages, Modifier.testTag("log_all")) { at = "${b.pages}" } }
         if (n > b.pages) Text("الكتاب ${pagesCount(b.pages)} بس. لو غلط، عدّل عددها من القلم.", style = t.bodySmall, color = c.error)
-        MainButton("احفظ", Modifier.fillMaxWidth().testTag("log_save"), enabled = at.isNotBlank() && n <= b.pages && n != b.page) { app.readTo(b, n, m.today); say(if (n >= b.pages) "خلصت «${b.title}»، وصار على رفّك" else if (n > b.page) "انسجلت ${pagesCount(n - b.page)}" else "رجعت لصفحة $n", "تراجع") { app.readTo(b, b.page, m.today) }; log = null }
+        MainButton("احفظ", Modifier.fillMaxWidth().testTag("log_save"), enabled = at.isNotBlank() && n <= b.pages && (n != b.page || n >= b.pages)) { val days = l.readings.filter { it.book == b.id }; app.readTo(b, n, m.today); say(if (n >= b.pages) "خلصت «${b.title}»، وصار على رفّك" else if (n > b.page) "انسجلت ${pagesCount(n - b.page)}" else "رجعت لصفحة $n", "تراجع") { app.unread(b, days) }; log = null }
     } }
 }
 
@@ -94,19 +94,22 @@ private fun Shelf(row: List<Book>, onPick: (Book) -> Unit) = Column(Modifier.fil
 
 @Composable
 private fun BookSheet(b: Book?, count: Int, m: Moment, app: App, say: Say, close: () -> Unit) = Sheet(close, "book_sheet", if (b == null) "كتاب جديد" else "عدّل الكتاب") {
-    var title by rememberSaveable { mutableStateOf(b?.title.orEmpty()) }; var author by rememberSaveable { mutableStateOf(b?.author.orEmpty()) }; var pages by rememberSaveable { mutableStateOf(b?.pages?.toString().orEmpty()) }; var color by rememberSaveable { mutableIntStateOf(b?.color ?: count % 8) }; var state by rememberSaveable { mutableIntStateOf(b?.state ?: Book.READING) }; var saved by remember { mutableStateOf(false) }
+    var title by rememberSaveable { mutableStateOf(b?.title.orEmpty()) }; var author by rememberSaveable { mutableStateOf(b?.author.orEmpty()) }; var pages by rememberSaveable { mutableStateOf(b?.pages?.toString().orEmpty()) }; var color by rememberSaveable { mutableIntStateOf(b?.color ?: count % 8) }; var state by rememberSaveable { mutableIntStateOf(b?.state ?: Book.READING) }; var saved by remember { mutableStateOf(false) }; var at by rememberSaveable { mutableStateOf("") }; var end by rememberSaveable { mutableLongStateOf(b?.doneDay?.takeIf { it > 0 } ?: m.today) }; var picking by remember { mutableStateOf(false) }
     Field(title, { title = it.cut(60) }, "اسم الكتاب", "book_title"); Field(author, { author = it.cut(40) }, "المؤلف (اختياري)", "book_author"); Field(pages, { pages = digits(it).take(5) }, "كم صفحة؟", "book_pages", number = true)
     if (b?.state != Book.DONE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("أقراه الحين", state == Book.READING, Modifier.testTag("book_now")) { state = Book.READING }; Chip("بعدين", state == Book.WANT, Modifier.testTag("book_want")) { state = Book.WANT }; if (b == null) Chip("خلصته", state == Book.DONE, Modifier.testTag("book_done")) { state = Book.DONE } }
-    else Text("خلصته ${Days.dayDate(b.doneDay)}", style = t.bodyMedium, color = c.onSurfaceVariant)
+    else Chip("ما خلصته للحين", state == Book.READING, Modifier.testTag("book_again")) { state = if (state == Book.READING) Book.DONE else Book.READING }
+    if (state == Book.DONE) SettingRow(Icons.CalendarDays, "خلصته يوم", null, dayName(end, m.today), Modifier.testTag("book_end")) { picking = true }
+    if (state == Book.READING && b?.state != Book.READING) Field(at, { at = digits(it).take(5) }, if (b == null) "وصلت أي صفحة؟ (اختياري)" else "وصلت أي صفحة؟", "book_at", number = true)
+    if (picking) DayDialog(end, { picking = false }) { end = minOf(it, m.today) }
     Text("لون الكعب", style = t.titleSmall, color = c.onSurfaceVariant)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { spines.forEachIndexed { i, r -> Box(Modifier.size(40.dp, 72.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.RadioButton) { color = i }.semantics { contentDescription = "لون ${i + 1}" }, Alignment.BottomCenter) { Image(painterResource(r), null, Modifier.size(if (color == i) 28.dp else 20.dp, if (color == i) 70.dp else 52.dp), contentScale = ContentScale.FillBounds) } } }
-    val n = pages.toIntOrNull() ?: 0
-    MainButton("احفظ", Modifier.fillMaxWidth().testTag("book_save"), enabled = title.isNotBlank() && n > 0) {
+    val n = pages.toIntOrNull() ?: 0; val here = at.toIntOrNull() ?: 0; val again = b?.state == Book.DONE && state == Book.READING
+    MainButton("احفظ", Modifier.fillMaxWidth().testTag("book_save"), enabled = title.isNotBlank() && n > 0 && here < n && (!again || at.isNotBlank())) {
         if (!saved) {
             saved = true; val o = b ?: Book(Ids.next(), "", "", 0, 0, 0, state)
             // a book that turns out longer than it was is not finished after all, unless it already stands on the shelf
-            val page = if (state == Book.DONE) n else o.page.coerceAtMost(n)
-            app.saveBook(o.copy(title = title.trim(), author = author.trim(), pages = n, page = page, color = color, state = state, startedDay = if (state != Book.WANT && o.startedDay == 0L) m.today else o.startedDay, doneDay = if (state == Book.DONE) (if (o.doneDay > 0) o.doneDay else m.today) else 0)); close()
+            val page = if (state == Book.DONE || again) n else if (at.isNotBlank()) here else o.page.coerceAtMost(n)
+            app.saveBook(o.copy(title = title.trim(), author = author.trim(), pages = n, page = page, color = color, state = state, startedDay = if (state != Book.WANT && o.startedDay == 0L) m.today else o.startedDay, doneDay = if (state == Book.DONE) end else 0)); if (again) app.readTo(o, here, m.today); close()
         }
     }
     if (b != null) { var sure by remember { mutableStateOf(false) }; TextButton({ sure = true }, Modifier.fillMaxWidth().testTag("book_remove")) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text("احذف الكتاب", style = t.labelLarge, color = c.error) }

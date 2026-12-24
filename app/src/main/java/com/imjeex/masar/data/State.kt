@@ -77,7 +77,7 @@ data class All(
     val habits: List<Habit> = everyHabit.filter { !it.hidden }
 
     /** Days on which something was done. A missed day takes nothing away: the count waits and goes on. */
-    val everyActiveDay: Set<Long> = (done.map { it.day } + sessions.map { it.day }).toSet() + life.activeDays
+    val everyActiveDay: Set<Long> = (done.map { it.day } + sessions.map { it.day }).toSet() + life.activeDays(prefs.dayStart)
     val activeDays: Int = everyActiveDay.size
     val points: Int = done.size * HABIT_POINTS + sessions.count { it.candle } * CANDLE_POINTS + moods.size * MOOD_POINTS
     val stage: Stage = Stage.entries.last { points >= it.from }
@@ -94,11 +94,11 @@ data class All(
         .groupBy { it.field }.map { (f, l) -> f to l.sumOf { it.seconds } }.sortedByDescending { it.second }
 }
 
-/** "ساعتين و 5 د" */
+/** "ساعتين و5 د" */
 fun time(seconds: Int): String {
     val m = seconds / 60; val h = m / 60; val r = m % 60
     val hs = when (h) { 0 -> ""; 1 -> "ساعة"; 2 -> "ساعتين"; in 3..10 -> "$h ساعات"; else -> "$h ساعة" }
-    return when { h == 0 -> "$r د"; r == 0 -> hs; else -> "$hs و $r د" }
+    return when { h == 0 -> "$r د"; r == 0 -> hs; else -> "$hs و$r د" }
 }
 private fun count(n: Int, one: String, two: String, few: String, many: String) = when { n == 1 -> one; n == 2 -> two; n % 100 in 3..10 -> "$n $few"; else -> "$n $many" }
 fun days(n: Int) = if (n == 0) "0 يوم" else count(n, "يوم واحد", "يومين", "أيام", "يوم")

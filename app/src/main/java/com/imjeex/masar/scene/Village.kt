@@ -130,7 +130,7 @@ class Village(private val art: Art) {
         // mist between the ridges, gone where the village stands
         val a = l.mist * (1 - .35f * k)
         val n = c.saveLayer(700f, 330f, 1280f, 640f, null)
-        mist(c, 0, 560f, 372f, 1.25f, 16f, t, .62f * a); mist(c, 1, 900f, 470f, 1.3f, -11f, t, .55f * a)
+        mist(c, 0, 560f, 372f, 1.25f, 16f, t, (.62f * a).coerceAtMost(1f)); mist(c, 1, 900f, 470f, 1.3f, -11f, t, (.55f * a).coerceAtMost(1f))
         fade.shader = mistEdge; c.drawRect(700f, 330f, 1280f, 640f, fade); c.restoreToCount(n)
 
         val u = t % 40f

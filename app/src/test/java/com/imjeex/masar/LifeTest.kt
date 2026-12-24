@@ -37,6 +37,16 @@ class LifeTest {
         assertEquals(listOf(30, 20, 10, 1), r("2027-01-03T15:00:00")); assertEquals(listOf(10, 1), r("2027-01-03T18:45:00")); assertEquals(emptyList<Int>(), r("2027-01-03T19:00:00")); assertEquals("done, so nothing more", emptyList<Int>(), r("2027-01-03T15:00:00", Life(listOf(e), setOf(EventDone(1, sun)))))
         assertEquals("without an hour there is none", emptyList<Int>(), r("2027-01-03T10:00:00", Life(listOf(e.copy(minute = -1))))); assertEquals(8, r("2027-01-03T15:00:00", Life(listOf(e.copy(weekly = true)))).size); assertEquals("just after midnight, from the evening before", at("2027-01-02T23:35:00"), reminders(Life(listOf(e.copy(minute = 5))), at("2027-01-02T23:00:00")).first().first)
     }
+    @Test fun farAwayIsNotForgotten() { val e = Event(1, "أسنان", sun + 40, 1, 16 * 60); assertEquals(at("2027-02-12T15:30:00"), reminders(Life(listOf(e)), at("2027-01-03T10:00:00")).first().first); assertEquals(4, reminders(Life(listOf(e)), at("2027-01-03T10:00:00")).size) }
+    @Test fun changedFromAWeekOn() {
+        val gym = Event(1, "نادي", sun + 3, 2, 20 * 60, weekly = true); val seen = sun + 17
+        val l = changed(gym, seen, gym.copy(day = seen + 1)); assertEquals(2, l.size); assertTrue("the weeks that were stay", l[0].on(sun + 3) && l[0].on(sun + 10) && !l[0].on(seen)); assertTrue(l[1].on(seen + 1) && l[1].on(seen + 8) && l[1].id != 1L)
+        assertEquals("a name is one for all weeks", listOf(gym.copy(title = "سباحة")), changed(gym, seen, gym.copy(title = "سباحة", day = seen))); assertEquals("once from here", listOf(true, false), changed(gym, seen, gym.copy(day = seen, weekly = false)).map { it.weekly })
+        val end = stopped(gym, seen); assertTrue(end.on(sun + 10) && !end.on(seen)); assertFalse("carried back inside its last week it does not come again", moved(end, sun + 10, sun + 9, 2).last().on(sun + 16)); assertTrue("given a day after its end it goes on", changed(end, sun + 10, end.copy(day = sun + 20)).last().on(sun + 20))
+    }
+    @Test fun aNightIsOneDay() {
+        val l = Life(listOf(Event(1, "مكالمة", sun + 1, 0, 120), Event(2, "نادي", sun, 2, 1200)), setOf(EventDone(1, sun + 1), EventDone(2, sun))); assertEquals("two in the morning still belongs to the evening before", setOf(sun), l.activeDays(900)); assertEquals(1, All(prefs = Prefs(dayStart = 900), done = setOf(Done(1, sun)), life = l).activeDays)
+    }
     @Test fun howHeSleeps() {
         fun s(d: Int, f: String, u: String) = Sleep(at("2027-01-0${d}T$f"), at("2027-01-0${d}T$u"))
         val l = listOf(s(1, "08:00:00", "15:00:00"), s(2, "08:30:00", "15:30:00"), s(3, "07:30:00", "14:30:00"), s(4, "08:00:00", "15:00:00"))

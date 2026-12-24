@@ -78,6 +78,8 @@ class LifeScreensTest {
         tap("event_نادي"); see("event_sheet"); shot("e5_weekly"); tapDown("event_stop"); gone("event_sheet"); until("stopped") { l -> l.events.count { it.title == "نادي" && it.until > 0 } == 1 }; aside()
         tapDown("review"); see("review_sheet"); type("review_good", "خلصت الدروس"); tapDown("later_مذاكرة إدارة"); until("next week") { l -> l.events.first { it.id == 5L }.day == day("2027-01-11") }; shot("e6_review"); tapDown("review_save"); gone("review_sheet"); until("reviewed") { it.review(day("2027-01-03"))?.good == "خلصت الدروس" }; aside(); rule.onNodeWithTag("look_back").performScrollTo(); shot("e7_reviewed"); tapDown("week_before"); shot("e8_before")
     }
+    @Test fun aTimeThatHasPassed() { lived(); open("2027-01-05T22:00:00", "week"); tap("cell_2_1"); type("event_title", "مكالمة"); tapDown("event_time"); tap("time_ok"); text("event_says", "هالوقت راح، وما فيه تذكير له."); shot("e9_passed"); tapDown("event_tomorrow"); text("event_says", "أذكرك قبله بنص ساعة، ثم 20 دقيقة، ثم 10، ثم دقيقة."); tapDown("event_save"); gone("event_sheet"); until("tomorrow") { l -> l.events.last().day == day("2027-01-06") } }
+    @Test fun afterMidnight() { lived(); open("2027-01-06T01:00:00"); see("today"); rule.onNodeWithTag("events").performScrollTo(); shot("f4_midnight"); tapDown("did_موعد أسنان"); until("the evening, done after midnight") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone } }
     @Test fun aReminderSaysItsName() {
         lived(); open("2027-01-05T18:00:00"); val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); 
         fun last() = nm.allNotifications.last()
@@ -92,6 +94,7 @@ class LifeScreensTest {
     @Test fun books() {
         lived(); open("2027-01-05T18:00:00", "books"); see("books"); shot("g0_books"); tap("log_العادات الذرية"); see("log_sheet"); tap("log_20"); shot("g1_log"); tapDown("log_save"); gone("log_sheet"); until("read on") { l -> l.books.first { it.id == 1L }.page == 138 && l.readings.sumOf { it.pages } == 137 }; aside()
         tap("log_العادات الذرية"); type("log_page", "130"); tapDown("log_save"); gone("log_sheet"); until("corrected") { l -> l.books.first { it.id == 1L }.page == 130 && l.readings.sumOf { it.pages } == 129 }; aside(); tap("log_العادات الذرية"); tap("log_all"); tapDown("log_save"); gone("log_sheet"); until("finished") { l -> l.books.first { it.id == 1L }.let { it.state == Book.DONE && it.doneDay == day("2027-01-05") } }; see("spine_العادات الذرية"); shot("g2_finished"); aside()
+        tap("spine_العادات الذرية"); tapDown("book_again"); type("book_at", "125"); shot("g4_again"); tapDown("book_save"); gone("book_sheet"); until("read again") { l -> l.books.first { it.id == 1L }.let { it.page == 125 && it.state == Book.READING && it.doneDay == 0L } && l.readings.sumOf { it.pages } == 124 }
         rule.onNodeWithTag("books").performScrollToNode(hasTestTag("add_book")); tap("add_book"); type("book_title", "ساق البامبو"); type("book_pages", "٣٩٦"); shot("g3_new"); tapDown("book_save"); gone("book_sheet"); until("new") { l -> l.books.last().let { it.pages == 396 && it.state == Book.READING } }
     }
     @Test fun diary() {

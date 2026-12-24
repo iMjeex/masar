@@ -89,23 +89,23 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Image(painterResource(stages[all.stage.ordinal]), null, Modifier.size(92.dp))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
-                    CardTitle(all.stage.title); Text(all.next?.let { "باقي ${points(it.from - all.points)} وتصير ${it.title}" } ?: "وصلت أكبر شجرة", style = t.bodyMedium, color = c.onSurfaceVariant)
+                    Text("شجرة نقاطك", style = t.labelMedium, color = c.onSurfaceVariant); CardTitle(all.stage.title); Text(all.next?.let { "باقي ${points(it.from - all.points)} وتصير ${it.title}" } ?: "وصلت أكبر شجرة", style = t.bodyMedium, color = c.onSurfaceVariant)
                     Bar(all.next?.let { (all.points - all.stage.from) / (it.from - all.stage.from).toFloat() } ?: 1f)
                 }
             }
         }
         val l = all.life; val today = Days.of(m.now, 0); val coming = l.on(today).count { !l.isDone(it, today) }; val reading = l.books.firstOrNull { it.state == Book.READING }; val aims = l.aims.filter { !it.hidden }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
-            Door("الأسبوع", if (coming > 0) "اليوم عندك $coming" else if (l.on(today).isEmpty()) "اليوم فاضي" else "خلصت أنشطة اليوم", R.drawable.thing_week, "go_week", Modifier.weight(1f)) { go("week") }
+            Door("الأسبوع", if (coming > 0) "عندك اليوم ${eventsCount(coming)}" else if (l.on(today).isEmpty()) "اليوم فاضي" else "خلصت أنشطة اليوم", R.drawable.thing_week, "go_week", Modifier.weight(1f)) { go("week") }
             Door("اليوميات", if (l.journalOn(m.today) != null) "كتبت اليوم" else "وش صار اليوم؟", R.drawable.thing_journal, "go_diary", Modifier.weight(1f)) { go("diary") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("الكتب", reading?.let { "${it.title}، ${percent(it.page.toLong(), it.pages.toLong())}" } ?: "وش تقرا؟", R.drawable.thing_books, "go_books", Modifier.weight(1f)) { go("books") }
-            Door("أهدافي", if (aims.isEmpty()) "علّق أول هدف" else "${aims.count { it.doneDay > 0 }} تحقق من ${aims.size}", R.drawable.thing_goal, "go_aims", Modifier.weight(1f)) { go("aims") }
+            Door("أهدافي", if (aims.isEmpty()) "علّق أول هدف" else reached(aims), R.drawable.thing_goal, "go_aims", Modifier.weight(1f)) { go("aims") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("النوم والتنفس", if (all.prefs.asleepAt > 0) "نايم الحين" else l.sleeps.maxByOrNull { it.start }?.let { "نمت ${hours(it.minutes)}" } ?: "خذ لك نفس", R.drawable.thing_sleep, "go_care", Modifier.weight(1f)) { go("care") }
-            Door("شجرة السنة", badges(all).let { b -> "الشارات: ${b.count { it.got }} من ${b.size}" }, R.drawable.tree_3, "go_year", Modifier.weight(1f)) { go("year") }
+            Door("شجرة السنة", badges(all).let { b -> "الشارات: ${b.count { it.got }} من ${b.size}" }, trees[treeStage(yearAt(all, m.today, m.today).active)], "go_year", Modifier.weight(1f)) { go("year") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }
@@ -120,7 +120,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             }
             SettingRow(Icons.Flame, "جلسات التعلّم", null, "${candles(p.candleGoal)}، ${p.sessionMinutes} د", Modifier.testTag("set_learn")) { open = "learn" }
             SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) + "، يوم ${p.payday}" else if (p.budget > 0) "الميزانية ${riyals(p.budget)}" else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
-            SettingRow(Icons.Sunrise, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
+            SettingRow(Icons.House, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
         }
         Card(Modifier.fillMaxWidth()) {
@@ -151,7 +151,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         "look" -> Sheet(close, "look_sheet", "الألوان") { looks.forEachIndexed { i, l -> Chip(l, p.look == i, Modifier.fillMaxWidth().testTag("look_$i"), listOf(Icons.Sunrise, Icons.Sun, Icons.Moon)[i]) { set { it.copy(look = i) } } } }
     }
-    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها فلوس، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
+    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها فلوس، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + (if (b.life == Life() && all.life != Life()) " وما فيها أسبوعك وكتبك ويومياتك وأهدافك ونومك، فبتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
 }
 val looks = listOf("مع الشمس", "فاتح", "داكن")
 

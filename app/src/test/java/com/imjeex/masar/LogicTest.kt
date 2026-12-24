@@ -47,7 +47,7 @@ class LogicTest {
         assertNull(Backup.read("{}")); assertNull(Backup.read(Backup.write(b).dropLast(40))); assertNull(Backup.read("صورة"))
     }
     @Test fun wordsForNumbers() {
-        assertEquals("ساعتين و 5 د", time(7500)); assertEquals("0 د", time(20)); assertEquals("ساعة", time(3600)); assertEquals("يومين", days(2)); assertEquals("11 يوم", days(11)); assertEquals("5 أيام", days(5)); assertEquals("103 أيام", days(103))
+        assertEquals("ساعتين و5 د", time(7500)); assertEquals("0 د", time(20)); assertEquals("ساعة", time(3600)); assertEquals("يومين", days(2)); assertEquals("11 يوم", days(11)); assertEquals("5 أيام", days(5)); assertEquals("103 أيام", days(103))
         assertEquals("3500", com.imjeex.masar.ui.digits("٣٬٥٠٠")); assertEquals("12:05 ص", Days.clock(5)); assertEquals("3:00 م", Days.clock(900))
         val r = Run(1000, "x", 1500, 1_501_000); assertEquals(1500, r.left(1000)); assertEquals(1, r.left(1_500_001)); assertEquals(0, r.left(9_999_999)); assertEquals(Prefs(run = r), Prefs.of(Prefs(run = r).rows()))
     }

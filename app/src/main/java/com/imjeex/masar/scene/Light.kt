@@ -42,8 +42,10 @@ class Light(
         /** One day in six, for about two hours: always the same day and hour for the same date. */
         fun passing(ms: Long): Boolean { val hour = ms / 3_600_000 + 3; val r = java.util.Random(hour / 24 * 31 + 7); return r.nextInt(6) == 0 && hour % 24 - (13 + r.nextInt(3)) in 0..1 }
         fun rainy() = Light(0f, 0f, 0xFF4F6A86.toInt(), 0xFFB4BCC8.toInt(), floatArrayOf(.80f, .92f, .88f), 0f, 999f, 1.15f, 1f)
+        /** The view of a foggy dawn has more of it than the real one. */
+        private fun Light.misty() = Light(night, glow, skyTop, skyBottom, land, sunX, sunY, 1.7f)
         /** The five views he can choose; 0 is the real sky. */
-        fun view(i: Int, ms: Long): Light = when (i) { 1 -> of(-1.5f, -88f); 2 -> of(26f, -48f); 3 -> of(5f, 76f); 4 -> of(-25f, 160f); 5 -> rainy(); else -> at(ms) }
+        fun view(i: Int, ms: Long): Light = when (i) { 1 -> of(-1.5f, -88f).misty(); 2 -> of(26f, -48f); 3 -> of(5f, 76f); 4 -> of(-25f, 160f); 5 -> rainy(); else -> at(ms) }
 
         fun of(alt: Float, hour: Float): Light {
             val stops = if (hour < 0) rise else set

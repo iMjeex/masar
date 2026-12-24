@@ -46,16 +46,16 @@ const val BREATH_OUT = 6
 
 @Composable
 fun CarePage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) = Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("care"), Arrangement.spacedBy(GAP)) {
-    PageTitle("العناية", null, back); Breath(); SleepCards(all, m, app, say)
+    PageTitle("النوم والتنفس", null, back); SleepCards(all, m, app, say); Breath()
 }
 
 /** A circle to breathe with: four seconds in, six out. */
 @Composable
 private fun Breath() = Card(Modifier.fillMaxWidth(), pad = 20) {
-    var minutes by rememberSaveable { mutableIntStateOf(1) }; var going by remember { mutableStateOf(false) }; var second by remember { mutableIntStateOf(0) }; val size = remember { Animatable(0f) }; val feel = LocalHapticFeedback.current; val view = LocalView.current
+    var minutes by rememberSaveable { mutableIntStateOf(1) }; var going by remember { mutableStateOf(false) }; var ended by remember { mutableStateOf(false) }; var second by remember { mutableIntStateOf(0) }; val size = remember { Animatable(0f) }; val feel = LocalHapticFeedback.current; val view = LocalView.current
     val inward = second % (BREATH_IN + BREATH_OUT) < BREATH_IN; val left = minutes * 60 - second
     DisposableEffect(going) { view.keepScreenOn = going; onDispose { view.keepScreenOn = false } }
-    LaunchedEffect(going) { if (going) { second = 0; while (second < minutes * 60) { delay(1000); second++ }; feel.performHapticFeedback(HapticFeedbackType.Confirm); going = false } }
+    LaunchedEffect(going) { if (going) { second = 0; while (second < minutes * 60) { delay(1000); second++ }; feel.performHapticFeedback(HapticFeedbackType.Confirm); going = false; ended = true } }
     LaunchedEffect(going, inward) { if (going) { feel.performHapticFeedback(HapticFeedbackType.SegmentTick); if (inward) size.animateTo(1f, tween(BREATH_IN * 1000, easing = EaseInOutSine)) else size.animateTo(0f, tween(BREATH_OUT * 1000, easing = EaseInOutSine)) } else size.animateTo(0f, tween(700)) }
     CardTitle("تنفّس معي"); Text("شهيق $BREATH_IN ثواني، وزفير $BREATH_OUT", style = t.bodyMedium, color = c.onSurfaceVariant)
     Box(Modifier.fillMaxWidth().height(232.dp), Alignment.Center) {
@@ -65,12 +65,12 @@ private fun Breath() = Card(Modifier.fillMaxWidth(), pad = 20) {
             for (i in 3 downTo 1) drawCircle(a.copy(alpha = .10f), r * (1 + .16f * i * (.4f + .6f * size.value)))
             drawCircle(Brush.radialGradient(listOf(b.copy(alpha = .85f), a.copy(alpha = .75f)), center, r), r)
         }
-        Text(if (!going) "جاهز؟" else if (inward) "شهيق" else "زفير", Modifier.testTag("breath"), style = t.headlineMedium, color = if (dark) Color(0xFF16210F) else Color(0xFF2C1F12))
+        Text(if (!going) (if (ended) "أحسنت" else "جاهز؟") else if (inward) "شهيق" else "زفير", Modifier.testTag("breath"), style = t.headlineMedium, color = if (dark) Color(0xFF16210F) else Color(0xFF2C1F12))
     }
     if (going) { Text("باقي ${Days.span(left)}", Modifier.fillMaxWidth(), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); QuietButton("وقف", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_stop")) { going = false } }
     else {
         FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) { listOf(1, 3, 5).forEach { n -> Chip(minutes(n), minutes == n, Modifier.testTag("breath_$n")) { minutes = n } } }
-        MainButton("ابدأ", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_go"), Icons.Play) { going = true }
+        MainButton("ابدأ", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_go"), Icons.Play) { ended = false; going = true }
     }
 }
 
@@ -93,7 +93,7 @@ private fun SleepCards(all: All, m: Moment, app: App, say: Say) {
         CardTitle("نومك"); val week = l.takeLast(7); val n = nights(l)
         if (week.isEmpty()) Text("سجّل نومك كم يوم، ويطلع لك نمطك هنا.", style = t.bodyMedium, color = c.onSurfaceVariant)
         else {
-            Text(n?.let { "غالباً تنام ${Days.clock(it.from)} وتصحى ${Days.clock(it.to)}، حوالي ${hours(it.minutes)}" } ?: "بعد ${days(5 - l.size)} يطلع لك نمط نومك", Modifier.testTag("sleep_says"), style = t.bodyMedium, color = c.onSurfaceVariant)
+            Text(n?.let { "غالباً تنام ${Days.clock(it.from)} وتصحى ${Days.clock(it.to)}، حوالي ${hours(it.minutes)}" } ?: "بعد ${days((5 - l.size).coerceAtLeast(1))} يطلع لك نمط نومك", Modifier.testTag("sleep_says"), style = t.bodyMedium, color = c.onSurfaceVariant)
             val most = maxOf(week.maxOf { it.minutes }, 480).toFloat()
             week.reversed().forEach { s -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = "عدّل") { edit = s }.padding(vertical = 8.dp).testTag("slept"), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Row { Text(Days.date(s.stop), Modifier.weight(1f), style = t.titleSmall); Text(hours(s.minutes), style = t.titleSmall) }; Text("${Days.clock(Clock.minuteOfDay(s.start))} إلى ${Days.clock(Clock.minuteOfDay(s.stop))}", style = t.bodySmall, color = c.onSurfaceVariant); Bar(s.minutes / most, Modifier.padding(top = 4.dp), moneyColor(3)) }
@@ -120,7 +120,7 @@ private fun SleepSheet(s: Sleep?, m: Moment, wake: Int, app: App, say: Say, clos
 @Composable
 private fun NightArc(last: Sleep?, asleepAt: Long, now: Long, wake: Int) {
     val art = rememberArt(); val shown = if (asleepAt > 0) Sleep(asleepAt, now) else last; val share = if (asleepAt > 0) ((now - asleepAt) / (8 * 3_600_000f)).coerceIn(0f, 1f) else 1f
-    val stars = remember { java.util.Random(5).let { q -> List(46) { Triple(q.nextFloat(), q.nextFloat(), q.nextFloat()) } } }
+    val stars = remember { java.util.Random(5).let { q -> List(60) { Triple(q.nextFloat(), q.nextFloat(), q.nextFloat()) }.filter { (x, y, _) -> x !in .2f.. .8f || y < .3f } } }
     Box(Modifier.fillMaxWidth().height(206.dp).background(Brush.verticalGradient(listOf(Color(0xFF0B1631), Color(0xFF27406E))))) {
         Canvas(Modifier.fillMaxSize()) {
             stars.forEach { (x, y, s) -> drawCircle(Color(0xFFF5F2EA).copy(alpha = .25f + .6f * s), (.7f + 1.3f * s).dp.toPx() * .8f, Offset(x * size.width, y * size.height * .8f)) }

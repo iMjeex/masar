@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
     private var wanted by mutableStateOf<String?>(null)
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); wanted = intent.getStringExtra("tab") }
 
-    override fun onResume() { super.onResume(); app.seen = true; getSystemService(NotificationManager::class.java).cancel(1) }
+    override fun onResume() { super.onResume(); app.seen = true; app.scope.launch { app.ringEvents() }; getSystemService(NotificationManager::class.java).cancel(1) }
     override fun onPause() { app.seen = false; super.onPause() }
 
     override fun onCreate(savedInstanceState: Bundle?) {

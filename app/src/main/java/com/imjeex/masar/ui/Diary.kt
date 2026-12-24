@@ -42,13 +42,15 @@ private fun String.cutText(n: Int) = if (length > n && this[n - 1].isHighSurroga
 fun DiaryPage(all: All, m: Moment, app: App, back: () -> Unit) {
     var day by rememberSaveable { mutableLongStateOf(m.today) }; var ym by rememberSaveable { mutableIntStateOf(LocalDate.ofEpochDay(m.today).let { it.year * 12 + it.monthValue - 1 }) }
     val month = YearMonth.of(ym / 12, ym % 12 + 1); val first = month.atDay(1).toEpochDay(); val now = LocalDate.ofEpochDay(m.today).let { it.year * 12 + it.monthValue - 1 }
+    // another month shows a day of its own
+    fun turn(by: Int) { ym += by; val f = YearMonth.of(ym / 12, ym % 12 + 1); day = minOf(f.atEndOfMonth().toEpochDay(), m.today) }
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("diary"), Arrangement.spacedBy(GAP)) {
         PageTitle("اليوميات", null, back)
         Card(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CardTitle("${Days.month(first)} ${month.year}", Modifier.weight(1f))
-                IconButton({ ym-- }, Modifier.testTag("month_before")) { Icon(Icons.ChevronLeft, "الشهر اللي قبل", Modifier.size(20.dp).rotate(180f), tint = c.secondary) }
-                IconButton({ ym++ }, Modifier.testTag("month_after"), enabled = ym < now) { Icon(Icons.ChevronLeft, "الشهر اللي بعد", Modifier.size(20.dp), tint = if (ym < now) c.secondary else c.outlineVariant) }
+                IconButton({ turn(-1) }, Modifier.testTag("month_before")) { Icon(Icons.ChevronLeft, "الشهر اللي قبل", Modifier.size(20.dp).rotate(180f), tint = c.secondary) }
+                IconButton({ turn(1) }, Modifier.testTag("month_after"), enabled = ym < now) { Icon(Icons.ChevronLeft, "الشهر اللي بعد", Modifier.size(20.dp), tint = if (ym < now) c.secondary else c.outlineVariant) }
             }
             Row { listOf("ح", "ن", "ث", "ر", "خ", "ج", "س").forEach { Text(it, Modifier.weight(1f), style = t.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center) } }
             val lead = Math.floorMod(first - 3, 7L).toInt()
@@ -81,14 +83,14 @@ private fun DayCard(all: All, day: Long, m: Moment, app: App) {
         if (!mood?.note.isNullOrBlank()) Text("«${mood?.note}»", Modifier.padding(top = 8.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
     }
     Card(Modifier.fillMaxWidth()) {
+        CardTitle("اكتب اللي تبي"); Spacer(Modifier.height(4.dp))
+        Field(j.text, { set(j.copy(text = it.cutText(6000))) }, "عن يومك، لك بس", "diary_text", lines = 6)
+        Text("ينحفظ لحاله، ويبقى على جوالك.", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+    }
+    Card(Modifier.fillMaxWidth()) {
         CardTitle("ثلاثة أشياء حلوة"); Spacer(Modifier.height(4.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Field(j.good1, { set(j.copy(good1 = it.cut(120))) }, "الأول", "good_1"); Field(j.good2, { set(j.copy(good2 = it.cut(120))) }, "الثاني", "good_2"); Field(j.good3, { set(j.copy(good3 = it.cut(120))) }, "الثالث", "good_3")
         }
-    }
-    Card(Modifier.fillMaxWidth()) {
-        CardTitle("اكتب اللي تبي"); Spacer(Modifier.height(4.dp))
-        Field(j.text, { set(j.copy(text = it.cutText(6000))) }, "عن يومك، لك بس", "diary_text", lines = 6)
-        Text("ينحفظ لحاله، ويبقى على جوالك.", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
     }
 }
