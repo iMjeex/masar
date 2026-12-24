@@ -140,7 +140,7 @@ fun TimeDialog(title: String, value: Int, onDismiss: () -> Unit, onPick: (Int) -
         dismissButton = { TextButton(onDismiss) { Text("إلغاء", style = t.labelLarge, color = c.onSurface) } },
         text = { Box(Modifier.fillMaxWidth(), Alignment.Center) {
             // hours stand to the left of minutes in Arabic too
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { TimeInput(s, colors = TimePickerDefaults.colors(timeSelectorSelectedContainerColor = c.primaryContainer, timeSelectorSelectedContentColor = c.onPrimaryContainer, timeSelectorUnselectedContainerColor = c.surfaceContainerHigh, periodSelectorSelectedContainerColor = c.secondaryContainer, periodSelectorSelectedContentColor = c.onSecondaryContainer)) }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { TimeInput(s) }
         } })
 }
 
