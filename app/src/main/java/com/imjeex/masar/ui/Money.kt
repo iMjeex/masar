@@ -71,11 +71,13 @@ val moneyIcons: List<Pair<String, ImageVector>> = listOf(
 )
 fun moneyIcon(k: String) = if (k == "rare") Icons.Zap else moneyIcons.firstOrNull { it.first == k }?.second ?: Icons.Package
 
-/** Eight earths and plants of the village, for categories. */
-val moneyColors = listOf(Color(0xFFC4553B), Color(0xFF6F8F4E), Color(0xFF8A5A35), Color(0xFF3F6C94), Color(0xFFD09A22), Color(0xFF9A5B7C), Color(0xFF3E8E86), Color(0xFF7D6E62))
+/** Earths and plants of the village, for categories: enough that each has its own. */
+val moneyColors = listOf(Color(0xFFC4553B), Color(0xFF6F8F4E), Color(0xFF8A5A35), Color(0xFF3F6C94), Color(0xFFD09A22), Color(0xFF9A5B7C), Color(0xFF3E8E86), Color(0xFF7D6E62),
+    Color(0xFFE08A3C), Color(0xFF4F7A3A), Color(0xFF6A5AA0), Color(0xFFB03A5B), Color(0xFF5B8FB9), Color(0xFFA9A03A), Color(0xFF5E4636), Color(0xFFCF7F78),
+    Color(0xFF2F5D62), Color(0xFFB57A2E), Color(0xFF8C6BB1), Color(0xFF7FA66B), Color(0xFF9C3B2E))
 val dark @Composable get() = c.background.luminance() < .3f
-@Composable fun moneyColor(i: Int): Color { val x = moneyColors[((i % 8) + 8) % 8]; return if (dark) lerp(x, Color.White, .22f) else x }
-@Composable fun moneyInk(i: Int): Color { val x = moneyColors[((i % 8) + 8) % 8]; return if (dark) lerp(x, Color.White, .55f) else lerp(x, Color.Black, .3f) }
+@Composable fun moneyColor(i: Int): Color { val x = moneyColors[Math.floorMod(i, moneyColors.size)]; return if (dark) lerp(x, Color.White, .22f) else x }
+@Composable fun moneyInk(i: Int): Color { val x = moneyColors[Math.floorMod(i, moneyColors.size)]; return if (dark) lerp(x, Color.White, .55f) else lerp(x, Color.Black, .3f) }
 
 /** Amounts all wear the same digits. */
 val number @Composable get() = t.displayLarge.copy(fontSize = 26.sp, lineHeight = 34.sp)
@@ -313,8 +315,8 @@ private fun Where(b: Money, mo: Month, m: Moment, dayStart: Int) = Card(Modifier
     CardTitle("وين راح راتبك")
     if (drains.isEmpty() && held == 0L) { Text("أول ما تسجّل فاتورة أو مصروف يطلع لك التوزيع هنا.", style = t.bodyMedium, color = c.onSurfaceVariant); return@Card }
     val parts = buildList {
-        if (held > 0) add(Triple("التزاماتك", held, c.secondary)); drains.take(4).forEach { add(Triple(it.name, it.amount, moneyColor(it.category.color))) }
-        drains.drop(4).sumOf { it.amount }.let { if (it > 0) add(Triple("غيرها", it, c.outline)) }; b.free(mo).let { if (it > 0) add(Triple("الباقي", it, c.surfaceContainerHighest)) }
+        if (held > 0) add(Triple("التزاماتك", held, c.secondary)); drains.forEach { add(Triple(it.name, it.amount, moneyColor(it.category.color))) }
+        b.free(mo).let { if (it > 0) add(Triple("الباقي", it, c.surfaceContainerHighest)) }
     }
     val sum = parts.sumOf { it.second }.toFloat()
     val pcts = if (b.free(mo) >= 0) shares(parts.map { it.second }) else parts.map { percent(it.second, income) }

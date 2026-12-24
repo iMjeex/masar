@@ -175,7 +175,10 @@ fun MonthsPage(b: Money, back: () -> Unit) {
             CardTitle("راتب ${Days.salaryMonth(x.nextPay)}"); Text("من ${Days.date(x.startedAt)} لين ${Days.date(x.closedAt!!)}", style = t.bodySmall, color = c.onSurfaceVariant); val rest = b.free(x)
             @Composable fun line(a: String, h: Long, strong: Boolean = false) = Row(Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(a, Modifier.weight(1f), style = if (strong) t.titleSmall else t.bodyMedium, color = if (strong) c.onSurface else c.onSurfaceVariant); Text(money(h), style = t.titleSmall) }
             if (b.carried(x) > 0) line("فائض من قبل", b.carried(x)); line("الدخل", b.earned(x)); line("الفواتير", b.held(x, Due.BILL)); line("الادخار", b.held(x, Due.GOAL)); line("أقساط الديون", b.held(x, Due.DEBT)); line("المصاريف", b.spent(x)); line(if (rest >= 0) "الفائض" else "زاد صرفك", kotlin.math.abs(rest), true)
-            b.drains(x).firstOrNull()?.let { Note("أكثر شي: ${it.name} ${money(it.amount)}" + (b.parts(x, it.category).firstOrNull()?.takeIf { p -> p.first != "بدون بند" }?.let { p -> "، وأكثرها ${p.first}" } ?: ""), Icons.Coins, it.category.color, Modifier.padding(top = 10.dp)) }
+            val drains = b.drains(x); val all = drains.sumOf { it.amount }
+            if (drains.isNotEmpty()) Text("وين راحت المصاريف", Modifier.padding(top = 14.dp), style = t.titleSmall)
+            drains.forEach { d -> Row(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("month_${d.name}"), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Round(d.category.icon, d.category.color, 32); Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Row { Text(d.name, Modifier.weight(1f), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${money(d.amount)}، ${percent(d.amount, all)}", style = t.titleSmall) }; Bar(d.amount.toFloat() / all, color = moneyColor(d.category.color)) } } }
+            drains.firstOrNull { !it.category.rare }?.let { Note("أكثر شي: ${it.name} ${money(it.amount)}" + (b.parts(x, it.category).firstOrNull()?.takeIf { p -> p.first != "بدون بند" }?.let { p -> "، وأكثرها ${p.first}" } ?: ""), Icons.Coins, it.category.color, Modifier.padding(top = 10.dp)) }
         } }
     }
 }

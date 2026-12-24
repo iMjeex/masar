@@ -33,7 +33,7 @@ fun App.startMonth(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long)
 suspend fun App.freshen() {
     val m = moneyNow(); if (prefsNow().kinds >= 2 || m.everyCategory.isEmpty()) return
     val named = mapOf("أخرى وعرضية" to ("عرضية" to "rare"), "مغسلة ملابس" to ("مغسلة" to "washer"), "اشتراكات جوال" to ("اشتراكات وباقات" to "phone")); val last = m.everyCategory.maxOf { it.position }
-    val his = m.everyCategory.map { c -> named[c.name]?.let { (n, i) -> c.copy(name = n, icon = i, position = if (i == "rare") last + 50 else c.position) } ?: c }
+    val his = m.everyCategory.map { c -> named[c.name]?.let { (n, i) -> c.copy(name = n, icon = i, position = if (i == "rare") last + 50 else c.position, color = if (i == "rare") 20 else c.color) } ?: c }
     fun w(s: String) = QuickAdd.same(s).split(' ').map { it.removePrefix("و") }.filter { it.length > 2 }.toSet()
     val new = Money.starterCategories().filter { s -> his.none { h -> h.icon == s.icon || w(h.name).any { it in w(s.name) } } }.mapIndexed { i, s -> s.copy(position = last + 1 + i + if (s.rare) 50 else 0) }
     val all = m.copy(everyCategory = his + new, spends = emptyList()); val rare = his.firstOrNull { it.rare }
