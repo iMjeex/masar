@@ -37,7 +37,9 @@ class PlantBrush(private val art: Art) {
     private val shade = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(0xFF14220C.toInt(), PorterDuff.Mode.SRC_IN) }
     private val r = RectF()
 
+    private var lit: Light? = null
     fun light(l: Light) {
+        if (l === lit) return; lit = l
         val k = l.night
         fun c(day: Float, night: Float) = ((day.coerceAtMost(1f) * (1 - k) + night * k) * 255).toInt().coerceIn(0, 255)
         paint.colorFilter = LightingColorFilter((c(l.land[0], .30f) shl 16) or (c(l.land[1], .44f) shl 8) or c(l.land[2], .55f), 0)
@@ -134,9 +136,10 @@ class Village(private val art: Art) {
         r.set(0f, 0f, 1280f, 960f); sprite.alpha = 255; c.drawBitmap(art.landDay, null, r, sprite)
         if (l.night > 0) { sprite.alpha = (l.night * 255).toInt(); c.drawBitmap(art.landNight, null, r, sprite); sprite.alpha = 255 }
     }
+    private val tints = HashMap<Int, PorterDuffColorFilter>(); private val nightCloud = LightingColorFilter(0xFF8FA3C4.toInt(), 0)
     private fun spot(c: Canvas, x: Float, y: Float, radius: Float, color: Int, a: Float) {
         if (a <= .01f) return
-        halo.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN); halo.alpha = (a * 255).toInt().coerceIn(0, 255)
+        halo.colorFilter = tints.getOrPut(color) { PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN) }; halo.alpha = (a * 255).toInt().coerceIn(0, 255)
         r.set(x - radius, y - radius, x + radius, y + radius); c.drawBitmap(art.spot, null, r, halo)
     }
     private fun put(c: Canvas, b: Bitmap, x: Float, y: Float, size: Float, a: Float, turn: Float = 0f) {
@@ -145,7 +148,7 @@ class Village(private val art: Art) {
     }
     private fun cloud(c: Canvas, i: Int, x0: Float, y: Float, size: Float, v: Float, t: Float, a: Float) {
         val w = art.clouds[i].width * size; val x = ((x0 + v * t + w) % (1280 + w) + (1280 + w)) % (1280 + w) - w
-        sprite.colorFilter = if (a < .95f) LightingColorFilter(0xFF8FA3C4.toInt(), 0) else null
+        sprite.colorFilter = if (a < .95f) nightCloud else null
         put(c, art.clouds[i], x + w / 2, y + 40 + 2 * sin(t * .5f + i), size, .94f * a); sprite.colorFilter = null
     }
     private fun mist(c: Canvas, i: Int, x0: Float, y: Float, size: Float, v: Float, t: Float, a: Float) {

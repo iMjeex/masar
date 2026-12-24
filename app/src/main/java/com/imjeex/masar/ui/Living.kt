@@ -12,7 +12,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -32,22 +35,34 @@ object Live {
     @Volatile var at = 3f
 }
 
-/** Seconds that run while the screen is seen, about 60 times each. Read it only while drawing. */
+/** One clock for everything that lives on the screen. It runs only while something of it is in sight. */
+class LiveClock { val seconds = mutableFloatStateOf(Live.at); var watchers by mutableIntStateOf(0) }
+val LocalLive = staticCompositionLocalOf { LiveClock() }
+
 @Composable
-fun liveTime(on: Boolean = true): State<Float> {
-    val t = remember { mutableFloatStateOf(Live.at) }
-    val owner = LocalLifecycleOwner.current; val ctx = LocalContext.current
-    val still = remember { !Live.moving || Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-    LaunchedEffect(on, still) {
-        if (on && !still) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+fun rememberLiveClock(): LiveClock {
+    val clock = remember { LiveClock() }; val owner = LocalLifecycleOwner.current; val ctx = LocalContext.current; val run by remember { derivedStateOf { clock.watchers > 0 } }
+    LaunchedEffect(run) {
+        if (run && Live.moving) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) return@repeatOnLifecycle
             var last = 0L
             while (true) withFrameNanos { n ->
                 if (last == 0L) last = n
-                else if (n - last > 15_000_000L) { t.floatValue += min((n - last) / 1e9f, .1f); last = n }   // a 120 Hz screen gets 60
+                else if (n - last > 15_000_000L) { clock.seconds.floatValue += min((n - last) / 1e9f, .1f); last = n }   // a 120 Hz screen gets 60
             }
         }
     }
-    return t
+    return clock
+}
+
+/** The place of a living picture: knows whether it is in sight, and takes the seconds only then. */
+private class Life(val modifier: Modifier, val now: () -> Float)
+@Composable
+private fun life(on: Boolean = true): Life {
+    val clock = LocalLive.current; var seen by remember { mutableStateOf(true) }; val active = on && seen
+    DisposableEffect(active) { if (active) clock.watchers++; onDispose { if (active) clock.watchers-- } }
+    // a layer of its own, so its movement does not draw the card around it again
+    return Life(Modifier.onVisibilityChanged(minFractionVisible = .01f) { seen = it }.graphicsLayer {}) { if (active) clock.seconds.floatValue else Snapshot.withoutReadObservation { clock.seconds.floatValue } }
 }
 
 /** The clock of the screens: every 15 seconds, and at once on coming back. */
@@ -65,11 +80,11 @@ fun rememberArt(): Art? {
 }
 
 @Composable
-fun VillageScene(light: Light, modifier: Modifier = Modifier, on: Boolean = true) {
-    val art = rememberArt(); val village = remember(art) { art?.let { Village(it) } }; val t = liveTime(on)
-    Canvas(modifier) {
+fun VillageScene(light: Light, modifier: Modifier = Modifier) {
+    val art = rememberArt(); val village = remember(art) { art?.let { Village(it) } }; val life = life()
+    Canvas(modifier.then(life.modifier)) {
         val v = village
-        if (v == null) drawRect(androidx.compose.ui.graphics.Color(light.skyBottom)) else { val now = t.value; drawIntoCanvas { v.draw(it.nativeCanvas, size.width, size.height, now, light) } }
+        if (v == null) drawRect(androidx.compose.ui.graphics.Color(light.skyBottom)) else { val now = life.now(); drawIntoCanvas { v.draw(it.nativeCanvas, size.width, size.height, now, light) } }
     }
 }
 
@@ -84,11 +99,11 @@ private val seats = listOf(
 /** "مدرجاتي": they turn green and flower as the day's habits are done. [share] 0..1. */
 @Composable
 fun Terraces(share: Float, light: Light, modifier: Modifier = Modifier) {
-    val art = rememberArt(); val brush = remember(art) { art?.let { PlantBrush(it) } }; val t = liveTime()
+    val art = rememberArt(); val brush = remember(art) { art?.let { PlantBrush(it) } }; val life = life()
     val grown by animateFloatAsState(share * seats.size, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessVeryLow), label = "grown")
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }; val order = remember { seats.withIndex().sortedBy { it.value.y } }
-    Canvas(modifier) {
-        val a = art ?: return@Canvas; val b = brush ?: return@Canvas; val now = t.value
+    Canvas(modifier.then(life.modifier)) {
+        val a = art ?: return@Canvas; val b = brush ?: return@Canvas; val now = life.now()
         drawIntoCanvas { cc ->
             val c = cc.nativeCanvas; val s = size.width / 1000f; val r = RectF(0f, size.height - size.width * a.terraceDay.height / a.terraceDay.width, size.width, size.height)
             c.save(); c.clipRect(0f, 0f, size.width, size.height); if (r.top > 0) r.top = 0f
@@ -108,14 +123,14 @@ fun Terraces(share: Float, light: Light, modifier: Modifier = Modifier) {
 /** The candle of a learning session. When it is lit the flame leans and trembles by itself. */
 @Composable
 fun Candle(lit: Boolean, modifier: Modifier = Modifier, seed: Float = 0f, flame: Boolean = true) {
-    val art = rememberArt(); val t = liveTime(lit); val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
+    val art = rememberArt(); val life = life(lit); val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
     val glow = remember { Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(0xFFFFB93D.toInt(), PorterDuff.Mode.SRC_IN) } }
     val off = remember { LightingColorFilter(0xFFD9D4CC.toInt(), 0) }
     val fire by animateFloatAsState(if (lit) 1f else 0f, spring(.45f, Spring.StiffnessLow), label = "flame")
-    Canvas(modifier) {
+    Canvas(modifier.then(life.modifier)) {
         val a = art ?: return@Canvas
         // the candle is as wide as its place, the flame has the upper third
-        val w = min(size.width, if (flame) size.height / 1.34f else size.height * a.candle.width / a.candle.height); val s = w / a.candle.width; val left = (size.width - w) / 2; val top = size.height - a.candle.height * s; val now = t.value + seed
+        val w = min(size.width, if (flame) size.height / 1.34f else size.height * a.candle.width / a.candle.height); val s = w / a.candle.width; val left = (size.width - w) / 2; val top = size.height - a.candle.height * s; val now = life.now() + seed
         drawIntoCanvas { cc ->
             val c = cc.nativeCanvas; val cx = left + w / 2; val wick = top + 8 * s
             val shake = 1 + .05f * sin(now * 7.3f) * sin(now * 3.1f) + .03f * sin(now * 13f)

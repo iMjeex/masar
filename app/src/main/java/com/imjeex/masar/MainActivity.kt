@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
     /** Arabic with the digits 0 to 9 everywhere, whatever the phone's own language is. */
     override fun attachBaseContext(base: Context) {
         val ar = Locale.forLanguageTag("ar-SA-u-nu-latn"); Locale.setDefault(ar)
-        super.attachBaseContext(base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(ar) }))
+        super.attachBaseContext(base.createConfigurationContext(Configuration().apply { fontScale = 0f; setLocale(ar) }))
     }
 
     override fun onResume() { super.onResume(); app.seen = true; getSystemService(NotificationManager::class.java).cancel(1) }
@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
             val all by app.all.collectAsState(); val now by nowMs()
             val light = remember(now / 60_000) { Light.at(now) }
             val night = when (all.prefs.look) { 1 -> false; 2 -> true; else -> light.night > .65f }
-            MasarTheme(night) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            MasarTheme(night) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalLive provides rememberLiveClock()) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (all.ready) Crossfade(all.prefs.onboarded, animationSpec = tween(600), label = "first") { if (it) Main(all, Moment(now, Days.of(now, all.prefs.dayStart), light), night) else { Bars(!light.darkSky, !night); Welcome(app, light) } }
                 }

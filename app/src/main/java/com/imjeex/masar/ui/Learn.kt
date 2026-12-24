@@ -2,7 +2,9 @@ package com.imjeex.masar.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -22,6 +24,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.imjeex.masar.App
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
@@ -63,6 +69,9 @@ private fun Start(all: All, app: App, wish: MutableState<String>, length: Mutabl
         Chip("مجال جديد", false, Modifier.testTag("new_field"), Icons.Plus) { adding = true }
     }
     Stepper("المدة", minutes, minutes(minutes), 5..180, 5, "minutes") { length.intValue = it }
+    var heard by remember { mutableStateOf(true) }; val owner = LocalLifecycleOwner.current
+    LaunchedEffect(Unit) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { heard = NotificationManagerCompat.from(ctx).areNotificationsEnabled() || (all.sessions.isEmpty() && Build.VERSION.SDK_INT >= 33) } }
+    if (!heard) TextButton({ runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) } }, Modifier.fillMaxWidth()) { Text("الإشعارات مقفلة، فما راح تسمع نهاية الجلسة وأنت برا التطبيق. اضغط وافتحها", style = t.bodySmall, color = c.error, textAlign = TextAlign.Center) }
     MainButton("ابدأ", Modifier.fillMaxWidth().testTag("start"), Icons.Play, field.isNotEmpty()) {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
         app.startSession(field, minutes * 60)
@@ -82,7 +91,8 @@ fun FieldSheet(onDismiss: () -> Unit, onSave: (String) -> Unit) {
 @Composable
 private fun Going(r: Run, app: App) = Card(Modifier.fillMaxWidth()) {
     var now by remember { mutableLongStateOf(Clock.now()) }; var stopping by remember { mutableStateOf(false) }; val paused = r.pausedLeft != null; val view = LocalView.current
-    LaunchedEffect(r) { while (true) { now = Clock.now(); if (!paused && now >= r.endAt) app.finishIfDue(); if (!Live.moving) break; delay(250) } }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(r) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { now = Clock.now(); if (!paused && now >= r.endAt) app.finishIfDue(); if (!Live.moving) break; delay(250) } } }
     // the candle stays in sight while he learns
     DisposableEffect(paused) { view.keepScreenOn = !paused; onDispose { view.keepScreenOn = false } }
     val left = r.left(now); val share = 1 - left / r.total.toFloat(); val track = c.surfaceContainerHighest; val ring = c.primary

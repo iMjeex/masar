@@ -50,8 +50,7 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             // the village stays behind a little as the page goes up, and rests when it is out of sight
             Box(Modifier.fillMaxWidth().height(head).clipToBounds()) {
-                val seen by remember { derivedStateOf { scroll.value < scroll.viewportSize } }
-                VillageScene(m.light, Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * .4f }.semantics { contentDescription = "قرية جبلية بمدرجات خضراء" }, seen)
+                VillageScene(m.light, Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * .4f }.semantics { contentDescription = "قرية جبلية بمدرجات خضراء" })
                 val dark = m.light.darkSky
                 Box(Modifier.fillMaxWidth().height(top + 112.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(if (dark) listOf(Color(0x99101828), Color(0x66101828), Color.Transparent) else listOf(Color(0x66FFF3DC), Color(0x4DFFF3DC), Color.Transparent))))
                 val ink = if (dark) Color(0xFFFFF6E6) else Color(0xFF3B2A1C)
