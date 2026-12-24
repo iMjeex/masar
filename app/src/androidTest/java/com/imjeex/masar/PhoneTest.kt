@@ -59,6 +59,17 @@ class PhoneTest {
         ui.openNotification(); find("ضوّيت شمعة جديدة"); shot("05_notice"); find("ضوّيت شمعة جديدة").click(); find("كل جلسة تخلصها تضوي شمعة"); Thread.sleep(1500); shot("06_lit")
     }
 
+    /** The new pages, and an appointment that is really announced while the app is away. */
+    @Test fun d_week() {
+        runBlocking { app.prefs { Prefs(true, "مجيد", fields = listOf("إكسل"), kinds = 2) } }; ui.executeShellCommand("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
+        val z = java.time.ZonedDateTime.now(Clock.zone).plusMinutes(3); val nm = ctx.getSystemService(NotificationManager::class.java); nm.cancelAll()
+        open(); find("أنا").click(); find("الأسبوع"); Thread.sleep(1500); shot("12_me"); find("الأسبوع").click(); find("مراجعة الأسبوع"); runBlocking { app.saveEvent(com.imjeex.masar.data.Event(1, "تجربة موعد", z.toLocalDate().toEpochDay(), com.imjeex.masar.data.partOf(z.hour * 60 + z.minute), z.hour * 60 + z.minute)).join() }; find("تجربة موعد"); shot("13_week"); ui.pressHome()
+        val until = Clock.now() + 200_000; while (nm.activeNotifications.none { it.tag == "event" } && Clock.now() < until) Thread.sleep(500)
+        val n = nm.activeNotifications.first { it.tag == "event" }.notification.extras; assertEquals("تجربة موعد", n.getString("android.title")); assertTrue("${n.getCharSequence("android.text")}", n.getCharSequence("android.text").toString().startsWith("بعد دقيقة"))
+        ui.openNotification(); find("تجربة موعد"); Thread.sleep(1000); shot("14_reminder"); find("تجربة موعد").click(); find("مراجعة الأسبوع"); ui.pressBack(); find("الكتب").click(); find("أضف كتاب"); shot("15_books"); ui.pressBack(); find("النوم والتنفس").click(); find("ابدأ").click(); Thread.sleep(3500); shot("16_breath"); assertNotNull(find("شهيق")); ui.pressBack()
+        runBlocking { app.prefs { it.copy(scene = 5) } }; find("اليوم").click(); find("مطر خفيف على الجبل"); Thread.sleep(2500); shot("17_rain"); runBlocking { app.prefs { it.copy(scene = 0) } }
+    }
+
     /** The money pages with a real keyboard: a first salary, a line read and kept, and a bill. */
     @Test fun c_money() {
         runBlocking { app.prefs { Prefs(true, "مجيد", fields = listOf("إكسل"), salary = 7500, payday = java.time.LocalDate.now().plusDays(20).dayOfMonth) } }     // the salary has just come

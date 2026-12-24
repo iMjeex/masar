@@ -46,7 +46,7 @@ class LifeTest {
     @Test fun theTreeOfTheYear() {
         val first = day("2027-01-01"); val l = Life(books = listOf(Book(1, "أ", "", 100, 100, 0, Book.DONE, first, first + 9)), readings = listOf(Reading(1, 1, first + 9, 100))); val all = All(done = (0L..19L).map { Done(1, first + it) }.toSet(), sessions = listOf(Session(1, first - 5, "x", 3600, true)), life = l)
         val now = yearAt(all, first + 19, first + 19); assertEquals(20, now.active); assertEquals(1, now.books); assertEquals("last year is not this year", 0, now.learned); assertFalse(now.guess); assertEquals("before the book", 0, yearAt(all, first + 8, first + 19).books); assertEquals(9, yearAt(all, first + 8, first + 19).active)
-        val end = yearAt(all, first + 364, first + 19); assertTrue(end.guess); assertEquals(365, end.active); assertEquals(18, end.books); assertEquals(5, treeStage(end.active)); assertEquals(0, treeStage(2)); assertEquals(1, treeStage(3))
+        val end = yearAt(all, first + 364, first + 19); assertTrue(end.guess); assertEquals(365, end.active); assertEquals("a month at least", 12, end.books); assertEquals(5, treeStage(end.active)); assertEquals(0, treeStage(2)); assertEquals(1, treeStage(3))
         assertEquals("nothing yet, nothing guessed", 0, yearAt(All(), first + 100, first).active); assertEquals("reading is a day too", 1, All(life = Life(readings = listOf(Reading(1, 1, first, 5)))).activeDays); assertEquals(0, All(life = Life(focus = listOf(Focus(1, first, "x")))).activeDays)
     }
     @Test fun badgesAreEarned() { assertTrue(badges(All()).none { it.got }); val a = All(sessions = listOf(Session(1, 1, "x", 60, true))); assertEquals(listOf("أول شمعة"), badges(a).filter { it.got }.map { it.title }) }

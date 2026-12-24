@@ -149,7 +149,7 @@ class Village(private val art: Art) {
         val high = top + 960f; val lean = 26f + 10f * sin(t * .4f)
         for (p in drops) {
             val near = p[2]; val len = 26f * near * near + 8f; val y = ((p[1] + t * (.55f + .55f * near)) % 1f) * (high + 80f) - top - 40f; val x = ((p[0] * 1400f - (y + top) * lean / 420f) % 1400f + 1400f) % 1400f - 60f
-            streak.color = 0xFFEAF2FA.toInt(); streak.alpha = (40 + 95 * near * near).toInt(); streak.strokeWidth = .7f + 1.1f * near * near; c.drawLine(x, y, x - lean / 420f * len, y + len, streak)
+            streak.color = 0xFFEAF2FA.toInt(); streak.alpha = (70 + 110 * near * near).toInt(); streak.strokeWidth = .9f + 1.5f * near * near; c.drawLine(x, y, x - lean / 420f * len, y + len, streak)
         }
     }
     private var grey = false

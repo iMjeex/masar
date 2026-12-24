@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,6 +63,7 @@ fun WeekPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
         val l2 = moved(e, seen, to.first, to.second); app.putEvents(l2); val now = l2.last()
         say("انتقل إلى ${partNames[to.second]} ${Days.weekday(to.first)}" + if (now.minute >= 0) "، ${Days.clock(now.minute)}" else "", "تراجع") { app.putBack(e, l2) }
     }
+    val side = 52.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
     Box(Modifier.fillMaxSize().statusBarsPadding().onGloballyPositioned { root = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = held == null).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("week"), Arrangement.spacedBy(GAP)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -71,12 +73,12 @@ fun WeekPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
                 IconButton({ week += 7 }, Modifier.testTag("week_after")) { Icon(Icons.ChevronLeft, "الأسبوع اللي بعد", Modifier.size(22.dp), tint = c.secondary) }
             }
             Card(Modifier.fillMaxWidth(), pad = 8) {
-                Row(Modifier.padding(bottom = 4.dp)) { Spacer(Modifier.width(52.dp)); partNames.forEach { Text(it, Modifier.weight(1f), style = t.labelMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center) } }
+                Row(Modifier.padding(bottom = 4.dp)) { Spacer(Modifier.width(side)); partNames.forEach { Text(it, Modifier.weight(1f), style = t.labelMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center) } }
                 (0..6).forEach { i ->
                     val day = week + i; val now = day == today
                     if (i > 0) HorizontalDivider(color = c.outlineVariant)
                     Row(Modifier.height(IntrinsicSize.Min).heightIn(min = 60.dp).padding(vertical = 4.dp)) {
-                        Column(Modifier.width(52.dp).fillMaxHeight().clip(MaterialTheme.shapes.small).background(if (now) c.primary else androidx.compose.ui.graphics.Color.Transparent), Arrangement.Center, Alignment.CenterHorizontally) {
+                        Column(Modifier.width(side).fillMaxHeight().clip(MaterialTheme.shapes.small).background(if (now) c.primary else androidx.compose.ui.graphics.Color.Transparent), Arrangement.Center, Alignment.CenterHorizontally) {
                             Text(Days.weekday(day).removePrefix("ال"), style = t.labelMedium, color = if (now) c.onPrimary else c.onSurface, maxLines = 1); Text("${LocalDate.ofEpochDay(day).dayOfMonth}", style = t.titleSmall, color = if (now) c.onPrimary else c.onSurfaceVariant)
                         }
                         val list = l.on(day)
@@ -99,7 +101,7 @@ fun WeekPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
             Text("اضغط على خانة وأضف. واضغط مطوّل على نشاط واسحبه لمكان ثاني.", Modifier.padding(horizontal = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
             LookBack(all, week, today) { looking = true }
         }
-        held?.let { h -> val s = LocalDensity.current; Block(h.e, false, Modifier.absoluteOffset { (h.from + h.move - root).let { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } }.width(with(s) { h.size.width.toDp() }).shadow(8.dp, MaterialTheme.shapes.small)) }
+        held?.let { h -> val s = LocalDensity.current; Block(h.e, false, Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { (h.from + h.move - root).let { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } }.width(with(s) { h.size.width.toDp() }).shadow(8.dp, MaterialTheme.shapes.small)) }
     }
     edit?.let { (e, at) -> EventSheet(e, at.first, at.second, today, l, app, say) { edit = null } }
     if (looking) ReviewSheet(all, week, today, app, say) { looking = false }
@@ -121,7 +123,7 @@ fun EventSheet(e: Event?, day0: Long, part0: Int, today: Long, l: Life, app: App
     var picking by remember { mutableStateOf(false) }; var timing by remember { mutableStateOf(false) }; var saved by remember { mutableStateOf(false) }; val ask = askNotices()
     if (e != null) { val done = l.isDone(e, day0); Chip(if (done) "تم" else "تم؟", done, Modifier.testTag("event_done")) { app.toggleEvent(e, day0) } }
     Field(title, { title = it.cut(60) }, "وش هو؟ مثل: موعد أسنان، نادي", "event_title")
-    SettingRow(Icons.CalendarDays, "اليوم", null, dayName(day, today), Modifier.testTag("event_day")) { picking = true }
+    SettingRow(Icons.CalendarDays, "أي يوم؟", null, dayName(day, today), Modifier.testTag("event_day")) { picking = true }
     Text("متى؟", style = t.titleSmall, color = c.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         partNames.forEachIndexed { i, n -> Chip(n, minute < 0 && part == i, Modifier.testTag("part_$i")) { part = i; minute = -1 } }
@@ -161,7 +163,7 @@ private fun LookBack(all: All, week: Long, today: Long, onOpen: () -> Unit) = Ca
     val span = week..week + 6; val r = all.life.review(week); val l = all.life
     val facts = listOfNotNull(
         all.done.count { it.day in span }.takeIf { it > 0 }?.let { "${times(it)} أنجزت عادة" }, all.sessions.filter { it.day in span }.sumOf { it.seconds }.takeIf { it > 0 }?.let { "${time(it)} تعلّم" }, l.readings.filter { it.day in span }.sumOf { it.pages }.takeIf { it > 0 }?.let { "${pagesCount(it)} من كتبك" },
-        l.focus.count { it.day in span && it.done }.takeIf { it > 0 }?.let { "$it من مهام تركيزك" }, l.eventsDone.count { it.day in span }.takeIf { it > 0 }?.let { "$it من أنشطتك" })
+        l.focus.count { it.day in span && it.done }.takeIf { it > 0 }?.let { if (it == 1) "مهمة من تركيزك" else "$it من مهام تركيزك" }, l.eventsDone.count { it.day in span }.takeIf { it > 0 }?.let { if (it == 1) "نشاط واحد" else "$it أنشطة" })
     CardTitle("مراجعة الأسبوع")
     if (week > today) { Text("لما يجي هالأسبوع تلقى مراجعته هنا.", style = t.bodyMedium, color = c.onSurfaceVariant); return@Card }
     Text(if (facts.isEmpty()) "أول ما تنجز شي هالأسبوع يطلع لك هنا." else facts.joinToString("، "), Modifier.testTag("week_facts"), style = t.bodyMedium, color = c.onSurfaceVariant)

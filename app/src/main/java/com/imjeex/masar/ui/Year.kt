@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TransformOrigin
@@ -32,8 +33,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val trees = listOf(R.drawable.tree_0, R.drawable.tree_1, R.drawable.tree_2, R.drawable.tree_3, R.drawable.tree_4, R.drawable.tree_5)
+private fun badgeIcon(k: String) = when (k) { "candle" -> Icons.Flame; "hours" -> Icons.Clock; "days" -> Icons.CalendarDays; "book" -> Icons.BookOpen; "good" -> Icons.Sparkles; "week" -> Icons.CircleCheck; "goal" -> Icons.Target; else -> Icons.Coins }
 /** How high each stands beside the grown one. */
-private val treeHeights = listOf(.14f, .22f, .36f, .56f, .78f, 1f)
+private val treeHeights = listOf(.24f, .34f, .46f, .62f, .80f, 1f)
 
 /** The year's juniper: it grows with the days on which something was done. The slider goes through the year; past today it is a guess. */
 @Composable
@@ -52,13 +54,16 @@ fun YearPage(all: All, m: Moment, back: () -> Unit) {
             Text(if (y.guess) (if (y.active == 0) "أنجز كم يوم، ونتوقع لك باقي السنة" else "لو كملت على نفس مشيك") else "تكبر مع كل يوم تنجز فيه شي، وما تنقص لو غبت", Modifier.fillMaxWidth().testTag("year_says"), style = t.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
             if (day != today) TextButton({ at = (today - first).toFloat() }, Modifier.align(Alignment.CenterHorizontally).testTag("year_today")) { Text("ارجع لليوم", style = t.titleSmall, color = c.tertiary) }
         }
-        val facts = listOf(days(y.active) to "أنجزت فيها", booksCount(y.books) to "خلصتها", pagesCount(y.pages) to "قريتها", (if (y.learned == 0) "0 د" else time(y.learned)) to "تعلّم", "${y.habits}" to "مرات العادات", "${y.lines}" to "سطور يومياتك")
+        val facts = listOf(days(y.active) to "أنجزت فيها", booksCount(y.books) to "خلصت", pagesCount(y.pages) to "قريت", (if (y.learned == 0) "0 د" else time(y.learned)) to "تعلّم", "${y.habits}" to "مرات العادات", "${y.lines}" to "سطور يومياتك")
         facts.chunked(2).forEach { p -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { p.forEach { (a, b) -> Card(Modifier.weight(1f).fillMaxHeight(), pad = 14) { Text(a, style = t.titleLarge, color = c.secondary); Text(b, style = t.bodySmall, color = c.onSurfaceVariant) } } } }
         val l = badges(all)
         Card(Modifier.fillMaxWidth().testTag("badges")) {
             CardTitle("شاراتك"); Text("${l.count { it.got }} من ${l.size}", style = t.bodyMedium, color = c.onSurfaceVariant)
             l.sortedBy { !it.got }.chunked(3).forEach { row -> Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp)) { row.forEach { b -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painterResource(R.drawable.medal), null, Modifier.height(84.dp).alpha(if (b.got) 1f else .38f), colorFilter = if (b.got) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }))
+                Box(Modifier.height(92.dp), Alignment.BottomCenter) {
+                    Image(painterResource(R.drawable.medal), null, Modifier.fillMaxHeight().alpha(if (b.got) 1f else .38f), colorFilter = if (b.got) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }))
+                    Icon(badgeIcon(b.pic), null, Modifier.padding(bottom = 17.dp).size(22.dp), tint = if (b.got) Color(0xFF5A3E12) else c.outline)
+                }
                 Text(b.title, Modifier.padding(top = 4.dp), style = t.titleSmall, color = if (b.got) c.onSurface else c.onSurfaceVariant, textAlign = TextAlign.Center); Text(if (b.got) "أخذتها" else "${b.now} من ${b.need}", style = t.bodySmall, color = c.onSurfaceVariant)
             } }; repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } } }
         }

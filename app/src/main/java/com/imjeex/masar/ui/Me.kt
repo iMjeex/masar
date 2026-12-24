@@ -96,7 +96,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         val l = all.life; val today = Days.of(m.now, 0); val coming = l.on(today).count { !l.isDone(it, today) }; val reading = l.books.firstOrNull { it.state == Book.READING }; val aims = l.aims.filter { !it.hidden }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
-            Door("الأسبوع", if (coming == 0) "اليوم فاضي" else "اليوم عندك $coming", R.drawable.thing_week, "go_week", Modifier.weight(1f)) { go("week") }
+            Door("الأسبوع", if (coming > 0) "اليوم عندك $coming" else if (l.on(today).isEmpty()) "اليوم فاضي" else "خلصت أنشطة اليوم", R.drawable.thing_week, "go_week", Modifier.weight(1f)) { go("week") }
             Door("اليوميات", if (l.journalOn(m.today) != null) "كتبت اليوم" else "وش صار اليوم؟", R.drawable.thing_journal, "go_diary", Modifier.weight(1f)) { go("diary") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
@@ -105,7 +105,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("النوم والتنفس", if (all.prefs.asleepAt > 0) "نايم الحين" else l.sleeps.maxByOrNull { it.start }?.let { "نمت ${hours(it.minutes)}" } ?: "خذ لك نفس", R.drawable.thing_sleep, "go_care", Modifier.weight(1f)) { go("care") }
-            Door("شجرة السنة", "${badges(all).count { it.got }} شارات من ${badges(all).size}", R.drawable.tree_3, "go_year", Modifier.weight(1f)) { go("year") }
+            Door("شجرة السنة", badges(all).let { b -> "الشارات: ${b.count { it.got }} من ${b.size}" }, R.drawable.tree_3, "go_year", Modifier.weight(1f)) { go("year") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }

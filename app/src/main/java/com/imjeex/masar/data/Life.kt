@@ -94,21 +94,22 @@ fun yearAt(all: All, day: Long, today: Long): YearSoFar {
     val days = all.everyActiveDay.filter { it in span }
     fun real() = YearSoFar(days.size, l.books.count { it.state == Book.DONE && it.doneDay in span }, l.readings.filter { it.day in span }.sumOf { it.pages }, all.sessions.filter { it.day in span }.sumOf { it.seconds }, l.journal.filter { it.day in span }.sumOf { it.lines }, all.done.count { it.day in span }, false)
     val r = real(); if (day <= today) return r
-    val began = days.minOrNull() ?: return r.copy(guess = true); val gone = (today - began + 1).coerceAtLeast(1); val ahead = day - today
-    fun g(n: Int) = (n + n.toDouble() / gone * ahead).toInt()
-    return YearSoFar(minOf(g(r.active), r.active + ahead.toInt()), g(r.books), g(r.pages), g(r.learned), g(r.lines), g(r.habits), true)
+    val began = days.minOrNull() ?: return r.copy(guess = true); val gone = today - began + 1; val ahead = day - today
+    // a few days say little about a year: the pace is taken over a month at least
+    fun g(n: Int) = (n + n.toDouble() / maxOf(gone, 30) * ahead).toInt()
+    return YearSoFar(minOf((r.active + r.active.toDouble() / maxOf(gone, 7) * ahead).toInt(), r.active + ahead.toInt()), g(r.books), g(r.pages), g(r.learned), g(r.lines), g(r.habits), true)
 }
 
-data class Badge(val title: String, val how: String, val now: Int, val need: Int) { val got get() = now >= need }
+data class Badge(val title: String, val pic: String, val now: Int, val need: Int) { val got get() = now >= need }
 fun badges(all: All): List<Badge> {
     val l = all.life; val candles = all.sessions.count { it.candle }; val done = l.books.count { it.state == Book.DONE }; val hours = all.sessions.sumOf { it.seconds } / 3600; val good = l.journal.sumOf { it.goods.size }
     return listOf(
-        Badge("أول شمعة", "خلّص جلسة تعلّم", candles, 1), Badge("25 شمعة", "خلّص 25 جلسة", candles, 25), Badge("100 شمعة", "خلّص 100 جلسة", candles, 100),
-        Badge("10 ساعات تعلّم", "اجمع 10 ساعات", hours, 10), Badge("50 ساعة تعلّم", "اجمع 50 ساعة", hours, 50),
-        Badge("7 أيام", "أنجز في 7 أيام", all.activeDays, 7), Badge("30 يوم", "أنجز في 30 يوم", all.activeDays, 30), Badge("100 يوم", "أنجز في 100 يوم", all.activeDays, 100), Badge("200 يوم", "أنجز في 200 يوم", all.activeDays, 200),
-        Badge("أول كتاب", "خلّص كتاب", done, 1), Badge("5 كتب", "خلّص 5 كتب", done, 5), Badge("12 كتاب", "خلّص 12 كتاب", done, 12),
-        Badge("30 شي حلو", "اكتب 30 شي حلو في يومياتك", good, 30), Badge("مراجع أسبوعه", "راجع 4 أسابيع", l.reviews.size, 4),
-        Badge("هدف تحقق", "حقق هدف من لوحتك", l.aims.count { it.doneDay > 0 }, 1), Badge("دين انتهى", "سدد دين كامل", all.money.plans.count { it.kind == Due.DEBT && !it.hidden && it.target > 0 && all.money.reached(it) >= it.target }, 1),
+        Badge("أول شمعة", "candle", candles, 1), Badge("25 شمعة", "candle", candles, 25), Badge("100 شمعة", "candle", candles, 100),
+        Badge("10 ساعات تعلّم", "hours", hours, 10), Badge("50 ساعة تعلّم", "hours", hours, 50),
+        Badge("7 أيام", "days", all.activeDays, 7), Badge("30 يوم", "days", all.activeDays, 30), Badge("100 يوم", "days", all.activeDays, 100), Badge("200 يوم", "days", all.activeDays, 200),
+        Badge("أول كتاب", "book", done, 1), Badge("5 كتب", "book", done, 5), Badge("12 كتاب", "book", done, 12),
+        Badge("30 شي حلو", "good", good, 30), Badge("مراجع أسبوعه", "week", l.reviews.size, 4),
+        Badge("هدف تحقق", "goal", l.aims.count { it.doneDay > 0 }, 1), Badge("دين انتهى", "debt", all.money.plans.count { it.kind == Due.DEBT && !it.hidden && it.target > 0 && all.money.reached(it) >= it.target }, 1),
     )
 }
 
