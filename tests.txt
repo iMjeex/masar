@@ -1,0 +1,153 @@
+ok   BreakTest d3_dayStartAtTheEdges 10.692
+ok   BreakTest d2_yearEnd 2.652
+ok   BreakTest c2_fortyHabits 3.765
+FAIL BreakTest d5_theClockGoesBackDuringASession 1.573
+java.lang.AssertionError: SOFT:
+15 minutes are left: wanted <15:00> got <25:00>
+the session is over after its 25 minutes: wanted <1> got <0>
+ended by hand: what was learned is kept: wanted <1500> got <null>
+	at com.imjeex.masar.BreakTest.after(BreakTest.kt:53)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.RunAfters.invokeMethod(RunAfters.java:46)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:33)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:430)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:454)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:774)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy$suspendImpl(IdlingStrategy.android.kt:49)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy(IdlingStrategy.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invokeSuspend(ComposeUiTest.android.kt:770)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.test.
+ok   BreakTest a7_welcomeNextTwice 2.169
+ok   BreakTest d4_theClockIsMoved 1.739
+ok   BreakTest f1_savedAndRestoredThroughTheScreen 2.581
+ok   BreakTest a4_saveNewHabitTwiceInOneFrame 0.517
+FAIL BreakTest b2_oddFieldsAndNoteAndName 6.076
+java.lang.AssertionError: SOFT:
+note: wanted <سطر
+وسطر 😀> got <سطر وسطر 😀>
+	at com.imjeex.masar.BreakTest.after(BreakTest.kt:53)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.RunAfters.invokeMethod(RunAfters.java:46)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:33)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:430)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:454)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:774)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy$suspendImpl(IdlingStrategy.android.kt:49)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy(IdlingStrategy.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invokeSuspend(ComposeUiTest.android.kt:770)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.test.TestDispatcher.processEvent$kotlinx_coroutines_test(TestDispatcher.kt:24)
+	at kotlinx.coroutines.test.TestCoroutineScheduler.tryRunN
+ok   BreakTest d1_theDayTurnsOnTheScreen 2.376
+ok   BreakTest g1_fourHundredRandomDays 19.164
+ok   BreakTest e3_endsWhileHeIsAskedToStop 0.924
+ok   BreakTest b1_oddHabitNames 3.015
+ok   BreakTest a10_startTwiceOnTheSameSpot 0.901
+ok   BreakTest a3_saveNewHabitTwiceQuick 0.83
+ok   BreakTest z_theOldTestThatFails 0.681
+ok   BreakTest a2_startPauseStopTwice 1.815
+ok   BreakTest c3_fieldsRemoved 3.576
+FAIL BreakTest e4_pausedForThreeDays 1.864
+java.lang.AssertionError: SOFT:
+counted on the day it was learned: wanted <20814> got <20817>
+	at com.imjeex.masar.BreakTest.after(BreakTest.kt:53)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.RunAfters.invokeMethod(RunAfters.java:46)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:33)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:430)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:454)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:774)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy$suspendImpl(IdlingStrategy.android.kt:49)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy(IdlingStrategy.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invokeSuspend(ComposeUiTest.android.kt:770)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.test.TestDispatcher.processEvent$kotlinx_coroutines_test(TestDispatcher.kt:24)
+	at kotlinx.coroutines.test.TestCorouti
+ok   BreakTest f3_aFileWithStrangeValues 1.833
+ok   BreakTest b3_anEmojiAtTheEdgeOfAField 1.204
+ok   BreakTest d7_anotherTimeZone 0.922
+ok   BreakTest e2_endsOnAnotherTab 0.986
+ok   BreakTest e1_killedDuringASession 0.052
+ok   BreakTest e6_manyAtOnce 16.505
+ok   BreakTest a6_deleteAndUndoTwice 1.979
+ok   BreakTest d6_theClockGoesForwardDuringASession 0.833
+ok   BreakTest f2_filesThatAreNotOurs 3.864
+ok   BreakTest b4_theSameInTheSetUp 0.378
+ok   BreakTest f4_aHugeBackup 2.111
+ok   BreakTest a1_habitTickedTwice 3.381
+ok   BreakTest e5_underAMinute 3.427
+ok   BreakTest a8_steppersQuick 3.563
+ok   BreakTest c4_goalLowestAndHighest 3.913
+ok   BreakTest c1_noHabits 1.873
+ok   BreakTest a9_welcomeSlower 1.245
+ok   BreakTest a5_saveEditTwiceInOneFrame 0.336
+ok   BreakTest d8_writingWhileTheDayTurns 0.834
+ok   LogicTest theSunIsWhereItIs 1.353
+ok   LogicTest theGreetingFollowsWaking 0.022
+ok   LogicTest theDayTurnsAtThree 0.014
+ok   LogicTest wordsForNumbers 0.036
+ok   LogicTest missedDaysTakeNothingAway 0.018
+ok   LogicTest backupComesBackTheSame 0.017
+ok   ScreensTest bigLetters 1.996
+ok   ScreensTest aDayOfUse 3.048
+ok   ScreensTest firstOpening 3.545
+ok   ScreensTest whatTheSecondTestersFound 3.19
+ok   ScreensTest sunset 0.523
+ok   ScreensTest aNewDayStartsWithoutYesterdaysLine 0.659
+ok   ScreensTest dawn 0.502
+ok   ScreensTest dusk 0.506
+ok   ScreensTest mine 3.216
+ok   ScreensTest noon 0.522
+ok   ScreensTest night 1.911
+ok   ScreensTest theLastInstantAndTheOtherDay 0.673
+ok   ScreensTest lightAtNight 0.506
+ok   ScreensTest aSession 4.561
+ok   ScreensTest afternoon 0.507
+ok   ScreensTest smallPhone 1.348
+ok   ScreensTest morning 0.51
+ok   ScreensTest anEmojiAtTheEdge 0.584
+ok   ScreensTest olderPhone 3.968
+ok   ScreensTest theVillageMoves 0.044
+ok   SpeedTest a_warmUp 0.289
+ok   SpeedTest b_small 0.234
+ok   SpeedTest c_threeYears 0.321
+ok   SpeedTest d_smallAgain 0.261
+ok   SpeedTest e_threeYearsAgain 0.396
+ok   SpeedTest f_tenYears 0.471

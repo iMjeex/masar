@@ -1,0 +1,55 @@
+after 10 min: 15:00
+the clock put back one day: 25:00
+25 min of learning later: run=Run(startedAt=1798118400000, field=إكسل, total=1500, endAt=1798119900000, pausedLeft=null) sessions=[]
+backup of 155 done, 40 sessions, 21 moods: 10655 letters
+ticked at 15:00:05 while the screen had not looked at the clock: [Done(habitId=2, day=20812)] (24 Dec = 20811)
+seed 1: 473 ticks, 321 sessions (212 candles), 91 moods, 345 days, 8365 points
+seed 77: 455 ticks, 359 sessions (238 candles), 92 moods, 345 days, 8580 points
+a name of invisible signs can be saved: true
+same name twice: 2 habits
+line breaks kept as: []
+start touched twice on one spot with 7 fields: Run(startedAt=1798118400000, field=إكسل, total=1500, endAt=1798119900000, pausedLeft=null), stop asked: false
+save new, 60 ms apart: 1 touches landed, rows 1
+ScreensTest.fill never ticks habit 1 three days back: true
+pause twice -> Run(startedAt=1798118400000, field=إكسل, total=1500, endAt=1798119900000, pausedLeft=1400)
+learned 10 min on day 20814, paused, ended by hand 3 days later: counted on 20817 (3 days later)
+strange file read: true
+strange: All(ready=true, prefs=Prefs(onboarded=true, name=ن…, wake=420, dayStart=900, sessionMinutes=25, candleGoal=4, fields=[a, a, ], salary=0, budget=0, look=0, run=null), everyHabit=[Habit(id=-5, name=, icon=, position=-9, createdDay=99999999999, hidden=false), Habit(id=1, name=نفس الرقم, icon=book, position=0, createdDay=0, hidden=false)], done=[Done(habitId=1, day=20811), Done(habitId=77, day=20811), Done(habitId=1, day=9223372036854775807), Done(habitId=1, day=-9223372036854775808)], sessions=[Session(id=1, day=20811, field=, seconds=0, candle=true), Session(id=2, day=20811, field=س, seconds=0, candle=false)], moods=[Mood(day=20811, level=5, note=)])
+field typed: 29 letters and an emoji
+fields before [إكسل, الدبلوم, إنجليزي], after [إكسل, الدبلوم, إنجليزي, شرح تحليل البيانات بالاكسل ون]; stored: ["إكسل","الدبلوم","إنجليزي","شرح تحليل البيانات بالاكسل ون"]
+after the next change of any setting, stored: ["إكسل","الدبلوم","إنجليزي","شرح تحليل البيانات بالاكسل ون"]
+autumn: day goes back at 2026-11-01T01:00-05:00[America/New_York], for a day start of 1:30 (not in Saudi Arabia)
+clock 3 min back after 1 min of a session, then paused: left 1500 of 1500
+remove double tap: 1 touches
+two removed, on screen: undo buttons 1, أذكار named: false, قراءة named: false
+two removed, one undo -> [قراءة, مراجعة الدبلوم, مشي, تدريب إكسل]
+removed then added again: Habit(id=1, name=أذكار, icon=sparkles, position=0, createdDay=20791, hidden=false), days 1, all done [Done(habitId=1, day=20811)]
+file 'empty': 190 ms, answered true
+file 'spaces': 187 ms, answered true
+file 'cut': 187 ms, answered true
+file 'another app': 186 ms, answered true
+file 'bytes': 186 ms, answered true
+file 'list': 187 ms, answered true
+file 'newer': 187 ms, answered true
+file 'no moods': 186 ms, answered true
+file 'words for numbers': 186 ms, answered true
+file 'deep': 186 ms, answered true
+file 'huge, not ours': 1014 ms, answered true
+set-up with an emoji at the edge: [إكسل, محاسبة, ccccccccccccccccccccccccccccc]
+huge backup 9 MB: read in 262 ms
+restored in 1407 ms
+one more tick with 200,000 rows: 130 ms
+habit double tap: 2 touches, done=false
+a face touched twice: []
+goal +5 with 150 ms between: 4 -> 9
+goal +5 with 100 ms between: 4 -> 9
+goal +5 with 60 ms between: 4 -> 9
+goal +2 in one frame: 4 -> 5
+set-up: two touches 150 ms apart from the first step: times true, habits false, learning false, money false
+set-up: two touches 250 ms apart from the third step: times false, habits true, learning false, money false
+SPEED warm-up, 5 days (57 rows): activity up 35 ms, data ready 36 ms, Today on screen 75 ms; tick to store and back [15, 2, 2, 11, 7, 11, 11, 11] ms; tabs [(HABITS, 26), (LEARN, 12), (ME, 13), (TODAY, 16)]
+SPEED 20 days (218 rows): activity up 18 ms, data ready 0 ms, Today on screen 41 ms; tick to store and back [12, 11, 2, 11, 11, 11, 11, 11] ms; tabs [(HABITS, 17), (LEARN, 8), (ME, 9), (TODAY, 18)]
+SPEED three years (11997 rows): activity up 20 ms, data ready 31 ms, Today on screen 48 ms; tick to store and back [12, 12, 12, 11, 11, 11, 11, 11] ms; tabs [(HABITS, 30), (LEARN, 13), (ME, 12), (TODAY, 18)]
+SPEED 20 days again (218 rows): activity up 19 ms, data ready 20 ms, Today on screen 39 ms; tick to store and back [12, 11, 12, 12, 12, 11, 11, 11] ms; tabs [(HABITS, 25), (LEARN, 11), (ME, 9), (TODAY, 16)]
+SPEED three years again (11997 rows): activity up 31 ms, data ready 41 ms, Today on screen 67 ms; tick to store and back [13, 12, 11, 11, 11, 11, 11, 11] ms; tabs [(HABITS, 21), (LEARN, 8), (ME, 10), (TODAY, 18)]
+SPEED ten years (40097 rows): activity up 16 ms, data ready 37 ms, Today on screen 57 ms; tick to store and back [50, 22, 11, 12, 11, 21, 11, 11] ms; tabs [(HABITS, 20), (LEARN, 10), (ME, 8), (TODAY, 18)]

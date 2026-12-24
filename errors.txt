@@ -1,0 +1,39 @@
+w: file:///home/runner/work/masar/masar/app/src/main/java/com/imjeex/masar/ui/Parts.kt:120:46 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///home/runner/work/masar/masar/app/src/main/java/com/imjeex/masar/ui/Today.kt:140:238 Unnecessary safe call on a non-null receiver of type 'Mood'.
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/masar/masar/app/src/main/java/com/imjeex/masar/ui/Parts.kt:120:46 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///home/runner/work/masar/masar/app/src/main/java/com/imjeex/masar/ui/Today.kt:140:238 Unnecessary safe call on a non-null receiver of type 'Mood'.
+
+> Task :app:compileReleaseJavaWithJavac NO-SOURCE
+--
+w: file:///home/runner/work/masar/masar/app/src/test/java/com/imjeex/masar/BreakTest.kt:246:110 'field triggerAtTime: Long' is deprecated. Deprecated in Java.
+
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+--
+BreakTest > d5_theClockGoesBackDuringASession FAILED
+    java.lang.AssertionError at BreakTest.kt:53
+
+> Task :app:packageDebug
+--
+BreakTest > b2_oddFieldsAndNoteAndName FAILED
+    java.lang.AssertionError at BreakTest.kt:53
+
+BreakTest > e4_pausedForThreeDays FAILED
+    java.lang.AssertionError at BreakTest.kt:53
+
+70 tests completed, 3 failed
+--
+> Task :app:testDebugUnitTest FAILED
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:compressReleaseJavaRes
+--
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/masar/masar/app/build/reports/tests/testDebugUnitTest/index.html
+
+--
+BUILD FAILED in 4m 20s
+129 actionable tasks: 129 executed
