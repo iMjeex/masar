@@ -15,6 +15,7 @@ import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -41,8 +42,8 @@ class App : Application() {
             .stateIn(scope, SharingStarted.Eagerly, All())
     }
 
-    /** Every change goes through here, one after the other. */
-    fun write(f: suspend App.() -> Unit) = scope.launch { writing.withLock { f() } }
+    /** Every change goes through here, one after the other, in the order he made them. */
+    fun write(f: suspend App.() -> Unit) = scope.launch(start = CoroutineStart.UNDISPATCHED) { writing.withLock { f() } }
     suspend fun prefsNow() = Prefs.of(dao.settingList())
     suspend fun prefs(f: (Prefs) -> Prefs) = dao.putSettings(f(prefsNow()).rows())
     suspend fun today() = Days.of(Clock.now(), prefsNow().dayStart)

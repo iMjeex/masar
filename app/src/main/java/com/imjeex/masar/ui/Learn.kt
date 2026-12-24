@@ -91,7 +91,7 @@ private fun Unheard() {
 fun FieldSheet(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     Sheet(onDismiss, "field_sheet", "مجال جديد") {
-        Field(name, { name = it.take(30) }, "مثل: محاسبة، إكسل، إنجليزي", "field_name")
+        Field(name, { name = it.cut(30) }, "مثل: محاسبة، إكسل، إنجليزي", "field_name")
         MainButton("أضفه", Modifier.fillMaxWidth().testTag("field_save"), enabled = name.isNotBlank()) { onSave(name.trim()); onDismiss() }
     }
 }

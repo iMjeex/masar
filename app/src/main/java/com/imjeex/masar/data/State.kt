@@ -2,6 +2,9 @@ package com.imjeex.masar.data
 
 import org.json.JSONArray
 
+/** At most [n] letters on one line, and never half of an emoji: half a letter spoils what is stored after it. */
+fun String.cut(n: Int): String = replace('\n', ' ').let { if (it.length > n && it[n - 1].isHighSurrogate()) it.take(n - 1) else it.take(n) }
+
 /** A learning session that is going on. It is told by the clock, so it goes on when the app is closed. */
 data class Run(val startedAt: Long, val field: String, val total: Int, val endAt: Long, val pausedLeft: Int? = null) {
     fun left(now: Long): Int = pausedLeft ?: ((endAt - now + 999) / 1000).toInt().coerceIn(0, total)

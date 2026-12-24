@@ -71,10 +71,10 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
     }
     val close = { open = "" }
     when (open) {
-        "name" -> Sheet(close, "name_sheet", "اسمك") { var n by rememberSaveable { mutableStateOf(p.name) }; Field(n, { n = it.take(24) }, "وش نناديك؟", "name_field"); MainButton("احفظ", Modifier.fillMaxWidth().testTag("name_save")) { set { it.copy(name = n.trim()) }; close() } }
+        "name" -> Sheet(close, "name_sheet", "اسمك") { var n by rememberSaveable { mutableStateOf(p.name) }; Field(n, { n = it.cut(24) }, "وش نناديك؟", "name_field"); MainButton("احفظ", Modifier.fillMaxWidth().testTag("name_save")) { set { it.copy(name = n.trim()) }; close() } }
         "learn" -> Sheet(close, "learn_sheet", "جلسات التعلّم") {
             var drop by rememberSaveable { mutableStateOf("") }
-            Card(Modifier.fillMaxWidth()) { LearnGoals(p) { q -> set { it.copy(sessionMinutes = q.sessionMinutes, candleGoal = q.candleGoal) } } }
+            Card(Modifier.fillMaxWidth()) { LearnGoals(p) { set(it) } }
             if (p.fields.isNotEmpty()) Text("المجالات", style = t.titleSmall, color = c.onSurfaceVariant)
             p.fields.forEach { f -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f), style = t.bodyLarge); IconButton({ drop = f }, Modifier.testTag("drop_$f")) { Icon(Icons.Trash2, "شيل $f", Modifier.size(19.dp), tint = c.onSurfaceVariant) } } }
             drop.takeIf { it.isNotEmpty() }?.let { f -> Ask("تشيل مجال $f؟", "الوقت اللي تعلمته فيه يبقى محسوب لك.", "شيله", { drop = "" }) { set { it.copy(fields = it.fields - f) } } }
@@ -92,9 +92,9 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
 val looks = listOf("مع الشمس", "فاتح", "داكن")
 
 @Composable
-fun LearnGoals(p: Prefs, onChange: (Prefs) -> Unit) {
-    Stepper("مدة الجلسة", p.sessionMinutes, minutes(p.sessionMinutes), 5..180, 5, "goal_minutes") { onChange(p.copy(sessionMinutes = it)) }
-    Stepper("شموع كل يوم", p.candleGoal, candles(p.candleGoal), 1..12, 1, "goal_candles") { onChange(p.copy(candleGoal = it)) }
+fun LearnGoals(p: Prefs, onChange: ((Prefs) -> Prefs) -> Unit) {
+    Stepper("مدة الجلسة", p.sessionMinutes, minutes(p.sessionMinutes), 5..180, 5, "goal_minutes") { v -> onChange { it.copy(sessionMinutes = v) } }
+    Stepper("شموع كل يوم", p.candleGoal, candles(p.candleGoal), 1..12, 1, "goal_candles") { v -> onChange { it.copy(candleGoal = v) } }
 }
 
 @Composable
