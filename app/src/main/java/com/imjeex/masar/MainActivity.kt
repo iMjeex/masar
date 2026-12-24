@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
             feel.performHapticFeedback(HapticFeedbackType.Confirm); val lit = app.all.first { it.prefs.run == null }.candles(today)
             say(if (lit == app.all.value.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضوّيت شمعة جديدة", null) {}
         } } }
-        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
+        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
             bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).imePadding(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {

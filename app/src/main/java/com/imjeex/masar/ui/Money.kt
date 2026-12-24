@@ -65,6 +65,9 @@ val dark @Composable get() = c.background.luminance() < .3f
 @Composable fun moneyColor(i: Int): Color { val x = moneyColors[((i % 8) + 8) % 8]; return if (dark) lerp(x, Color.White, .22f) else x }
 @Composable fun moneyInk(i: Int): Color { val x = moneyColors[((i % 8) + 8) % 8]; return if (dark) lerp(x, Color.White, .55f) else lerp(x, Color.Black, .3f) }
 
+/** Amounts all wear the same digits. */
+val number @Composable get() = t.displayLarge.copy(fontSize = 26.sp, lineHeight = 34.sp)
+
 /** What lies over the money pages. */
 sealed interface MoneySheet {
     data object Salary : MoneySheet
@@ -124,15 +127,15 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("الفلوس", if (late) "كان موعد راتبك ${Days.dayDate(mo.nextPay)}" else "الراتب الجاي ${Days.dayDate(mo.nextPay)}")
         if (late) Card(Modifier.fillMaxWidth()) { CardTitle("نزل راتبك؟"); Text("سجّله ويبدأ شهرك الجديد.", style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("نزل الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("salary_late"), Icons.Banknote) { open(MoneySheet.Salary) } }
-        Safe(b, mo, left, go)
+        Safe(b, mo, left, late, go)
         QuickCard(b, mo, app, say)
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             DailyCard(b.daily(mo, m.today, all.prefs.dayStart, all.prefs.budget * 100), Modifier.weight(1f).fillMaxHeight())
             Card(Modifier.weight(1f).fillMaxHeight(), pad = 14) {
                 val spent = b.spent(mo); val budget = all.prefs.budget * 100
-                Text(if (budget > 0) "ميزانيتك" else "صرفت هالشهر", style = t.titleSmall, color = c.onSurfaceVariant); Text(money(spent), Modifier.testTag("spent"), style = t.headlineMedium, color = c.secondary, maxLines = 1)
+                Text(if (budget > 0) "ميزانيتك" else "صرفت هالشهر", style = t.titleSmall, color = c.onSurfaceVariant); Text(money(spent), Modifier.testTag("spent"), style = number, color = c.secondary, maxLines = 1)
                 if (budget > 0) { Bar(spent.toFloat() / budget, Modifier.padding(vertical = 6.dp), if (spent > budget) c.error else c.tertiary); Text(if (spent > budget) "زاد عن ${money(budget)}" else "من ${money(budget)}", style = t.bodySmall, color = c.onSurfaceVariant) }
-                else Text("على ${times(b.spendsOf(mo).count { it.amount > 0 })}", style = t.bodySmall, color = c.onSurfaceVariant)
+                else Text(b.spendsOf(mo).count { it.amount > 0 }.let { if (it == 0) "ما سجّلت شي للحين" else "على ${times(it)}" }, style = t.bodySmall, color = c.onSurfaceVariant)
             }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
@@ -168,7 +171,7 @@ fun chain(share: Float) = when { share >= 1f -> R.drawable.chain_2; share >= .5f
 
 /** The one number he opens the page for, and on a tap how it came to be. */
 @Composable
-private fun Safe(b: Money, mo: Month, left: Int, go: (String) -> Unit) {
+private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> Unit) {
     var how by rememberSaveable { mutableStateOf(false) }; val free = b.free(mo); val income = b.income(mo)
     Card(Modifier.fillMaxWidth().testTag("safe"), { how = !how }, 18) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -177,13 +180,13 @@ private fun Safe(b: Money, mo: Month, left: Int, go: (String) -> Unit) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val text = money(free.coerceAtLeast(0)); Text(text, Modifier.testTag("free"), style = t.displayLarge.copy(fontSize = if (text.length > 7) 34.sp else 44.sp, lineHeight = 54.sp), color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
                 }
-                Text(if (left == 1) "باقي يوم" else "باقي ${days(left)}", style = t.bodyMedium, color = c.onSurfaceVariant)
+                Text(if (late) "وصل موعد راتبك" else if (left == 1) "باقي يوم" else "باقي ${days(left)}", style = t.bodyMedium, color = c.onSurfaceVariant)
             }
             Image(painterResource(R.drawable.money_pouch), null, Modifier.size(96.dp))
         }
         Bar(if (income <= 0) 0f else free.toFloat() / income, Modifier.padding(top = 12.dp))
         if (free < 0) Note("التزاماتك وصرفك أكثر من دخلك بـ ${money(-free)} ريال. شف وش تقدر تأجله.", Icons.Info, 0, Modifier.padding(top = 12.dp))
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(if (how) "خلاص" else "كيف انحسب؟", style = t.titleSmall, color = c.tertiary); Icon(Icons.ChevronDown, null, Modifier.size(16.dp), tint = c.tertiary) }
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(if (how) "أخفِها" else "كيف انحسب؟", style = t.titleSmall, color = c.tertiary); Icon(Icons.ChevronDown, null, Modifier.size(16.dp), tint = c.tertiary) }
         AnimatedVisibility(how) {
             Column(Modifier.padding(top = 6.dp)) {
                 Line("دخلك", income, "incomes", go); Line("الفواتير", -b.held(mo, Due.BILL), "bills", go); Line("ادخار الأهداف", -b.held(mo, Due.GOAL), "goals", go); Line("أقساط الديون", -b.held(mo, Due.DEBT), "debts", go); Line("اللي صرفته", -b.spent(mo), "spends", go)
@@ -245,7 +248,7 @@ fun Round(icon: String, color: Int, size: Int = 40, pale: Boolean = false) = Box
 private fun DailyCard(d: Money.Daily, modifier: Modifier) = Card(modifier.testTag("daily"), pad = 14) {
     // calm, half gone, nearly gone, over; in words as well as in colour
     val step = when { d.share < .5f -> 0; d.share < .75f -> 1; d.share < 1f -> 2; else -> 3 }; val color by animateColorAsState(when (step) { 0 -> c.tertiary; 1 -> moneyColor(4); 2 -> moneyColor(0); else -> c.error }, label = "daily")
-    Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(money(d.left), Modifier.testTag("daily_left"), style = t.headlineMedium, color = if (d.left < 0) c.error else c.secondary, maxLines = 1)
+    Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(money(d.left), Modifier.testTag("daily_left"), style = number, color = if (d.left < 0) c.error else c.secondary, maxLines = 1)
     Bar(d.share, Modifier.padding(vertical = 6.dp), color)
     Text(when { d.limit <= 0 && d.spent <= 0 -> "ما بقي شي مفتوح للصرف"; d.spent <= 0 -> "حدك ${money(d.limit)}، وما صرفت شي"; step == 0 -> "من ${money(d.limit)}، ماشي تمام"; step == 1 -> "من ${money(d.limit)}، راح نصه"; step == 2 -> "من ${money(d.limit)}، قربت توصله"; d.share == 1f -> "وصلت حدك ${money(d.limit)}"; else -> "عدّيت ${money(d.limit)}، وبكرة نوزع الباقي" }, style = t.bodySmall, color = c.onSurfaceVariant)
 }
@@ -276,15 +279,15 @@ private fun Where(b: Money, mo: Month, m: Moment, dayStart: Int) = Card(Modifier
     }
     val sum = parts.sumOf { it.second }.toFloat()
     Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
-        Canvas(Modifier.size(124.dp).semantics { contentDescription = "توزيع راتبك: " + parts.joinToString("، ") { "${it.first} ${it.second * 100 / income}%" } }) {
+        Canvas(Modifier.size(124.dp).semantics { contentDescription = "توزيع راتبك: " + parts.joinToString("، ") { "${it.first} ${percent(it.second, income)}" } }) {
             val w = 22.dp.toPx(); var at = -90f; val gap = if (parts.size > 1) 2f else 0f
             parts.forEach { (_, a, color) -> val turn = 360f * a / sum; drawArc(color, at + gap / 2, (turn - gap).coerceAtLeast(.5f), false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w)); at += turn }
         }
-        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) { parts.forEach { (n, a, color) -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(11.dp).clip(CircleShape).background(color).border(1.dp, c.outline.copy(alpha = .5f), CircleShape)); Text(n, Modifier.weight(1f), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${a * 100 / income}%", style = t.titleSmall) } } }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) { parts.forEach { (n, a, color) -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(11.dp).clip(CircleShape).background(color).border(1.dp, c.outline.copy(alpha = .5f), CircleShape)); Text(n, Modifier.weight(1f), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(percent(a, income), style = t.titleSmall) } } }
     }
     Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
         val spent = drains.sumOf { it.amount }
-        drains.firstOrNull()?.let { Note("أكثر شي يستنزفك: ${it.name}، ${it.amount * 100 / spent}% من مصروفك", Icons.Coins, it.category.color, Modifier.testTag("drain")) }
+        drains.firstOrNull()?.let { Note("أكثر شي يستنزفك: ${it.name}، ${percent(it.amount, spent)} من مصروفك", Icons.Coins, it.category.color, Modifier.testTag("drain")) }
         drains.take(3).mapNotNull { b.inside(mo, it.category) }.take(2).forEach { Note(it, Icons.Info, 7) }
         b.grew(mo, m.now)?.let { Note(it, Icons.TrendingUp, 4) }
         b.atTheEnd(mo, m.today, dayStart)?.let { if (it >= 0) Note("لو كملت على هالمعدل، يبقى لك ${money(it / 100 * 100)} ريال وقت الراتب", Icons.TrendingUp, 1) else Note("لو كملت على هالمعدل، ينقصك ${money(-it / 100 * 100)} ريال قبل الراتب", Icons.TrendingUp, 0) }

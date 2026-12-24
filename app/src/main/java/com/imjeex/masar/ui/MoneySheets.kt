@@ -28,7 +28,7 @@ import kotlin.math.abs
 @Composable
 fun MoneyField(value: String, onChange: (String) -> Unit, label: String, tag: String, modifier: Modifier = Modifier, big: Boolean = false) =
     OutlinedTextField(value, { onChange(amountText(it)) }, modifier.fillMaxWidth().testTag(tag), label = { Text(label, style = LocalTextStyle.current) }, suffix = { Text("ريال", style = t.bodyMedium, color = c.onSurfaceVariant) }, singleLine = true,
-        textStyle = if (big) t.headlineMedium else t.bodyLarge, shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        textStyle = if (big) number else t.bodyLarge, shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.tertiary, focusedLabelColor = c.tertiary, cursorColor = c.tertiary, unfocusedBorderColor = c.outline))
 
 /** The next salary, one of two days: the coming one, or the one after it. */
@@ -102,10 +102,10 @@ fun PlanSheet(b: Money, p: Plan?, kind: Int, app: App, close: () -> Unit) {
 }
 
 @Composable
-fun MoreSheet(p: Plan, app: App, close: () -> Unit, say: Say) = Sheet(close, "more_sheet", if (p.kind == Due.GOAL) "أضف لـ${p.name}" else "سدد زيادة من ${p.name}") {
+fun MoreSheet(p: Plan, app: App, close: () -> Unit, say: Say) = Sheet(close, "more_sheet", if (p.kind == Due.GOAL) "أضف لـ«${p.name}»" else "سدد زيادة من ${p.name}") {
     var sum by rememberSaveable { mutableStateOf("") }; var saved by remember { mutableStateOf(false) }
     Text("ينقص من «آمن للصرف» وينضاف له.", style = t.bodyMedium, color = c.onSurfaceVariant); MoneyField(sum, { sum = it }, "كم؟", "more_amount", big = true)
-    MainButton("احفظ", Modifier.fillMaxWidth().testTag("more_save"), enabled = amount(sum) > 0) { if (!saved) { saved = true; app.addToPlan(p, amount(sum)); say("انضاف ${money(amount(sum))} لـ${p.name}", null) {}; close() } }
+    MainButton("احفظ", Modifier.fillMaxWidth().testTag("more_save"), enabled = amount(sum) > 0) { if (!saved) { saved = true; app.addToPlan(p, amount(sum)); say("انضاف ${money(amount(sum))} لـ«${p.name}»", null) {}; close() } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

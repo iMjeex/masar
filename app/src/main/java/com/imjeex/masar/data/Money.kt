@@ -74,7 +74,7 @@ data class Money(
     fun daily(m: Month, today: Long, dayStart: Int, budget: Long): Daily {
         val now = spendsOf(m).filter { Days.of(it.at, dayStart) == today }.sumOf { it.amount }
         val morning = (if (budget > 0) minOf(free(m), budget - spent(m)) else free(m)) + now
-        return Daily(morning.coerceAtLeast(0) / daysLeft(m, today), now)
+        return Daily(morning.coerceAtLeast(0) / daysLeft(m, today) / 100 * 100, now)     // whole riyals: easier to hold in mind
     }
 
     fun total(m: Month, c: Category) = spendsOf(m).filter { it.category == c.id }.sumOf { it.amount }
@@ -84,7 +84,7 @@ data class Money(
     fun parts(m: Month, c: Category): List<Pair<String, Long>> = spendsOf(m).filter { it.category == c.id }.groupBy { it.item }
         .map { (i, l) -> (everyItem.firstOrNull { it.id == i }?.name ?: "بدون بند") to l.sumOf { it.amount } }.filter { it.second > 0 }.sortedByDescending { it.second }
     /** "داخل قهوة وشاهي: قهوة 70%، شاهي 30%", when there is more than one part. */
-    fun inside(m: Month, c: Category): String? { val p = parts(m, c); val all = p.sumOf { it.second }; return if (p.size < 2) null else "داخل ${c.name}: " + p.take(4).joinToString("، ") { "${it.first} ${it.second * 100 / all}%" } }
+    fun inside(m: Month, c: Category): String? { val p = parts(m, c); val all = p.sumOf { it.second }; return if (p.size < 2) null else "داخل ${c.name}: " + p.take(4).joinToString("، ") { "${it.first} ${percent(it.second, all)}" } }
 
     /** What grew most against the same point of the month before. */
     fun grew(m: Month, now: Long): String? {
@@ -150,6 +150,9 @@ fun amountText(s: String): String {
 fun amount(s: String): Long = amountText(s).toDoubleOrNull()?.let { (it * 100).roundToLong() } ?: 0
 fun plain(h: Long): String = money(h).replace(",", "")
 fun times(n: Int) = when { n == 1 -> "مرة"; n == 2 -> "مرتين"; n % 100 in 3..10 -> "$n مرات"; else -> "$n مرة" }
-fun monthsCount(n: Int) = when { n == 1 -> "شهر"; n == 2 -> "شهرين"; n % 100 in 3..10 -> "$n شهور"; else -> "$n شهر" }
+/** Rounded; something is never shown as nothing. */
+fun percent(part: Long, all: Long): String = if (all <= 0) "0%" else (part * 100.0 / all).roundToLong().let { if (it == 0L && part > 0) "\u200E<1%" else "$it%" }
+fun itemsCount(n: Int) = when { n == 1 -> "بند واحد"; n == 2 -> "بندين"; n % 100 in 3..10 -> "$n بنود"; else -> "$n بند" }
+fun monthsCount(n: Int) = when { n == 1 -> "شهر واحد"; n == 2 -> "شهرين"; n % 100 in 3..10 -> "$n شهور"; else -> "$n شهر" }
 fun spendsCount(n: Int) = when { n == 0 -> "بدون مصاريف"; n == 1 -> "مصروف واحد"; n == 2 -> "مصروفين"; n % 100 in 3..10 -> "$n مصاريف"; else -> "$n مصروف" }
 fun dateOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(Clock.zone).toLocalDate()

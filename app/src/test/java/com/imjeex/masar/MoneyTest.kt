@@ -29,8 +29,8 @@ class MoneyTest {
         val m = base(Spend(1, 100, 2, 0, 15_00, at("2026-12-28T17:00:00")), Spend(2, 100, 1, 0, 60_00, at("2026-12-27T17:00:00")), Spend(3, 100, 1, 0, -20_00, at("2026-12-28T18:00:00"))).copy(
             incomes = listOf(Income(5, 100, 500_00, "بيع", 0)), dues = listOf(Due(6, 100, Due.BILL, 0, "إيجار", 2_000_00, true, 5), Due(7, 100, Due.BILL, 0, "زين", 300_00, true), Due(8, 100, Due.GOAL, 50, "لابتوب", 500_00, true), Due(9, 100, Due.DEBT, 60, "قرض", 700_00, true)))
         val x = m.month!!; assertEquals(8_000_00, m.income(x)); assertEquals("bills paid or not, saving, instalment, spending", (8000 - 2000 - 300 - 500 - 700 - 55) * 100L, m.free(x))
-        val today = day("2026-12-28"); assertEquals(30, m.daysLeft(x, today)); val d = m.daily(x, today, 900, 0); assertEquals("a refund counts against the day", -5_00, d.spent); assertEquals((m.free(x) - 5_00) / 30, d.limit)
-        assertEquals("his own budget can only make it smaller", (1_000_00 - 55_00 - 5_00) / 30, m.daily(x, today, 900, 1_000_00).limit); assertEquals(1, m.daysLeft(x, day("2027-02-03")))
+        val today = day("2026-12-28"); assertEquals(30, m.daysLeft(x, today)); val d = m.daily(x, today, 900, 0); assertEquals("a refund counts against the day", -5_00, d.spent); assertEquals("whole riyals", (m.free(x) - 5_00) / 30 / 100 * 100, d.limit)
+        assertEquals("his own budget can only make it smaller", (1_000_00L - 55_00 - 5_00) / 30 / 100 * 100, m.daily(x, today, 900, 1_000_00).limit); assertEquals(1, m.daysLeft(x, day("2027-02-03")))
         assertEquals("after an over-spent start nothing is open", 0, m.copy(months = listOf(x.copy(salary = 0))).daily(x.copy(salary = 0), today, 900, 0).limit)
     }
     @Test fun theLimitStaysStillWhileHeSpends() {

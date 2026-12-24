@@ -41,7 +41,9 @@ class MoneyScreensTest {
     @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
     @After fun after() { if (::scene.isInitialized) scene.close(); app.db.close() }
     private fun ms(s: String) = LocalDateTime.parse(s).atZone(Clock.zone).toInstant().toEpochMilli()
-    private fun see(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } }
+    private fun see(tag: String) { try { rule.waitUntil(8_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_$tag"); throw AssertionError("not seen: $tag", e) } }
+    /** Pushes the message aside, as he would. */
+    private fun aside() { rule.onNodeWithTag("message").performTouchInput { swipeLeft() }; rule.waitForIdle() }
     private fun gone(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isEmpty() } }
     private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
     private fun tapDown(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performClick(); rule.waitForIdle() }
@@ -86,7 +88,7 @@ class MoneyScreensTest {
         tapDown("go_goals"); see("goals"); shot("86_no_goals"); tap("add_plan"); type("plan_name", "لابتوب"); type("plan_target", "3000"); type("plan_monthly", "500"); type("plan_start", "1000"); shot("87_goal"); tapDown("plan_save"); gone("plan_sheet"); until("a part of the month") { m -> m.dues.any { it.kind == Due.GOAL && it.amount == 500_00L } && m.reached(m.plans[0]) == 1_000_00L }
         tap("part_لابتوب"); until("put in") { it.reached(it.plans[0]) == 1_500_00L }; tap("more_لابتوب"); type("more_amount", "1500"); tapDown("more_save"); gone("more_sheet"); until("full") { it.share(it.plans[0]) == 1f }; shot("88_goal_full")
         tap("money_back"); tapDown("go_debts"); tap("add_plan"); type("plan_name", "قرض"); type("plan_target", "9000"); type("plan_monthly", "700"); tapDown("plan_save"); gone("plan_sheet"); until("debt") { m -> m.dues.any { it.kind == Due.DEBT && it.amount == 700_00L } }
-        tap("edit_plan_قرض"); type("plan_monthly", "900"); tapDown("plan_save"); gone("plan_sheet"); until("its part follows") { m -> m.dues.filter { it.kind == Due.DEBT }.map { it.amount } == listOf(900_00L) }; tap("edit_plan_قرض"); tapDown("plan_remove"); tap("yes"); until("gone and free again") { m -> m.dues.none { it.kind == Due.DEBT } && m.plansOf(Due.DEBT).isEmpty() }
+        aside(); tap("edit_plan_قرض"); type("plan_monthly", "900"); tapDown("plan_save"); gone("plan_sheet"); until("its part follows") { m -> m.dues.filter { it.kind == Due.DEBT }.map { it.amount } == listOf(900_00L) }; tap("edit_plan_قرض"); tapDown("plan_remove"); tap("yes"); until("gone and free again") { m -> m.dues.none { it.kind == Due.DEBT } && m.plansOf(Due.DEBT).isEmpty() }
     }
     @Test fun aLivedMonth() {
         lived(); open("2027-01-05T17:00:00"); see("money"); shot("90_home"); val b = app.all.value.money; val mo = b.month!!; text("free", money(b.free(mo))); assertEquals(7_950_00 - 1_800_00 - 349_00 - 220_00 - 500_00 - 300_00 - 800_00 - b.spent(mo), b.free(mo))
@@ -99,7 +101,7 @@ class MoneyScreensTest {
         tap("item_بنزين"); see("put_sheet"); type("put_amount", "60"); type("put_note", "فل"); shot("a2_put"); tapDown("put_save"); gone("put_sheet"); until("spent") { m -> m.free(m.month!!) == was - 60_00 && m.spends.last().let { it.item == 40L && it.note == "فل" } }
         find("spends", "plus_أخرى وعرضية"); tap("plus_أخرى وعرضية"); tap("put_back"); type("put_amount", "100"); rule.onNodeWithTag("put_save").assertIsNotEnabled(); shot("a3_too_much"); type("put_amount", "20"); tapDown("put_save"); gone("put_sheet"); until("came back") { m -> m.free(m.month!!) == was - 40_00 }
         find("spends", "open_أخرى وعرضية"); tap("open_أخرى وعرضية"); tapDown("mend_120"); see("mend_sheet"); shot("a4_mend"); type("mend_amount", "100"); tapDown("place_بقالة"); tapDown("mend_save"); gone("mend_sheet"); until("mended and moved") { m -> m.spends.first { it.id == 304L }.let { it.amount == 100_00L && it.category == 2L } && m.spends.size == 28 }
-        back("put_sheet"); find("spends", "add_category"); tap("add_category"); type("category_name", "حيوانات"); type("item_new", "أكل"); tap("item_add"); see("item_name_0"); shot("a5_category"); tapDown("category_save"); gone("category_sheet"); until("a new one, last") { m -> m.categories.last().let { it.name == "حيوانات" && m.items(it).map { i -> i.name } == listOf("أكل") } }
+        back("put_sheet"); aside(); find("spends", "add_category"); tap("add_category"); type("category_name", "حيوانات"); type("item_new", "أكل"); tap("item_add"); see("item_name_0"); shot("a5_category"); tapDown("category_save"); gone("category_sheet"); until("a new one, last") { m -> m.categories.last().let { it.name == "حيوانات" && m.items(it).map { i -> i.name } == listOf("أكل") } }
         rule.onNodeWithTag("spends").performScrollToIndex(0); val first = app.all.value.money.categories.map { it.name }.take(2); rule.onNodeWithTag("drag_${first[0]}", true).performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(0f, 40f)); repeat(6) { moveBy(androidx.compose.ui.geometry.Offset(0f, 30f)) }; up() }; until("carried down") { it.categories.map { c -> c.name }.take(2) == first.reversed() }
         find("spends", "edit_مطاعم"); tap("edit_مطاعم"); tapDown("category_remove"); until("hidden, still counted") { m -> m.categories.none { it.name == "مطاعم" } && m.drains(m.month!!).any { it.name == "مطاعم" } }; shot("a6_removed")
     }
