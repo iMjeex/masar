@@ -164,7 +164,7 @@ class BreakTest {
         fun field(s: String) { tapDown("new_field"); type("field_name", s); tapDown("field_save"); gone("field_sheet"); settle() }
         field("إكسل"); field("  إكسل "); same("the same field is not taken twice", 3, app.all.value.prefs.fields.size)
         tapDown("new_field"); type("field_name", "   "); soft("blank field", nodes("field_save").fetchSemanticsNodes().first().config.contains(SemanticsProperties.Disabled)); type("field_name", "م".repeat(200)); tapDown("field_save"); gone("field_sheet"); settle(); same("cut to 30", 30, app.all.value.prefs.fields.last().length)
-        field("Data \"analysis\" [1], 'x'"); field("🧮"); field("b".repeat(28) + emoji); same("six fields", 6, app.all.value.prefs.fields.size); shot("b2_fields")
+        field("Data \"analysis\" [1], 'x'"); field("🧮"); field("b".repeat(28) + emoji); same("seven fields", 7, app.all.value.prefs.fields.size); shot("b2_fields")
         val f = app.all.value.prefs.fields.last(); tapDown("start"); until("runs") { it.prefs.run != null }; same("runs with the last field", f, app.all.value.prefs.run?.field); shot("b2_going"); now += 1_500_000; runBlocking { app.finishIfDue() }; settle(); shot("b2_week"); quiet()
         tap("tab_TODAY"); tapDown("mood_1"); settle(); tapDown("mood_note"); type("mood_note", "ي".repeat(500)); rule.mainClock.advanceTimeBy(1000); settle(); same("a note of 500 is cut", 280, app.all.value.mood(d)?.note?.length)
         type("mood_note", "c".repeat(279) + emoji); rule.mainClock.advanceTimeBy(1000); settle(); soft("an emoji at the 280th place of the note is cut in half", !lone(app.all.value.mood(d)!!.note)); type("mood_note", "سطر\nوسطر $emoji"); rule.mainClock.advanceTimeBy(1000); settle(); same("note", "سطر\nوسطر $emoji", app.all.value.mood(d)?.note); shot("b2_note")
@@ -185,7 +185,7 @@ class BreakTest {
     }
     @Test fun c3_fieldsRemoved() {
         at("2026-12-24T16:20:00"); start(); tap("tab_LEARN"); tapDown("field_الدبلوم"); tapDown("start"); until("runs") { it.prefs.run?.field == "الدبلوم" }
-        tap("tab_ME"); tapDown("set_learn"); see("learn_sheet"); for (f in listOf("الدبلوم", "إكسل", "إنجليزي")) { tapDown("drop_$f"); twice("yes"); settle() }; same("no field", emptyList<String>(), app.all.value.prefs.fields); shot("c3_sheet"); back("learn_sheet")
+        tap("tab_ME"); tapDown("set_learn"); see("learn_sheet"); for (f in listOf("الدبلوم", "إكسل", "إنجليزي")) { tapDown("drop_$f"); twice("yes"); settle() }; same("no field", emptyList<String>(), app.all.value.prefs.fields); shot("c3_sheet"); scene!!.onActivity { org.robolectric.shadows.ShadowDialog.getShownDialogs().filter { it.isShowing }.forEach { (it as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() } }; gone("learn_sheet")
         same("it runs on", "الدبلوم", app.all.value.prefs.run?.field); tap("tab_LEARN"); see("going"); shot("c3_going"); now += 1_500_000; runBlocking { assertTrue(finished()) }; settle(); same("its session is kept", listOf("الدبلوم" to 1500), app.all.value.sessions.map { it.field to it.seconds })
         see("first_field"); soft("no start without a field", !has("start")); shot("c3_none"); quiet(); tapDown("first_field"); type("field_name", "جديد"); tapDown("field_save"); settle(); tapDown("start"); until("new one runs") { it.prefs.run?.field == "جديد" }
     }
@@ -378,6 +378,7 @@ class BreakTest {
         val t = now; app.startSession("إكسل", 1500); settle(); now = t + 60_000; now -= 180_000; app.pauseSession(); settle(); note("clock 3 min back after 1 min of a session, then paused: left ${app.all.value.prefs.run?.pausedLeft} of 1500")
     }
     @Test fun z_theOldTestThatFails() {
+        at("2026-12-24T16:20:00"); start(); app.toggle(app.all.value.habits[1], d - 3); settle(); tap("tab_HABITS"); tap("day_1_3"); settle(); same("a past day that was empty is ticked by one touch", setOf(Done(2, d - 3), Done(1, d - 3)), app.all.value.done); tap("day_1_3"); settle(); same("and emptied by the next", setOf(Done(2, d - 3)), app.all.value.done)
         note("ScreensTest.fill never ticks habit 1 three days back: ${(1..18L).flatMap { b -> (1..5L).filter { (it * b) % 3 != 0L }.map { it to b } }.none { it == 1L to 3L }}")
     }
 }
