@@ -38,7 +38,10 @@ class App : Application() {
     private val writing = Mutex()
 
     val all: StateFlow<All> by lazy {
-        combine(dao.habits(), dao.done(), dao.sessions(), dao.moods(), dao.settings()) { h, d, s, m, p -> All(true, Prefs.of(p), h, d.toSet(), s, m) }
+        val life = combine(dao.habits(), dao.done(), dao.sessions(), dao.moods(), dao.settings()) { h, d, s, m, p -> All(true, Prefs.of(p), h, d.toSet(), s, m) }
+        val plans = combine(dao.months(), dao.incomes(), dao.dues(), dao.plans()) { m, i, d, p -> Money(m, i, d, p) }
+        val money = combine(plans, dao.categories(), dao.items(), dao.spends()) { m, c, i, s -> m.copy(everyCategory = c, everyItem = i, spends = s) }
+        combine(life, money) { l, m -> l.copy(money = m) }
             .stateIn(scope, SharingStarted.Eagerly, All())
     }
 
@@ -80,7 +83,7 @@ class App : Application() {
     /** Closes a session whose time is up, however the app came to notice; once begun it is not left half done. */
     suspend fun finishIfDue() = withContext(NonCancellable) { writing.withLock { prefsNow().run?.let { if (it.pausedLeft == null && Clock.now() >= it.endAt) close(it) } } }
     /** After a restart of the phone the alarm is gone: finish what is due, or set it again. */
-    suspend fun rearm() { finishIfDue(); writing.withLock { prefsNow().run?.let { if (it.pausedLeft == null) ring(it.endAt) } } }
+    suspend fun rearm() { finishIfDue(); writing.withLock { prefsNow().run?.let { if (it.pausedLeft == null) ring(it.endAt) }; remind() } }
     private suspend fun close(r: Run) { end(r); if (Clock.now() - r.endAt < 600_000) tellDone(r) }     // hours later it is no news
     private suspend fun end(r: Run) {
         val left = r.left(Clock.now()); val spent = r.total - left
@@ -110,8 +113,8 @@ class App : Application() {
     }
 
     // ---------------------------------------------------------------- backup
-    suspend fun backup(): String = writing.withLock { Backup.write(BackupData(dao.habitList(), dao.doneList(), dao.sessionList(), dao.moodList(), dao.settingList())) }
-    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null).rows())); ring(null) }
+    suspend fun backup(): String = writing.withLock { Backup.write(BackupData(dao.habitList(), dao.doneList(), dao.sessionList(), dao.moodList(), dao.settingList(), moneyNow())) }
+    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null).rows())); ring(null); remind() }
 
     companion object { private const val CHANNEL = "session" }
 }

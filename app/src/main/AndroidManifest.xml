@@ -33,5 +33,6 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".MoneyReceiver" android:exported="false" />
     </application>
 </manifest>

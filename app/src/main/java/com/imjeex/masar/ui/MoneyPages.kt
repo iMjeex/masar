@@ -1,0 +1,163 @@
+package com.imjeex.masar.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.imjeex.masar.*
+import com.imjeex.masar.R
+import com.imjeex.masar.data.*
+import com.imjeex.masar.logic.Clock
+import com.imjeex.masar.logic.Days
+
+/** A page of the money part: a way back, a title, and its list. */
+@Composable
+private fun Page(tag: String, title: String, sub: String?, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) = LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag(tag), contentPadding = PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) { item { PageTitle(title, sub, back) }; content() }
+@Composable
+private fun PageTitle(title: String, sub: String?, back: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { IconButton(back, Modifier.testTag("money_back")) { Icon(Icons.ArrowRight, "رجوع", Modifier.size(24.dp), tint = c.secondary) }; ScreenTitle(title, sub) }
+
+/** One thing to pay this month: a tap on the circle says it is paid. */
+@Composable
+private fun DueRow(d: Due, app: App, onEdit: (() -> Unit)?) {
+    val feel = LocalHapticFeedback.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(52.dp).clip(CircleShape).toggleable(d.paid, role = Role.Checkbox) { if (it) feel.performHapticFeedback(HapticFeedbackType.Confirm); app.pay(d) }.semantics { contentDescription = "دفعت ${d.name}" }.testTag("pay_${d.name}"), Alignment.Center) { Tick(d.paid, 28) }
+        Row(Modifier.weight(1f).heightIn(min = 52.dp).clip(MaterialTheme.shapes.small).then(if (onEdit == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "عدّل", onClick = onEdit)).padding(horizontal = 8.dp).testTag("due_${d.name}"), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text(d.name, style = t.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(d.paidAt?.let { "اندفعت ${Days.date(it)}" } ?: if (d.kind == Due.BILL && !d.monthly) "مرة وحدة" else "ما اندفعت للحين", style = t.bodySmall, color = c.onSurfaceVariant) }
+            Text(money(d.amount), style = t.titleMedium, color = if (d.paid) c.onSurfaceVariant else c.onSurface); if (onEdit != null) Icon(Icons.Pencil, null, Modifier.size(16.dp), tint = c.outline)
+        }
+    }
+}
+
+@Composable
+fun BillsPage(b: Money, mo: Month, app: App, back: () -> Unit, open: (MoneySheet) -> Unit) {
+    val all = b.duesOf(mo); val bills = all.filter { it.kind == Due.BILL }; val parts = all.filter { it.kind != Due.BILL && it.monthly }; val left = bills.filter { !it.paid }.sumOf { it.amount }
+    Page("bills", "الفواتير", if (bills.isEmpty()) "إيجار، جوال، كهرب، أقساط" else if (left == 0L) "دفعتها كلها هالشهر" else "باقي ${money(left)} ريال", back) {
+        item { Card(Modifier.fillMaxWidth(), pad = 8) { bills.forEach { d -> DueRow(d, app) { open(MoneySheet.Bill(d)) } }; QuietButton("أضف فاتورة", Modifier.fillMaxWidth().padding(8.dp).testTag("add_bill"), Icons.Plus) { open(MoneySheet.Bill(null)) } } }
+        if (parts.isNotEmpty()) item { Card(Modifier.fillMaxWidth(), pad = 8) { CardTitle("ادخار وأقساط هالشهر", Modifier.padding(8.dp)); parts.forEach { DueRow(it, app, null) } } }
+        item { Note("اللي ما دفعته محجوز من راتبك عشان ما تصرفه بالغلط. ومع كل راتب تنزل لك نفس القائمة.", Icons.Info, 7) }
+    }
+}
+
+/** Goals and debts are the same road: from where he began to the whole amount. */
+@Composable
+fun PlansPage(b: Money, mo: Month, kind: Int, app: App, back: () -> Unit, open: (MoneySheet) -> Unit) {
+    val goal = kind == Due.GOAL; val l = b.plansOf(kind)
+    Page(if (goal) "goals" else "debts", if (goal) "الأهداف" else "الديون", when { l.isEmpty() -> if (goal) "تجمع لشي؟ نحجز له من كل راتب" else "سجّل اللي عليك ونقسطه من كل راتب"; goal -> "وفّرت ${money(l.sumOf { b.reached(it) })} ريال"; else -> "باقي عليك ${money(l.sumOf { (it.target - b.reached(it)).coerceAtLeast(0) })} ريال" }, back) {
+        items(l, { it.id }) { p ->
+            val got = b.reached(p); val rest = (p.target - got).coerceAtLeast(0); val due = b.duesOf(mo).firstOrNull { it.kind == kind && it.plan == p.id && it.monthly }
+            Card(Modifier.fillMaxWidth().testTag("plan_${p.name}")) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Image(painterResource(if (goal) jar(b.share(p)) else R.drawable.money_rope), null, Modifier.size(84.dp))
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { CardTitle(p.name, Modifier.weight(1f)); IconButton({ open(MoneySheet.EditPlan(p, kind)) }, Modifier.testTag("edit_plan_${p.name}")) { Icon(Icons.Pencil, "عدّل ${p.name}", Modifier.size(19.dp), tint = c.onSurfaceVariant) } }
+                        Text((if (goal) "وفّرت " else "سددت ") + "${money(got)} من ${money(p.target)}", Modifier.testTag("got_${p.name}"), style = t.bodyMedium, color = c.onSurfaceVariant); Bar(b.share(p))
+                        Text(when { rest == 0L -> if (goal) "كمّلته" else "خلصت منه"; p.monthly <= 0 -> "باقي ${money(rest)}، وما حددت له مبلغ شهري"; else -> "كل شهر ${money(p.monthly)}، ${if (goal) "توصله" else "تخلص منه"} بعد ${monthsCount(((rest - (due?.takeIf { !it.paid }?.amount ?: 0)).coerceAtLeast(0) + p.monthly - 1).div(p.monthly).toInt().coerceAtLeast(1))}" }, style = t.bodySmall, color = c.onSurfaceVariant)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    if (due != null) Chip(if (due.paid) (if (goal) "ادخرت حق هالشهر" else "سددت قسط هالشهر") else (if (goal) "ادخرت ${money(due.amount)}؟" else "سددت ${money(due.amount)}؟"), due.paid, Modifier.weight(1f, false).testTag("part_${p.name}")) { app.pay(due) }
+                    if (rest > 0) Chip(if (goal) "أضف له" else "سدد زيادة", false, Modifier.testTag("more_${p.name}"), Icons.Plus) { open(MoneySheet.More(p)) }
+                }
+            }
+        }
+        if (l.isEmpty()) item { Card(Modifier.fillMaxWidth(), pad = 24) { Image(painterResource(if (goal) R.drawable.jar_0 else R.drawable.money_rope), null, Modifier.size(120.dp).align(Alignment.CenterHorizontally)) } }
+        item { QuietButton(if (goal) "أضف هدف" else "أضف دين", Modifier.fillMaxWidth().testTag("add_plan"), Icons.Plus) { open(MoneySheet.EditPlan(null, kind)) } }
+    }
+}
+
+/** All categories, in his own order: hold the handle and carry one to its place. */
+@Composable
+fun SpendsPage(b: Money, mo: Month, m: Moment, dayStart: Int, app: App, back: () -> Unit, open: (MoneySheet) -> Unit) {
+    val list = rememberLazyListState(); val feel = LocalHapticFeedback.current; val gap = with(LocalDensity.current) { GAP.toPx() }
+    val byId = b.categories.associateBy { it.id }; var order by remember(b.categories.map { it.id }) { mutableStateOf(b.categories.map { it.id }) }
+    var held by remember { mutableStateOf<Long?>(null) }; var dy by remember { mutableFloatStateOf(0f) }; var opened by rememberSaveable { mutableLongStateOf(0) }
+    fun carry(by: Float) {
+        val id = held ?: return; dy += by; val i = order.indexOf(id); val seen = list.layoutInfo.visibleItemsInfo; val to = if (dy > 0) i + 1 else i - 1
+        val other = order.getOrNull(to)?.let { o -> seen.firstOrNull { it.key == o } } ?: return
+        if (kotlin.math.abs(dy) > other.size / 2f) { order = order.toMutableList().apply { add(to, removeAt(i)) }; dy += if (dy > 0) -(other.size + gap) else other.size + gap; feel.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+    }
+    fun move(id: Long, by: Int) { val i = order.indexOf(id); if (i + by in order.indices) { order = order.toMutableList().apply { add(i + by, removeAt(i)) }; app.orderCategories(order) } }
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag("spends"), list, PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) {
+        item { PageTitle("المصاريف", "صرفت ${money(b.spent(mo))} ريال هالشهر", back) }
+        if (b.categories.any { it.example }) item { Note("الباهتة أمثلة. استخدمها أو عدّلها تصير لك، أو احذفها من القلم.", Icons.Info, 7) }
+        items(order.mapNotNull { byId[it] }, { it.id }) { x ->
+            val up = held == x.id; val items = b.items(x); val mine = b.spendsOf(mo).filter { it.category == x.id }; val isOpen = opened == x.id && items.isNotEmpty()
+            Card((if (up) Modifier else Modifier.animateItem()).zIndex(if (up) 1f else 0f).graphicsLayer { if (up) { translationY = dy; scaleX = 1.02f; scaleY = 1.02f } }.fillMaxWidth().testTag("cat_${x.name}"), pad = 6) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp, 52.dp).pointerInput(x.id) { detectDragGestures({ held = x.id; dy = 0f; feel.performHapticFeedback(HapticFeedbackType.LongPress) }, { held = null; dy = 0f; app.orderCategories(order) }, { held = null; dy = 0f }) { ch, a -> ch.consume(); carry(a.y) } }
+                        .semantics { contentDescription = "رتّب ${x.name}"; customActions = listOf(CustomAccessibilityAction("انقلها لفوق") { move(x.id, -1); true }, CustomAccessibilityAction("انقلها لتحت") { move(x.id, 1); true }) }.testTag("drag_${x.name}"), Alignment.Center) { Icon(Icons.GripVertical, null, Modifier.size(20.dp), tint = c.outline) }
+                    Row(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { if (items.isEmpty()) open(MoneySheet.Put(x.id, 0)) else opened = if (isOpen) 0 else x.id }.padding(4.dp).alpha(if (x.example) .72f else 1f).testTag("open_${x.name}"), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        Round(x.icon, x.color)
+                        Column(Modifier.weight(1f)) { Text(x.name, style = t.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); val n = mine.count { it.amount > 0 }; Text(when { n > 0 -> times(n) + if (items.isNotEmpty()) "، ${items.size} بنود" else ""; x.example -> "مثال"; items.isNotEmpty() -> "${items.size} بنود"; else -> "ما صرفت عليه" }, style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Text(money(mine.sumOf { it.amount }), style = t.titleMedium)
+                    }
+                    IconButton({ open(MoneySheet.Put(x.id, 0)) }, Modifier.testTag("plus_${x.name}")) { Icon(Icons.Plus, "سجّل على ${x.name}", Modifier.size(22.dp), tint = c.tertiary) }
+                    IconButton({ open(MoneySheet.EditCategory(x)) }, Modifier.testTag("edit_${x.name}")) { Icon(Icons.Pencil, "عدّل ${x.name}", Modifier.size(18.dp), tint = c.onSurfaceVariant) }
+                }
+                if (isOpen) items.forEach { i ->
+                    val s = mine.filter { it.item == i.id }; val sum = s.sumOf { it.amount }; val whole = mine.sumOf { it.amount }
+                    Row(Modifier.fillMaxWidth().padding(start = 94.dp).heightIn(min = 54.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Button) { open(MoneySheet.Put(x.id, i.id)) }.testTag("item_${i.name}"), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text(i.name, style = t.bodyLarge); Text(if (s.none { it.amount > 0 }) "ما صرفت عليه" else times(s.count { it.amount > 0 }) + "، آخرها ${ago(s.maxOf { it.at }, m.today, dayStart)}" + if (whole > 0 && sum > 0) "، ${sum * 100 / whole}%" else "", style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Text(money(sum), Modifier.padding(horizontal = 8.dp), style = t.titleSmall); Icon(Icons.Plus, null, Modifier.padding(end = 60.dp).size(20.dp), tint = c.tertiary)
+                    }
+                }
+            }
+        }
+        item { QuietButton("تصنيف جديد", Modifier.fillMaxWidth().testTag("add_category"), Icons.Plus) { open(MoneySheet.EditCategory(null)) } }
+    }
+}
+fun ago(ms: Long, today: Long, dayStart: Int): String = when (val n = (today - Days.of(ms, dayStart)).toInt()) { in Int.MIN_VALUE..0 -> "اليوم"; 1 -> "أمس"; 2 -> "قبل يومين"; else -> "قبل ${days(n)}" }
+
+@Composable
+fun IncomesPage(b: Money, mo: Month, app: App, back: () -> Unit, say: Say, open: (MoneySheet) -> Unit) {
+    val by = b.incomes.groupBy { it.source.trim().ifEmpty { "بدون مصدر" } }.entries.sortedByDescending { e -> e.value.sumOf { it.amount } }
+    Page("incomes", "دخلك", "${money(b.income(mo))} ريال هالشهر", back) {
+        item { Card(Modifier.fillMaxWidth()) { SettingRow(Icons.Banknote, "الراتب", "نزل ${Days.date(mo.startedAt)}", money(mo.salary), Modifier.testTag("edit_month")) { open(MoneySheet.EditMonth) } } }
+        item { QuietButton("أضف مبلغ", Modifier.fillMaxWidth().testTag("add_income"), Icons.Plus) { open(MoneySheet.Extra) } }
+        items(by, { it.key }) { (n, l) -> Card(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(n, style = t.titleMedium); Text(times(l.size), style = t.bodySmall, color = c.onSurfaceVariant) }; Text(money(l.sumOf { it.amount }), style = t.titleLarge, color = c.secondary) }
+            l.sortedByDescending { it.at }.forEach { i -> Row(verticalAlignment = Alignment.CenterVertically) { Text(Days.date(i.at), Modifier.weight(1f), style = t.bodyMedium, color = c.onSurfaceVariant); Text(money(i.amount), style = t.titleSmall)
+                if (i.month == mo.id) IconButton({ app.dropIncome(i); say("انشالت ${money(i.amount)} من دخلك", "تراجع") { app.addIncome(i.amount, i.source) } }, Modifier.testTag("drop_income")) { Icon(Icons.Trash2, "شيل ${money(i.amount)}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } else Spacer(Modifier.width(48.dp)) } }
+        } }
+        if (by.isEmpty()) item { Text("المبالغ اللي تجيك غير الراتب (أرباح، بيع، هدية) تنضاف هنا مع مصدرها، وتدخل في «آمن للصرف».", style = t.bodyLarge, color = c.onSurfaceVariant) }
+    }
+}
+
+@Composable
+fun MonthsPage(b: Money, back: () -> Unit) {
+    val l = b.months.filter { it.closedAt != null }.reversed()
+    Page("months", "الشهور اللي فاتت", if (l.isEmpty()) null else monthsCount(l.size), back) {
+        if (l.isEmpty()) item { Text("أول ما ينزل راتبك الجاي وتسجّله، ينحفظ شهرك هذا هنا بملخصه.", style = t.bodyLarge, color = c.onSurfaceVariant) }
+        items(l, { it.id }) { x -> Card(Modifier.fillMaxWidth().testTag("month")) {
+            CardTitle("${Days.date(x.startedAt)}"); Text("لين ${Days.date(x.closedAt!!)}", style = t.bodySmall, color = c.onSurfaceVariant); val rest = b.free(x)
+            @Composable fun line(a: String, h: Long, strong: Boolean = false) = Row(Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(a, Modifier.weight(1f), style = if (strong) t.titleSmall else t.bodyMedium, color = if (strong) c.onSurface else c.onSurfaceVariant); Text(money(h), style = t.titleSmall) }
+            line("الدخل", b.income(x)); line("الفواتير", b.held(x, Due.BILL)); line("الادخار", b.held(x, Due.GOAL)); line("أقساط الديون", b.held(x, Due.DEBT)); line("المصاريف", b.spent(x)); line(if (rest >= 0) "بقي لك" else "زاد صرفك", kotlin.math.abs(rest), true)
+            b.drains(x).firstOrNull()?.let { Note("أكثر شي: ${it.name} ${money(it.amount)}" + (b.parts(x, it.category).firstOrNull()?.takeIf { p -> p.first != "بدون بند" }?.let { p -> "، وأكثرها ${p.first}" } ?: ""), Icons.Coins, it.category.color, Modifier.padding(top = 10.dp)) }
+        } }
+    }
+}

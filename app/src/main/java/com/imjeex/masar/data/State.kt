@@ -19,17 +19,19 @@ data class Prefs(
     val sessionMinutes: Int = 25,
     val candleGoal: Int = 4,
     val fields: List<String> = emptyList(),
-    /** Whole riyals; 0 = not given. Used from the money stage on. */
+    /** Whole riyals; 0 = not given. */
     val salary: Long = 0,
     val budget: Long = 0,
     /** 0 = with the sun, 1 = light, 2 = dark. */
     val look: Int = 0,
     val run: Run? = null,
+    /** The day of the month the salary comes. */
+    val payday: Int = 27,
 ) {
     fun rows(): List<Setting> = listOf(
         Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
         Setting("sessionMinutes", "$sessionMinutes"), Setting("candleGoal", "$candleGoal"), Setting("fields", JSONArray(fields).toString()),
-        Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"),
+        Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"),
         Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
     )
 
@@ -42,7 +44,7 @@ data class Prefs(
                 int("sessionMinutes", d.sessionMinutes, 5..180), int("candleGoal", d.candleGoal, 1..12),
                 runCatching { JSONArray(m["fields"]).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList()),
                 m["salary"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, m["budget"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, int("look", 0, 0..2),
-                runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(),
+                runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(), int("payday", d.payday, 1..31),
             )
         }
     }
@@ -63,6 +65,7 @@ data class All(
     val done: Set<Done> = emptySet(),
     val sessions: List<Session> = emptyList(),
     val moods: List<Mood> = emptyList(),
+    val money: Money = Money(),
 ) {
     val habits: List<Habit> = everyHabit.filter { !it.hidden }
 

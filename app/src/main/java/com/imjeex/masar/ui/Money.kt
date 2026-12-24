@@ -1,0 +1,290 @@
+package com.imjeex.masar.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.imjeex.masar.*
+import com.imjeex.masar.R
+import com.imjeex.masar.data.*
+import com.imjeex.masar.logic.Clock
+import com.imjeex.masar.logic.Days
+import com.imjeex.masar.logic.Quick
+import com.imjeex.masar.logic.QuickAdd
+import com.imjeex.masar.logic.Xlsx
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+typealias Say = (String, String?, () -> Unit) -> Unit
+
+val moneyIcons: List<Pair<String, ImageVector>> = listOf(
+    "food" to Icons.Utensils, "basket" to Icons.ShoppingBasket, "coffee" to Icons.Coffee, "car" to Icons.Car, "phone" to Icons.Smartphone, "shirt" to Icons.Shirt,
+    "home" to Icons.House, "health" to Icons.Stethoscope, "study" to Icons.GraduationCap, "gift" to Icons.Gift, "plane" to Icons.Plane, "game" to Icons.Gamepad2,
+    "family" to Icons.HeartHandshake, "store" to Icons.Store, "tools" to Icons.Wrench, "package" to Icons.Package,
+)
+fun moneyIcon(k: String) = moneyIcons.firstOrNull { it.first == k }?.second ?: Icons.Package
+
+/** Eight earths and plants of the village, for categories. */
+val moneyColors = listOf(Color(0xFFC4553B), Color(0xFF6F8F4E), Color(0xFF8A5A35), Color(0xFF3F6C94), Color(0xFFD09A22), Color(0xFF9A5B7C), Color(0xFF3E8E86), Color(0xFF7D6E62))
+val dark @Composable get() = c.background.luminance() < .3f
+@Composable fun moneyColor(i: Int): Color { val x = moneyColors[((i % 8) + 8) % 8]; return if (dark) lerp(x, Color.White, .22f) else x }
+@Composable fun moneyInk(i: Int): Color { val x = moneyColors[((i % 8) + 8) % 8]; return if (dark) lerp(x, Color.White, .55f) else lerp(x, Color.Black, .3f) }
+
+/** What lies over the money pages. */
+sealed interface MoneySheet {
+    data object Salary : MoneySheet
+    data object EditMonth : MoneySheet
+    data object Extra : MoneySheet
+    data class Bill(val d: Due?) : MoneySheet
+    data class EditPlan(val p: Plan?, val kind: Int) : MoneySheet
+    data class More(val p: Plan) : MoneySheet
+    data class EditCategory(val c: Category?) : MoneySheet
+    data class Put(val category: Long, val item: Long) : MoneySheet
+}
+
+@Composable
+fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say) {
+    val b = all.money; val mo = b.month; var sheet by remember { mutableStateOf<MoneySheet?>(null) }; val open: (MoneySheet) -> Unit = { sheet = it }
+    BackHandler(page.value != "home") { page.value = "home" }
+    val undoMonth: () -> Unit = { page.value = "home"; say("بدأ شهرك الجديد", "تراجع") { app.undoMonth() } }
+    if (mo == null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money_start"), Arrangement.spacedBy(GAP)) {
+        ScreenTitle("الفلوس", "نبدأ من راتبك")
+        Card(Modifier.fillMaxWidth(), pad = 20) { Image(painterResource(R.drawable.money_pouch), null, Modifier.size(132.dp).align(Alignment.CenterHorizontally)); Spacer(Modifier.height(8.dp)); SalaryForm(all, m, app, undoMonth) }
+    } else when (page.value) {
+        "bills" -> BillsPage(b, mo, app, { page.value = "home" }, open)
+        "goals" -> PlansPage(b, mo, Due.GOAL, app, { page.value = "home" }, open)
+        "debts" -> PlansPage(b, mo, Due.DEBT, app, { page.value = "home" }, open)
+        "spends" -> SpendsPage(b, mo, m, all.prefs.dayStart, app, { page.value = "home" }, open)
+        "incomes" -> IncomesPage(b, mo, app, { page.value = "home" }, say, open)
+        "months" -> MonthsPage(b, { page.value = "home" })
+        else -> MoneyHome(all, b, mo, m, app, say, { page.value = it }, open)
+    }
+    val close = { sheet = null }
+    when (val s = sheet) {
+        null -> {}
+        MoneySheet.Salary -> Sheet(close, "salary_sheet", "نزل الراتب؟") {
+            Text("ينقفل شهرك الحالي وينحفظ في «الشهور اللي فاتت»، ويبدأ شهر جديد بنفس فواتيرك وتصنيفاتك.", style = t.bodyMedium, color = c.onSurfaceVariant)
+            mo?.let { x -> b.duesOf(x).filter { it.kind == Due.BILL && !it.paid }.takeIf { it.isNotEmpty() }?.let { l -> Note("ما علّمت إنك دفعت: ${l.joinToString("، ") { it.name }}. بتنتقل معك كمتأخرة. لو دفعتها، علّمها أول.", Icons.Info, 4) } }
+            SalaryForm(all, m, app) { close(); undoMonth() }
+        }
+        MoneySheet.EditMonth -> mo?.let { MonthSheet(all, it, app, close) }
+        MoneySheet.Extra -> ExtraSheet(app, close, say)
+        is MoneySheet.Bill -> BillSheet(s.d, app, close)
+        is MoneySheet.EditPlan -> PlanSheet(b, s.p, s.kind, app, close)
+        is MoneySheet.More -> MoreSheet(s.p, app, close, say)
+        is MoneySheet.EditCategory -> CategorySheet(b, s.c, app, close, say)
+        is MoneySheet.Put -> mo?.let { PutSheet(b, it, s, app, m, all.prefs.dayStart, close, say) }
+    }
+}
+
+/** A tinted line that says something found in the numbers. */
+@Composable
+fun Note(text: String, icon: ImageVector, color: Int, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(moneyColor(color).copy(alpha = if (dark) .20f else .13f)).padding(12.dp), Arrangement.spacedBy(10.dp)) {
+    Icon(icon, null, Modifier.size(20.dp), tint = moneyInk(color)); Text(text, Modifier.weight(1f), style = t.bodyMedium, color = c.onSurface)
+}
+
+@Composable
+private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: Say, go: (String) -> Unit, open: (MoneySheet) -> Unit) {
+    val calendar = Days.of(m.now, 0); val late = calendar >= mo.nextPay; val left = b.daysLeft(mo, m.today)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money"), Arrangement.spacedBy(GAP)) {
+        ScreenTitle("الفلوس", if (late) "كان موعد راتبك ${Days.dayDate(mo.nextPay)}" else "الراتب الجاي ${Days.dayDate(mo.nextPay)}")
+        if (late) Card(Modifier.fillMaxWidth()) { CardTitle("نزل راتبك؟"); Text("سجّله ويبدأ شهرك الجديد.", style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("نزل الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("salary_late"), Icons.Banknote) { open(MoneySheet.Salary) } }
+        Safe(b, mo, left, go)
+        QuickCard(b, mo, app, say)
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
+            DailyCard(b.daily(mo, m.today, all.prefs.dayStart, all.prefs.budget * 100), Modifier.weight(1f).fillMaxHeight())
+            Card(Modifier.weight(1f).fillMaxHeight(), pad = 14) {
+                val spent = b.spent(mo); val budget = all.prefs.budget * 100
+                Text(if (budget > 0) "ميزانيتك" else "صرفت هالشهر", style = t.titleSmall, color = c.onSurfaceVariant); Text(money(spent), Modifier.testTag("spent"), style = t.headlineMedium, color = c.secondary, maxLines = 1)
+                if (budget > 0) { Bar(spent.toFloat() / budget, Modifier.padding(vertical = 6.dp), if (spent > budget) c.error else c.tertiary); Text(if (spent > budget) "زاد عن ${money(budget)}" else "من ${money(budget)}", style = t.bodySmall, color = c.onSurfaceVariant) }
+                else Text("على ${times(b.spendsOf(mo).count { it.amount > 0 })}", style = t.bodySmall, color = c.onSurfaceVariant)
+            }
+        }
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
+            val bills = b.duesOf(mo).filter { it.kind == Due.BILL }; val goals = b.plansOf(Due.GOAL)
+            Tile("الفواتير", if (bills.isEmpty()) "إيجار، جوال، كهرب" else "دفعت ${bills.count { it.paid }} من ${bills.size}", R.drawable.money_bills, Modifier.weight(1f).testTag("go_bills")) { go("bills") }
+            Tile("الأهداف", if (goals.isEmpty()) "وش تجمع له؟" else goals.maxBy { b.share(it) }.let { "${it.name} ${(b.share(it) * 100).toInt()}%" }, jar(goals.maxOfOrNull { b.share(it) } ?: 0f), Modifier.weight(1f).testTag("go_goals")) { go("goals") }
+        }
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
+            val debts = b.plansOf(Due.DEBT); val owe = debts.sumOf { (it.target - b.reached(it)).coerceAtLeast(0) }; val more = b.incomesOf(mo).sumOf { it.amount }
+            Tile("الديون", if (debts.isEmpty()) "ما عليك شي مسجل" else if (owe == 0L) "سددتها كلها" else "باقي ${money(owe)}", R.drawable.money_rope, Modifier.weight(1f).testTag("go_debts")) { go("debts") }
+            Tile("مبالغ إضافية", if (more == 0L) "أرباح، بيع، هدية" else "دخل لك ${money(more)}", null, Modifier.weight(1f).testTag("go_incomes")) { go("incomes") }
+        }
+        Card(Modifier.fillMaxWidth(), pad = 0) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) { CardTitle("المصاريف", Modifier.weight(1f)); TextButton({ go("spends") }, Modifier.testTag("go_spends")) { Text("كلها", style = t.titleSmall, color = c.tertiary) } }
+            b.categories.sortedByDescending { b.total(mo, it) }.take(4).forEach { x -> CategoryLine(b, mo, x, Modifier.clickable(role = Role.Button) { if (b.items(x).isEmpty()) open(MoneySheet.Put(x.id, 0)) else go("spends") }.padding(horizontal = 16.dp)) }
+            Spacer(Modifier.height(10.dp))
+        }
+        Where(b, mo, m, all.prefs.dayStart)
+        Card(Modifier.fillMaxWidth()) {
+            val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+            val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
+                if (uri != null) scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { val x = Xlsx.write(moneyPages(app.moneyNow())); ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(x) } }.isSuccess }; say(if (ok) "انحفظ ملف الإكسل" else "ما قدرت أحفظ الملف. جرّب مكان ثاني", null) {} }
+            }
+            if (!late) SettingRow(Icons.Banknote, "نزل الراتب", "يقفل الشهر ويبدأ الجديد", null, Modifier.testTag("salary")) { open(MoneySheet.Salary) }
+            SettingRow(Icons.CalendarDays, "الشهور اللي فاتت", null, b.months.count { it.closedAt != null }.let { if (it == 0) "للحين ما فيه" else monthsCount(it) }, Modifier.testTag("go_months")) { go("months") }
+            SettingRow(Icons.FileSpreadsheet, "صدّر لإكسل", "كل شهورك ومصاريفك في ملف واحد", null, Modifier.testTag("export")) { runCatching { save.launch("masar-money-${Days.stamp(Clock.now())}.xlsx") }.onFailure { say("ما لقيت مدير ملفات في الجوال", null) {} } }
+        }
+    }
+}
+fun jar(share: Float) = when { share >= 1f -> R.drawable.jar_3; share >= .5f -> R.drawable.jar_2; share > 0f -> R.drawable.jar_1; else -> R.drawable.jar_0 }
+
+/** The one number he opens the page for, and on a tap how it came to be. */
+@Composable
+private fun Safe(b: Money, mo: Month, left: Int, go: (String) -> Unit) {
+    var how by rememberSaveable { mutableStateOf(false) }; val free = b.free(mo); val income = b.income(mo)
+    Card(Modifier.fillMaxWidth().testTag("safe"), { how = !how }, 18) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("آمن للصرف لين الراتب", style = t.titleMedium, color = c.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val text = money(free.coerceAtLeast(0)); Text(text, Modifier.testTag("free"), style = t.displayLarge.copy(fontSize = if (text.length > 7) 34.sp else 44.sp, lineHeight = 54.sp), color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
+                }
+                Text(if (left == 1) "باقي يوم" else "باقي ${days(left)}", style = t.bodyMedium, color = c.onSurfaceVariant)
+            }
+            Image(painterResource(R.drawable.money_pouch), null, Modifier.size(96.dp))
+        }
+        Bar(if (income <= 0) 0f else free.toFloat() / income, Modifier.padding(top = 12.dp))
+        if (free < 0) Note("التزاماتك وصرفك أكثر من دخلك بـ ${money(-free)} ريال. شف وش تقدر تأجله.", Icons.Info, 0, Modifier.padding(top = 12.dp))
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(if (how) "خلاص" else "كيف انحسب؟", style = t.titleSmall, color = c.tertiary); Icon(Icons.ChevronDown, null, Modifier.size(16.dp), tint = c.tertiary) }
+        AnimatedVisibility(how) {
+            Column(Modifier.padding(top = 6.dp)) {
+                Line("دخلك", income, "incomes", go); Line("الفواتير", -b.held(mo, Due.BILL), "bills", go); Line("ادخار الأهداف", -b.held(mo, Due.GOAL), "goals", go); Line("أقساط الديون", -b.held(mo, Due.DEBT), "debts", go); Line("اللي صرفته", -b.spent(mo), "spends", go)
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = c.outlineVariant); Line("الباقي", free, null, go)
+                Text("الفواتير والأقساط محجوزة من راتبك حتى قبل ما تدفعها، عشان ما تنصرف بالغلط.", style = t.bodySmall, color = c.onSurfaceVariant)
+            }
+        }
+    }
+}
+@Composable
+private fun Line(label: String, h: Long, to: String?, go: (String) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = if (to == null) 40.dp else 48.dp).then(if (to == null) Modifier else Modifier.clickable(role = Role.Button) { go(to) }.testTag("line_$to")), verticalAlignment = Alignment.CenterVertically) {
+    Text(label, Modifier.weight(1f), style = if (to == null) t.titleMedium else t.bodyLarge); Text(money(h), style = t.titleMedium, color = c.onSurface); if (to != null) { Spacer(Modifier.width(6.dp)); Icon(Icons.ChevronLeft, null, Modifier.size(16.dp), tint = c.outline) }
+}
+
+/** "قهوة 15": written as he says it, shown as understood, kept with one tap. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickCard(b: Money, mo: Month, app: App, say: Say) = Card(Modifier.fillMaxWidth()) {
+    var text by rememberSaveable { mutableStateOf("") }; val read = remember(text) { QuickAdd.read(text) }; val focus = LocalFocusManager.current
+    val moved = remember(read.map { it.name }) { mutableStateMapOf<Int, Pair<Long, Long>>() }; var choosing by remember { mutableIntStateOf(-1) }
+    fun place(i: Int, q: Quick) = moved[i] ?: QuickAdd.place(q.name, b)
+    fun keep(l: List<Spend>, what: String) { app.spend(l); say(what, "تراجع") { app.dropSpends(l) } }
+    CardTitle("وش صرفت؟"); Spacer(Modifier.height(6.dp))
+    Field(text, { text = it.cut(120) }, "اكتب مثل: قهوة 15 وبنزين 50", "quick")
+    read.forEachIndexed { i, q ->
+        val p = place(i, q); val cat = b.everyCategory.firstOrNull { it.id == p?.first }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(MaterialTheme.shapes.medium).background(c.surfaceContainerHigh).clickable(role = Role.Button, onClickLabel = "غيّر التصنيف") { choosing = i }.heightIn(min = 56.dp).padding(10.dp, 6.dp).testTag("read_$i"), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Round(cat?.icon ?: "package", cat?.color ?: 7)
+            Column(Modifier.weight(1f)) { Text(q.name.ifBlank { "بدون اسم" }, style = t.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis); Text((if (q.back) "استرجاع إلى " else "") + p?.let { b.nameOf(it.first, it.second) }.orEmpty(), Modifier.testTag("place_$i"), style = t.bodySmall, color = c.onSurfaceVariant) }
+            Text((if (q.back) "+" else "") + money(q.amount), style = t.titleMedium); Icon(Icons.Pencil, null, Modifier.size(16.dp), tint = c.outline)
+        }
+    }
+    AnimatedVisibility(read.isNotEmpty()) {
+        MainButton(if (read.size > 1) "سجّلها كلها" else "سجّلها", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("quick_save"), Icons.Check) {
+            val l = read.mapIndexedNotNull { i, q -> place(i, q)?.let { Spend(Ids.next(), mo.id, it.first, it.second, if (q.back) -q.amount else q.amount, Clock.now(), q.name.cut(40)) } }
+            text = ""; focus.clearFocus(); if (l.isNotEmpty()) keep(l, if (l.size == 1) "انسجلت ${money(kotlin.math.abs(l[0].amount))} في ${b.nameOf(l[0].category, l[0].item)}" else "انسجلت ${spendsCount(l.size)}")
+        }
+    }
+    val often = remember(b) { b.often(Clock.now()) }
+    if (read.isEmpty() && often.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+        often.forEach { a -> QuickChip("${a.name} ${money(a.amount)}", moneyIcon(b.everyCategory.firstOrNull { it.id == a.category }?.icon ?: "")) { val l = listOf(Spend(Ids.next(), mo.id, a.category, a.item, a.amount, Clock.now(), if (a.name == b.nameOf(a.category, a.item)) "" else a.name)); keep(l, "انسجلت ${a.name} ${money(a.amount)}") } }
+    }
+    if (choosing in read.indices) Sheet({ choosing = -1 }, "place_sheet", "وين تروح «${read[choosing].name.ifBlank { money(read[choosing].amount) }}»؟") { Places(b, place(choosing, read[choosing])) { x -> moved[choosing] = x; choosing = -1 } }
+}
+@Composable
+private fun QuickChip(text: String, icon: ImageVector, onClick: () -> Unit) = Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(c.primaryContainer).clickable(role = Role.Button, onClick = onClick).padding(16.dp, 8.dp).testTag("again_$text"), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Icon(icon, null, Modifier.size(18.dp), tint = c.onPrimaryContainer); Text(text, style = t.titleSmall, color = c.onPrimaryContainer) }
+
+/** Every place a spend can go. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Places(b: Money, now: Pair<Long, Long>?, onPick: (Pair<Long, Long>) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    b.categories.forEach { x -> Chip(x.name, now == x.id to 0L, Modifier.testTag("place_${x.name}"), moneyIcon(x.icon)) { onPick(x.id to 0L) }; b.items(x).forEach { i -> Chip("${x.name}: ${i.name}", now == x.id to i.id, Modifier.testTag("place_${i.name}"), moneyIcon(x.icon)) { onPick(x.id to i.id) } } }
+}
+
+@Composable
+fun Round(icon: String, color: Int, size: Int = 40, pale: Boolean = false) = Box(Modifier.size(size.dp).alpha(if (pale) .55f else 1f).clip(CircleShape).background(moneyColor(color).copy(alpha = if (dark) .26f else .17f)), Alignment.Center) { Icon(moneyIcon(icon), null, Modifier.size((size / 2).dp), tint = moneyInk(color)) }
+
+@Composable
+private fun DailyCard(d: Money.Daily, modifier: Modifier) = Card(modifier.testTag("daily"), pad = 14) {
+    // calm, half gone, nearly gone, over; in words as well as in colour
+    val step = when { d.share < .5f -> 0; d.share < .75f -> 1; d.share < 1f -> 2; else -> 3 }; val color by animateColorAsState(when (step) { 0 -> c.tertiary; 1 -> moneyColor(4); 2 -> moneyColor(0); else -> c.error }, label = "daily")
+    Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(money(d.left), Modifier.testTag("daily_left"), style = t.headlineMedium, color = if (d.left < 0) c.error else c.secondary, maxLines = 1)
+    Bar(d.share, Modifier.padding(vertical = 6.dp), color)
+    Text(when { d.limit <= 0 && d.spent <= 0 -> "ما بقي شي مفتوح للصرف"; d.spent <= 0 -> "حدك ${money(d.limit)}، وما صرفت شي"; step == 0 -> "من ${money(d.limit)}، ماشي تمام"; step == 1 -> "من ${money(d.limit)}، راح نصه"; step == 2 -> "من ${money(d.limit)}، قربت توصله"; d.share == 1f -> "وصلت حدك ${money(d.limit)}"; else -> "عدّيت ${money(d.limit)}، وبكرة نوزع الباقي" }, style = t.bodySmall, color = c.onSurfaceVariant)
+}
+
+@Composable
+private fun Tile(title: String, sub: String, art: Int?, modifier: Modifier, onClick: () -> Unit) = Card(modifier.fillMaxHeight(), onClick, 14) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) { Text(title, style = t.titleMedium); Text(sub, style = t.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        if (art != null) Image(painterResource(art), null, Modifier.size(54.dp)) else Box(Modifier.size(54.dp).clip(CircleShape).background(moneyColor(1).copy(alpha = if (dark) .26f else .17f)), Alignment.Center) { Icon(Icons.HandCoins, null, Modifier.size(26.dp), tint = moneyInk(1)) }
+    }
+}
+
+@Composable
+fun CategoryLine(b: Money, mo: Month, x: Category, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().heightIn(min = 56.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    val sum = b.total(mo, x); val spent = b.spent(mo); Round(x.icon, x.color, pale = x.example)
+    Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) { Row { Text(x.name, Modifier.weight(1f), style = t.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(money(sum), style = t.titleSmall) }; Bar(if (spent <= 0) 0f else sum.toFloat() / spent, color = moneyColor(x.color)) }
+}
+
+/** Where the salary went, and what the numbers say about it. */
+@Composable
+private fun Where(b: Money, mo: Month, m: Moment, dayStart: Int) = Card(Modifier.fillMaxWidth().testTag("where")) {
+    val drains = b.drains(mo); val held = b.duesOf(mo).sumOf { it.amount }; val income = b.income(mo).coerceAtLeast(1)
+    CardTitle("وين راح راتبك")
+    if (drains.isEmpty() && held == 0L) { Text("أول ما تسجّل فاتورة أو مصروف يطلع لك التوزيع هنا.", style = t.bodyMedium, color = c.onSurfaceVariant); return@Card }
+    val parts = buildList {
+        if (held > 0) add(Triple("الفواتير والأقساط", held, c.secondary)); drains.take(4).forEach { add(Triple(it.name, it.amount, moneyColor(it.category.color))) }
+        drains.drop(4).sumOf { it.amount }.let { if (it > 0) add(Triple("غيرها", it, c.outline)) }; b.free(mo).let { if (it > 0) add(Triple("الباقي", it, c.surfaceContainerHighest)) }
+    }
+    val sum = parts.sumOf { it.second }.toFloat()
+    Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
+        Canvas(Modifier.size(124.dp).semantics { contentDescription = "توزيع راتبك: " + parts.joinToString("، ") { "${it.first} ${it.second * 100 / income}%" } }) {
+            val w = 22.dp.toPx(); var at = -90f; val gap = if (parts.size > 1) 2f else 0f
+            parts.forEach { (_, a, color) -> val turn = 360f * a / sum; drawArc(color, at + gap / 2, (turn - gap).coerceAtLeast(.5f), false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w)); at += turn }
+        }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) { parts.forEach { (n, a, color) -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(11.dp).clip(CircleShape).background(color).border(1.dp, c.outline.copy(alpha = .5f), CircleShape)); Text(n, Modifier.weight(1f), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${a * 100 / income}%", style = t.titleSmall) } } }
+    }
+    Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
+        val spent = drains.sumOf { it.amount }
+        drains.firstOrNull()?.let { Note("أكثر شي يستنزفك: ${it.name}، ${it.amount * 100 / spent}% من مصروفك", Icons.Coins, it.category.color, Modifier.testTag("drain")) }
+        drains.take(3).mapNotNull { b.inside(mo, it.category) }.take(2).forEach { Note(it, Icons.Info, 7) }
+        b.grew(mo, m.now)?.let { Note(it, Icons.TrendingUp, 4) }
+        b.atTheEnd(mo, m.today, dayStart)?.let { if (it >= 0) Note("لو كملت على هالمعدل، يبقى لك ${money(it / 100 * 100)} ريال وقت الراتب", Icons.TrendingUp, 1) else Note("لو كملت على هالمعدل، ينقصك ${money(-it / 100 * 100)} ريال قبل الراتب", Icons.TrendingUp, 0) }
+    }
+}

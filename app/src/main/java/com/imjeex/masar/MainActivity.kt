@@ -2,6 +2,7 @@ package com.imjeex.masar
 
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -46,7 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليوم", { Icons.House }), HABITS("العادات", { Icons.CircleCheck }), LEARN("التعلّم", { Icons.Flame }), ME("أنا", { Icons.User }) }
+enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليوم", { Icons.House }), HABITS("العادات", { Icons.CircleCheck }), LEARN("التعلّم", { Icons.Flame }), MONEY("الفلوس", { Icons.Wallet }), ME("أنا", { Icons.User }) }
 
 class MainActivity : ComponentActivity() {
     /** Arabic with the digits 0 to 9 everywhere, whatever the phone's own language is. */
@@ -55,11 +56,15 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(base.createConfigurationContext(Configuration().apply { fontScale = 0f; setLocale(ar) }))
     }
 
+    /** The page a notification asks for. */
+    private var wanted by mutableStateOf<String?>(null)
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); wanted = intent.getStringExtra("tab") }
+
     override fun onResume() { super.onResume(); app.seen = true; getSystemService(NotificationManager::class.java).cancel(1) }
     override fun onPause() { app.seen = false; super.onPause() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); app.scope.launch { app.rearm() }
+        super.onCreate(savedInstanceState); if (savedInstanceState == null) wanted = intent.getStringExtra("tab"); app.scope.launch { app.rearm() }
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
@@ -83,6 +88,8 @@ class MainActivity : ComponentActivity() {
         var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }; val bar = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val feel = LocalHapticFeedback.current
         val say: (String, String?, () -> Unit) -> Unit = { text, action, f -> scope.launch { bar.currentSnackbarData?.dismiss(); if (bar.showSnackbar(text, action, duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long) == SnackbarResult.ActionPerformed) f() } }
         val wish = rememberSaveable { mutableStateOf("") }; val length = rememberSaveable(all.prefs.sessionMinutes) { mutableIntStateOf(0) }     // what he chose to learn outlives the tab
+        val page = rememberSaveable { mutableStateOf("home") }     // where he is in the money part
+        LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) { tab = Tab.MONEY; page.value = "bills" }; wanted = null }
         BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
         Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
@@ -94,13 +101,14 @@ class MainActivity : ComponentActivity() {
             feel.performHapticFeedback(HapticFeedbackType.Confirm); val lit = app.all.first { it.prefs.run == null }.candles(today)
             say(if (lit == app.all.value.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضوّيت شمعة جديدة", null) {}
         } } }
-        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
-            bottomBar = { Tabs(tab) { tab = it } }) { p ->
+        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
+            bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).imePadding(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
                     Tab.TODAY -> Today(all, m, app, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { tab = Tab.ME }) { covered = it }
                     Tab.HABITS -> HabitsScreen(all, m, app, say)
                     Tab.LEARN -> LearnScreen(all, m, app, wish, length)
+                    Tab.MONEY -> MoneyScreen(all, m, app, page, say)
                     Tab.ME -> MeScreen(all, app, say)
                 }
             }
@@ -113,7 +121,7 @@ class MainActivity : ComponentActivity() {
             Tab.entries.forEach { x ->
                 val on = x == now; val ink = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                 Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(on, role = Role.Tab) { onPick(x) }.padding(vertical = 4.dp).testTag("tab_${x.name}"), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent).padding(18.dp, 4.dp)) { Icon(x.icon(), null, Modifier.size(22.dp), tint = if (on) MaterialTheme.colorScheme.onPrimary else ink) }
+                    Box(Modifier.clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent).padding(16.dp, 4.dp)) { Icon(x.icon(), null, Modifier.size(22.dp), tint = if (on) MaterialTheme.colorScheme.onPrimary else ink) }
                     Text(x.title, Modifier.padding(top = 2.dp), style = if (on) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall, color = ink)
                 }
             }

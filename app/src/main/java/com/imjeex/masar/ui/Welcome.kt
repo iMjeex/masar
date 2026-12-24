@@ -65,7 +65,7 @@ fun Welcome(app: App, light: Light) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { learnIdeas.forEach { n -> Chip(n, n in fields, Modifier.testTag("w_field_$n"), Icons.BookOpen) { if (!fields.remove(n)) fields.add(n) } } }
                                 Field(ownField, { ownField = it.cut(30) }, "أو اكتب مجالك", "w_own_field")
                                 Card(Modifier.fillMaxWidth()) { LearnGoals(Prefs(sessionMinutes = length, candleGoal = goal)) { f -> f(Prefs(sessionMinutes = length, candleGoal = goal)).let { length = it.sessionMinutes; goal = it.candleGoal } } } }
-                            else -> { head("الراتب والميزانية", "اختياري. نستخدمها لما تنزل شاشة الفلوس، وتبقى على جوالك بس."); Field(salary, { salary = digits(it) }, "راتبك الشهري بالريال", "w_salary", number = true); Field(budget, { budget = digits(it) }, "ميزانية مصاريفك بالشهر", "w_budget", number = true) }
+                            else -> { head("الراتب والميزانية", "اختياري. تلقاها جاهزة في شاشة الفلوس، وتبقى على جوالك بس."); Field(salary, { salary = digits(it) }, "راتبك الشهري بالريال", "w_salary", number = true); Field(budget, { budget = digits(it) }, "ميزانية مصاريفك بالشهر", "w_budget", number = true) }
                         }
                     }
                 }

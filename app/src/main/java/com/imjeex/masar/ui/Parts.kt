@@ -1,10 +1,16 @@
 package com.imjeex.masar.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -21,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -64,6 +72,16 @@ private fun Pill(text: String, icon: ImageVector?, bg: Color, fg: Color, modifie
 }
 @Composable fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.primary, c.onPrimary, modifier, enabled, onClick)
 @Composable fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.surfaceContainerHigh, c.onSurface, modifier.border(1.dp, c.outline.copy(alpha = .45f), CircleShape), enabled, onClick)
+
+/** A message can be pushed aside instead of waited for. */
+fun Modifier.swipeAway(onGone: () -> Unit): Modifier = pointerInput(Unit) { var x = 0f; detectHorizontalDragGestures({ x = 0f }) { ch, by -> ch.consume(); x += by; if (kotlin.math.abs(x) > 48.dp.toPx()) { x = 0f; onGone() } } }
+
+/** Asks to be allowed to remind him, the first time there is something to be reminded of. */
+@Composable
+fun askNotices(): () -> Unit {
+    val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    return { if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) } }
+}
 
 /** The paper card everything lies on. */
 @Composable
