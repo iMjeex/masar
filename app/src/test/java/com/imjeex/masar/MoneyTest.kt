@@ -118,7 +118,7 @@ class MoneyTest {
     private fun full() = base(Spend(1, 100, 3, 31, 40_00, at("2026-12-29T18:00:00"), "بنزين & <91>"), Spend(2, 100, 2, 0, -5_50, at("2026-12-30T18:00:00"))).copy(incomes = listOf(Income(5, 100, 500_00, "بيع \"جوال\"", 7)), dues = listOf(Due(6, 100, Due.BILL, 0, "إيجار", 2_000_00, true, 5), Due(7, 100, Due.DEBT, 60, "قرض", 700_00, true)), plans = listOf(Plan(60, Due.DEBT, "قرض", 9_000_00, 0, 700_00)))
     @Test fun theBackupHoldsMoney() {
         val b = BackupData(emptyList(), emptyList(), emptyList(), emptyList(), Prefs(true, payday = 25).rows(), full()); val text = Backup.write(b); val r = Backup.read(text)!!; assertEquals(b.money, r.money); assertEquals(25, Prefs.of(r.settings).payday)
-        val old = JSONObject(text).apply { remove("money"); put("version", 1) }.toString(); assertEquals("a file from the first stage", Money(), Backup.read(old)!!.money); assertNull(Backup.read(JSONObject(text).put("version", 3).toString()))
+        val old = JSONObject(text).apply { remove("money"); put("version", 1) }.toString(); assertEquals("a file from the first stage", Money(), Backup.read(old)!!.money); assertNull(Backup.read(JSONObject(text).put("version", 4).toString()))
     }
     @Test fun theExcelFile() { val f = File("build/shots").apply { mkdirs() }; File(f, "money.xlsx").writeBytes(Xlsx.write(moneyPages(full()))) }
 }

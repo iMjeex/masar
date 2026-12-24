@@ -82,7 +82,7 @@ fun rememberArt(): Art? {
 
 /** [share] 0..1 of the day's habits: that much of its terraces flowers. [near]: how close it is seen. The cards cover 21 dp of its lower edge. */
 @Composable
-fun VillageScene(light: Light, modifier: Modifier = Modifier, share: Float = 1f, near: () -> Float = { 0f }, alive: Boolean = true) {
+fun VillageScene(light: Light, modifier: Modifier = Modifier, share: Float = 1f, alive: Boolean = true, near: () -> Float = { 0f }) {
     val grown by animateFloatAsState(share * growing.size, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessVeryLow), label = "village")
     val art = rememberArt(); val village = remember(art) { art?.let { Village(it) } }; val life = life(alive)
     Canvas(modifier.then(life.modifier)) {
