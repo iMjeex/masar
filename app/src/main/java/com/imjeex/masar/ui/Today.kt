@@ -144,9 +144,6 @@ private fun MoodCard(all: All, m: Moment, app: App) = Card(Modifier.fillMaxWidth
         }
     }
     androidx.compose.animation.AnimatedVisibility(mood != null) {
-        Column { Spacer(Modifier.height(8.dp)); Field(if (typed) note else mood?.note ?: note, { note = it.take(280); typed = true }, "سطر عن يومك (اختياري)", "mood_note") }
+        Column { Spacer(Modifier.height(8.dp)); Field(if (typed) note else mood?.note ?: note, { note = it.cut(280); typed = true; app.moodNote(day, note) }, "سطر عن يومك (اختياري)", "mood_note") }
     }
-    // the line is kept a moment after the last letter
-    LaunchedEffect(day, note) { if (typed && mood != null && note != mood.note) { kotlinx.coroutines.delay(600); app.moodNote(day, note) } }
-    val last by rememberUpdatedState(Triple(day, note, mood?.note.takeIf { typed })); DisposableEffect(Unit) { onDispose { last.let { (d, n, kept) -> if (kept != null && n != kept) app.moodNote(d, n) } } }
 }

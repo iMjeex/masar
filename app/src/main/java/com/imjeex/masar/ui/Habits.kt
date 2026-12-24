@@ -59,9 +59,9 @@ fun HabitsScreen(all: All, m: Moment, app: App, say: (String, String?, () -> Uni
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HabitSheet(h: Habit?, all: All, onDismiss: () -> Unit, onRemove: (Habit) -> Unit, onSave: (String, String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(h?.name.orEmpty()) }; var icon by rememberSaveable { mutableStateOf(h?.icon ?: "target") }
+    var name by rememberSaveable { mutableStateOf(h?.name.orEmpty()) }; var icon by rememberSaveable { mutableStateOf(h?.icon ?: "target") }; var saved by remember { mutableStateOf(false) }
     Sheet(onDismiss, "habit_sheet", if (h == null) "عادة جديدة" else "عدّل العادة") {
-        Field(name, { n -> name = n.take(40); if (icon == "target") suggestions.toMap()[name.trim()]?.let { icon = it } }, "وش العادة؟", "habit_name")
+        Field(name, { n -> name = n.cut(40); if (icon == "target") suggestions.toMap()[name.trim()]?.let { icon = it } }, "وش العادة؟", "habit_name")
         if (h == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             suggestions.filter { s -> all.habits.none { it.name == s.first } }.take(6).forEach { (n, i) -> Chip(n, name == n, icon = habitIcon(i)) { name = n; icon = i } }
         }
@@ -70,7 +70,7 @@ private fun HabitSheet(h: Habit?, all: All, onDismiss: () -> Unit, onRemove: (Ha
             habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "أيقونة ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
             repeat((6 - habitIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) }
         }
-        MainButton(if (h == null) "أضفها" else "احفظ", Modifier.fillMaxWidth().testTag("habit_save"), enabled = name.isNotBlank()) { onSave(name.trim(), icon); onDismiss() }
+        MainButton(if (h == null) "أضفها" else "احفظ", Modifier.fillMaxWidth().testTag("habit_save"), enabled = name.isNotBlank()) { if (!saved) { saved = true; onSave(name.trim(), icon); onDismiss() } }
         if (h != null) TextButton({ onDismiss(); onRemove(h) }, Modifier.fillMaxWidth().testTag("habit_remove")) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text("احذف العادة", style = t.labelLarge, color = c.error) }
     }
 }

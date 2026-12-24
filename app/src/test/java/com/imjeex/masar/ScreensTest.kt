@@ -82,7 +82,7 @@ class ScreensTest {
         tap("habit_3"); until("done") { Done(3, d) in it.done }; tap("habit_5"); until("all done") { it.doneOn(d) == 5 }; shot("21_all_done")
         tap("habit_5"); until("undone") { it.doneOn(d) == 4 }; assertEquals(before + 10, app.all.value.points)
         down("today", .6f); tap("mood_4"); until("mood") { it.mood(d)?.level == 4 }; tapDown("mood_note"); type("mood_note", "أنجزت أول درس"); until("note") { it.mood(d)?.note == "أنجزت أول درس" }; shot("22_mood")
-        tap("tab_HABITS"); see("habits"); shot("23_habits"); tap("day_1_3"); until("a past day") { (Done(1, d - 3) in it.done) == false }
+        tap("tab_HABITS"); see("habits"); shot("23_habits"); tap("day_1_3"); until("a past day") { Done(1, d - 3) in it.done }
         tap("edit_2"); see("habit_sheet"); shot("24_edit"); type("habit_name", "قراءة 20 صفحة"); tapDown("habit_save"); until("renamed") { it.habits.any { h -> h.name == "قراءة 20 صفحة" } }; gone("habit_sheet")
         val points = app.all.value.points; tap("edit_1"); tapDown("habit_remove"); until("removed") { it.habits.size == 4 }; assertEquals("points stay", points, app.all.value.points); shot("25_removed")
         rule.onNodeWithText("تراجع").performClick(); until("back") { it.habits.size == 5 }
@@ -138,6 +138,12 @@ class ScreensTest {
         tapDown("minutes_more"); tap("tab_ME"); tapDown("set_learn"); tap("goal_minutes_more"); until("35") { it.prefs.sessionMinutes == 35 }; tap("goal_minutes_more"); until("40") { it.prefs.sessionMinutes == 40 }; back("learn_sheet"); tap("tab_LEARN"); tapDown("start"); until("the setting counts again") { it.prefs.run?.total == 2400 }; app.stopSession()
         val n = app.all.value.done.count { it.habitId == 2L }; tap("tab_HABITS"); tap("edit_2"); tapDown("habit_remove"); until("gone") { it.habits.none { h -> h.id == 2L } }; gone("habit_sheet"); shot("58_removed")
         app.saveHabit(null, "قراءة", "book"); until("back with its days") { it.habits.any { h -> h.id == 2L } && it.habits.size == 5 }; assertEquals(n, app.all.value.daysOf(app.all.value.habits.first { it.id == 2L }))
+    }
+
+    /** Half an emoji at the end of a new field once emptied the whole list of fields. */
+    @Test fun anEmojiAtTheEdge() {
+        day("24T16:20:00", "59_day"); tap("tab_LEARN"); tapDown("new_field"); type("field_name", "ش".repeat(29) + "\uD83D\uDE00"); tap("field_save"); gone("field_sheet")
+        until("the emoji is left off, the rest stays") { it.prefs.fields == listOf("إكسل", "الدبلوم", "إنجليزي", "ش".repeat(29)) }
     }
 
     private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
