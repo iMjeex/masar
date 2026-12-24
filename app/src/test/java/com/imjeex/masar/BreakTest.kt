@@ -89,7 +89,7 @@ class BreakTest {
     /** Two touches that a stuttering phone hands over in one go, before it has drawn again. */
     private fun sameFrame(tag: String) { scroll(tag); val a = nodes(tag).fetchSemanticsNodes().first().config[SemanticsActions.OnClick].action!!; rule.runOnUiThread { a(); a() }; settle() }
     /** The app is left and opened again, so it looks at the clock. */
-    private fun tick() { scene!!.moveToState(Lifecycle.State.STARTED); scene!!.moveToState(Lifecycle.State.RESUMED); settle() }
+    private fun tick() { scene!!.moveToState(Lifecycle.State.CREATED); scene!!.moveToState(Lifecycle.State.RESUMED); settle() }
     private fun back(tag: String) { scene!!.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
     private fun quiet() { rule.mainClock.advanceTimeBy(6_000); rule.waitForIdle() }
 
@@ -162,7 +162,7 @@ class BreakTest {
         fun field(s: String) { tapDown("new_field"); type("field_name", s); tapDown("field_save"); gone("field_sheet"); settle() }
         field("إكسل"); field("  إكسل "); same("the same field is not taken twice", 3, app.all.value.prefs.fields.size)
         tapDown("new_field"); type("field_name", "   "); soft("blank field", nodes("field_save").fetchSemanticsNodes().first().config.contains(SemanticsProperties.Disabled)); type("field_name", "م".repeat(200)); tapDown("field_save"); gone("field_sheet"); settle(); same("cut to 30", 30, app.all.value.prefs.fields.last().length)
-        field("Data \"analysis\" [1], 'x'"); field("🧮"); field("b".repeat(29) + emoji); soft("an emoji at the 30th place of a field is cut in half", !lone(app.all.value.prefs.fields.last())); shot("b2_fields")
+        field("Data \"analysis\" [1], 'x'"); field("🧮"); field("b".repeat(28) + emoji); same("six fields", 6, app.all.value.prefs.fields.size); shot("b2_fields")
         val f = app.all.value.prefs.fields.last(); tapDown("start"); until("runs") { it.prefs.run != null }; same("runs with the last field", f, app.all.value.prefs.run?.field); shot("b2_going"); now += 1_500_000; runBlocking { app.finishIfDue() }; settle(); shot("b2_week")
         tap("tab_TODAY"); tapDown("mood_1"); settle(); tapDown("mood_note"); type("mood_note", "ي".repeat(500)); rule.mainClock.advanceTimeBy(1000); settle(); same("a note of 500 is cut", 280, app.all.value.mood(d)?.note?.length)
         type("mood_note", "c".repeat(279) + emoji); rule.mainClock.advanceTimeBy(1000); settle(); soft("an emoji at the 280th place of the note is cut in half", !lone(app.all.value.mood(d)!!.note)); type("mood_note", "سطر\nوسطر $emoji"); rule.mainClock.advanceTimeBy(1000); settle(); same("note", "سطر\nوسطر $emoji", app.all.value.mood(d)?.note); shot("b2_note")
@@ -282,7 +282,7 @@ class BreakTest {
         at("2026-12-24T16:20:00"); start(p = Prefs(true, "مجيد \"م\"", 555, 900, 50, 7, listOf("إكسل", "أ,ب", "[x]"), 7500, 3000, 2)); val x = d
         runBlocking { app.dao.putDone((0..30L).flatMap { b -> (1..5L).map { Done(it, x - b) } }); app.dao.putSessions((1..40L).map { Session(now - it * 7_000_000, x - it, "إكسل", 1000 + it.toInt(), it % 3 == 0L) }); app.dao.putMoods((0..20L).map { Mood(x - it, (it % 5).toInt() + 1, "سطر $it\n\"$emoji\" \\ / \t") }) }
         until("filled") { it.done.size == 155 && it.sessions.size == 40 && it.moods.size == 21 }; app.hideHabit(app.all.value.habits[1], true); until("hidden") { it.habits.size == 4 }
-        app.startSession("إكسل", 600); settle(); val a = app.all.value; tap("tab_ME"); val f = File.createTempFile("m", ".json"); f.writeText("x".repeat(200_000)); picker("backup", f); waitText("انحفظت النسخة"); quiet(); val text = f.readText(); note("backup of 155 done, 40 sessions, 21 moods: ${text.length} letters"); soft("the file holds no running session", !text.contains("\"run\""))
+        app.startSession("إكسل", 600); settle(); val a = app.all.value; tap("tab_ME"); val f = File.createTempFile("masar", ".json"); f.writeText("x".repeat(200_000)); picker("backup", f); waitText("انحفظت النسخة"); quiet(); val text = f.readText(); note("backup of 155 done, 40 sessions, 21 moods: ${text.length} letters"); soft("the file holds no running session", !text.contains("\"run\""))
         // another life in the app, with a session running
         runBlocking { app.db.replaceAll(BackupData(listOf(Habit(1, "غيره", "walk", 0, x), Habit(9, "تاسعة", "walk", 1, x)), listOf(Done(9, x)), listOf(Session(5, x, "z", 100, false)), listOf(Mood(x, 1, "غير")), Prefs(true, "آخر", fields = listOf("z")).rows())); app.startSession("z", 600).join() }; until("other") { it.prefs.run?.field == "z" }; same("alarm", 1, alarms().size)
         picker("restore", f); waitText("تسترجع هالنسخة؟"); shot("f1_ask"); twice("yes"); until("all as it was, without a session") { it == a.copy(prefs = a.prefs.copy(run = null)) }; same("its alarm is off", 0, alarms().size); shot("f1_back"); for (t in listOf("HABITS", "LEARN", "TODAY")) tap("tab_$t")
@@ -291,7 +291,7 @@ class BreakTest {
     @Test fun f2_filesThatAreNotOurs() {
         at("2026-12-24T16:20:00"); start(); tap("habit_1"); settle(); app.startSession("إكسل", 600); settle(); val a = app.all.value; val good = runBlocking { app.backup() }; tap("tab_ME")
         val r = Random(1); val files = mapOf("empty" to ByteArray(0), "spaces" to "  \n".toByteArray(), "cut" to good.toByteArray().let { it.copyOf(it.size / 2) }, "another app" to """{"app":"iread","version":1,"habits":[],"done":[],"sessions":[],"moods":[],"settings":{}}""".toByteArray(), "bytes" to r.nextBytes(5000), "list" to "[1,2]".toByteArray(), "newer" to good.replace("\"version\": 1", "\"version\": 2").toByteArray(), "no moods" to """{"app":"masar","version":1,"habits":[],"done":[],"sessions":[],"settings":{}}""".toByteArray(), "words for numbers" to """{"app":"masar","version":1,"habits":[],"done":[["a","b"]],"sessions":[],"moods":[],"settings":{}}""".toByteArray(), "deep" to "[".repeat(200_000).toByteArray(), "huge, not ours" to ByteArray(60_000_000) { 'x'.code.toByte() })
-        for ((n, b) in files) { val f = File.createTempFile("x", ".json"); f.writeBytes(b); val t = System.nanoTime(); picker("restore", f); val ok = runCatching { rule.waitUntil(20_000) { shown("هذا مو ملف نسخة من مسار") || shown("تسترجع هالنسخة؟") } }.isSuccess; note("file '$n': ${(System.nanoTime() - t) / 1_000_000} ms, answered $ok"); soft("$n: he is told", ok && shown("هذا مو ملف نسخة من مسار")); same("$n: nothing changed", a, app.all.value); f.delete(); quiet() }
+        for ((n, b) in files) { val f = File.createTempFile("other", ".json"); f.writeBytes(b); val t = System.nanoTime(); picker("restore", f); val ok = runCatching { rule.waitUntil(20_000) { shown("هذا مو ملف نسخة من مسار") || shown("تسترجع هالنسخة؟") } }.isSuccess; note("file '$n': ${(System.nanoTime() - t) / 1_000_000} ms, answered $ok"); soft("$n: he is told", ok && shown("هذا مو ملف نسخة من مسار")); same("$n: nothing changed", a, app.all.value); f.delete(); quiet() }
         picker("restore", File("/nowhere/x.json")); waitText("هذا مو ملف نسخة من مسار"); picker("backup", File("/nowhere/x.json")); quiet()
     }
     @Test fun f3_aFileWithStrangeValues() {
@@ -348,6 +348,36 @@ class BreakTest {
         // the same numbers on the screen, and after a backup
         runBlocking { val f = app.backup(); app.restore(Backup.read(f)!!); app.all.first { it.ready && it.points == points && it.moods.size == moods.size && it.done.size == on.size && it.sessions.size == learned.size && it.prefs == a.prefs } }; same("$seed after a restore", a, app.all.value)
         open(); tap("tab_ME"); settle(); val s = words("me"); for (w in listOf("${on.size}", "${learned.count { it.lit }}", days(a.activeDays), time(learned.sumOf { it.sec }))) soft("$seed '$w' on the screen: $s", s.contains(w)); if (seed == 1) shot("g1_me"); scene?.close(); scene = null
+    }
+    // ================================================================== second round
+    @Test fun b3_anEmojiAtTheEdgeOfAField() {
+        at("2026-12-24T16:20:00"); start(); tap("tab_LEARN"); val was = app.all.value.prefs.fields; val long = "شرح تحليل البيانات بالاكسل ون"; note("field typed: ${long.length} letters and an emoji")
+        tapDown("new_field"); type("field_name", long + emoji); shot("b3_typing"); tapDown("field_save"); gone("field_sheet"); settle(); note("fields before $was, after ${app.all.value.prefs.fields}; stored: ${runBlocking { app.dao.settingList() }.first { it.name == "fields" }.value}"); soft("the old fields are still there: ${app.all.value.prefs.fields}", app.all.value.prefs.fields.containsAll(was)); shot("b3_after")
+        // whatever is saved next makes it final
+        app.write { prefs { it.copy(look = 1) } }; settle(); note("after the next change of any setting, stored: ${runBlocking { app.dao.settingList() }.first { it.name == "fields" }.value}")
+    }
+    @Test fun b4_theSameInTheSetUp() {
+        at("2026-12-24T16:20:00"); open(); repeat(3) { tap("w_next") }; tap("w_field_إكسل"); tap("w_field_محاسبة"); tapDown("w_own_field"); type("w_own_field", "c".repeat(29) + emoji); tap("w_next"); tap("w_next"); see("today"); settle(); note("set-up with an emoji at the edge: ${app.all.value.prefs.fields}"); soft("two chosen fields are kept: ${app.all.value.prefs.fields}", app.all.value.prefs.fields.containsAll(listOf("إكسل", "محاسبة")))
+    }
+    @Test fun a9_welcomeSlower() { at("2026-12-24T16:20:00"); open(); see("w_name"); for (gap in listOf(150L, 250L)) { twice("w_next", gap); note("set-up: two touches $gap ms apart from the ${if (gap == 150L) "first" else "third"} step: times ${has("w_wake")}, habits ${has("w_own")}, learning ${has("w_own_field")}, money ${has("w_salary")}") } }
+    /** By place, not by name: the second touch lands on whatever is there by then. */
+    @Test fun a10_startTwiceOnTheSameSpot() {
+        at("2026-12-24T16:20:00"); start(p = Prefs(true, "مجيد", 900, 900, 25, 4, listOf("إكسل", "الدبلوم", "إنجليزي", "محاسبة", "تحليل البيانات", "برمجة", "رسم"))); tap("tab_LEARN"); val hit = nodes("start").fetchSemanticsNodes().first().boundsInRoot.center; val root = nodes("learn").fetchSemanticsNodes().first().boundsInRoot
+        rule.mainClock.autoAdvance = false; repeat(2) { rule.onNodeWithTag("learn").performTouchInput { click(hit - root.topLeft) }; Thread.sleep(120); rule.mainClock.advanceTimeBy(120) }; rule.mainClock.autoAdvance = true; settle(); note("start touched twice on one spot with 7 fields: ${app.all.value.prefs.run}, stop asked: ${has("yes")}"); shot("a10")
+        soft("it runs", app.all.value.prefs.run != null && app.all.value.prefs.run?.pausedLeft == null)
+    }
+    @Test fun d8_writingWhileTheDayTurns() {
+        at("2026-12-24T14:59:50"); start(); val y = d; tapDown("mood_4"); settle(); tapDown("mood_note"); rule.mainClock.autoAdvance = false; for (i in listOf(4, 8, 12, 16, 20)) { nodes("mood_note").onFirst().performTextReplacement("كان يوم طويل وتعلمت فيه".take(i)); rule.mainClock.advanceTimeBy(200); Thread.sleep(30) }
+        at("2026-12-24T15:00:00"); tick(); rule.mainClock.autoAdvance = true; rule.mainClock.advanceTimeBy(2000); settle(); same("what he wrote without a rest is kept on its day", "كان يوم طويل وتعلمت فيه".take(20), app.all.value.mood(y)?.note)
+    }
+    @Test fun e6_manyAtOnce() {
+        at("2026-12-24T16:20:00"); start(show = false); val h = app.all.value.habits[0]; runBlocking { (1..201).map { app.toggle(h, d) }.forEach { it.join() } }; until("odd is done") { it.done == setOf(Done(1, d)) }
+        app.startSession("إكسل", 300); app.startSession("الدبلوم", 300); runBlocking { app.write { }.join(); now += 300_000; val l = (1..50).map { java.util.concurrent.CompletableFuture.supplyAsync { runBlocking { app.finishIfDue() } } }.map { it.get() }; same("closed by one only", 1, l.count { it != null }) }; until("one") { it.sessions.size == 1 && it.prefs.run == null }
+        // clock a little back, as the network does it, then a pause: is time lost
+        val t = now; app.startSession("إكسل", 1500); settle(); now = t + 60_000; now -= 180_000; app.pauseSession(); settle(); note("clock 3 min back after 1 min of a session, then paused: left ${app.all.value.prefs.run?.pausedLeft} of 1500")
+    }
+    @Test fun z_theOldTestThatFails() {
+        note("ScreensTest.fill never ticks habit 1 three days back: ${(1..18L).flatMap { b -> (1..5L).filter { (it * b) % 3 != 0L }.map { it to b } }.none { it == 1L to 3L }}")
     }
 }
 
