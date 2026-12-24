@@ -96,7 +96,10 @@ class Village(private val art: Art) {
     private val sky = Paint(); private val dot = Paint(Paint.ANTI_ALIAS_FLAG); private val halo = Paint(Paint.FILTER_BITMAP_FLAG)
     private val fade = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
     private val m = Matrix(); private val r = RectF(); private val brush = PlantBrush(art, floatArrayOf(.36f, .50f, .58f)); private val flowers = PlantBrush(art, floatArrayOf(.55f, .64f, .78f))     // flowers are seen at night too
-    private val land: Any? = if (Build.VERSION.SDK_INT >= 33) Land(art) else null
+    private val land: Any? = if (Build.VERSION.SDK_INT >= 33) Land(art, art.landDay) else null
+    private val wet: Any? by lazy { if (Build.VERSION.SDK_INT >= 33) Land(art, art.landRain) else null }
+    private val streak = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val drops = java.util.Random(11).let { q -> List(150) { floatArrayOf(q.nextFloat(), q.nextFloat(), .55f + .45f * q.nextFloat()) } }
     private val stars = java.util.Random(7).let { q -> List(120) { floatArrayOf(q.nextFloat() * 1280, q.nextFloat().pow(1.3f), q.nextFloat() * 6.28f, .5f + q.nextFloat()) } }
     private var lit: Light? = null; private var skyH = -1f
 
@@ -120,9 +123,9 @@ class Village(private val art: Art) {
         }
         if (k > 0f) { val y = 150f - 60f * k; spot(c, 455f, y, 210f, 0xFFE9E2CF.toInt(), .34f * k); put(c, art.moon, 455f, y, .56f, k) }
         val dim = 1 - .62f * k
-        cloud(c, 1, 560f, -14f, .72f, 9f, t, dim); cloud(c, 0, 60f, -46f, .55f, 14f, t, dim); cloud(c, 2, 1130f, 62f, .55f, 11f, t, dim)
+        grey = l.rain > 0; cloud(c, 1, 560f, -14f, .72f, 9f, t, dim); cloud(c, 0, 60f, -46f, .55f, 14f, t, dim); cloud(c, 2, 1130f, 62f, .55f, 11f, t, dim)
 
-        if (Build.VERSION.SDK_INT >= 33 && land != null) (land as Land).draw(c, t, l) else stillLand(c, l)
+        if (Build.VERSION.SDK_INT >= 33 && land != null) (if (l.rain > 0) wet as Land else land as Land).draw(c, t, l) else stillLand(c, l)
 
         // mist between the ridges, gone where the village stands
         val a = l.mist * (1 - .35f * k)
@@ -131,23 +134,34 @@ class Village(private val art: Art) {
         fade.shader = mistEdge; c.drawRect(700f, 330f, 1280f, 640f, fade); c.restoreToCount(n)
 
         val u = t % 40f
-        if (k < .55f) { homeBirds(c, u, t, l) }
+        val fair = k < .55f && l.rain == 0f
+        if (fair) homeBirds(c, u, t, l)
         for (p in garden) if (p.turn < 0) brush.draw(c, p.p, p.x, p.y, p.size, wind(p.x, t), t) else { val g = (grown - p.turn).coerceIn(0f, 1f); if (g > 0) flowers.draw(c, p.p, p.x, p.y, p.size * (.25f + .75f * g), wind(p.x, t), t) }
-        if (k < .55f) for (f in flights) fly(c, f, u, l)
+        if (fair) for (f in flights) fly(c, f, u, l)
         if (k > .5f) fireflies(c, t, (k - .5f) * 2)
+        if (l.rain > 0) rain(c, t, top)
         c.restore()
     }
     private val mistEdge = LinearGradient(700f, 0f, 920f, 0f, 0x00FFFFFF, 0xFFFFFFFF.toInt(), Shader.TileMode.CLAMP)
 
+    /** A light mountain rain in three depths, leaning with the wind. */
+    private fun rain(c: Canvas, t: Float, top: Float) {
+        val high = top + 960f; val lean = 26f + 10f * sin(t * .4f)
+        for (p in drops) {
+            val near = p[2]; val len = 26f * near * near + 8f; val y = ((p[1] + t * (.55f + .55f * near)) % 1f) * (high + 80f) - top - 40f; val x = ((p[0] * 1400f - (y + top) * lean / 420f) % 1400f + 1400f) % 1400f - 60f
+            streak.color = 0xFFEAF2FA.toInt(); streak.alpha = (40 + 95 * near * near).toInt(); streak.strokeWidth = .7f + 1.1f * near * near; c.drawLine(x, y, x - lean / 420f * len, y + len, streak)
+        }
+    }
+    private var grey = false
     private fun stillLand(c: Canvas, l: Light) {
         r.set(0f, 0f, 1280f, 960f)
         for (below in 0..1) {     // under its lower edge the picture goes on, turned over
             c.save(); if (below == 1) { c.clipRect(0f, 959f, 1280f, 1100f); c.scale(1f, -1f, 0f, 959.5f) }
-            c.drawBitmap(art.landDay, null, r, sprite); if (l.night > 0) { sprite.alpha = (l.night * 255).toInt(); c.drawBitmap(art.landNight, null, r, sprite); sprite.alpha = 255 }
+            c.drawBitmap(if (l.rain > 0) art.landRain else art.landDay, null, r, sprite); if (l.night > 0) { sprite.alpha = (l.night * 255).toInt(); c.drawBitmap(art.landNight, null, r, sprite); sprite.alpha = 255 }
             c.restore()
         }
     }
-    private val tints = HashMap<Int, PorterDuffColorFilter>(); private val nightCloud = LightingColorFilter(0xFF8FA3C4.toInt(), 0)
+    private val tints = HashMap<Int, PorterDuffColorFilter>(); private val nightCloud = LightingColorFilter(0xFF8FA3C4.toInt(), 0); private val rainCloud = LightingColorFilter(0xFF9FAABB.toInt(), 0)
     private fun spot(c: Canvas, x: Float, y: Float, radius: Float, color: Int, a: Float) {
         if (a <= .01f) return
         halo.colorFilter = tints.getOrPut(color) { PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN) }; halo.alpha = (a * 255).toInt().coerceIn(0, 255)
@@ -159,7 +173,7 @@ class Village(private val art: Art) {
     }
     private fun cloud(c: Canvas, i: Int, x0: Float, y: Float, size: Float, v: Float, t: Float, a: Float) {
         val w = art.clouds[i].width * size; val x = ((x0 + v * t + w) % (1280 + w) + (1280 + w)) % (1280 + w) - w
-        sprite.colorFilter = if (a < .95f) nightCloud else null
+        sprite.colorFilter = if (grey) rainCloud else if (a < .95f) nightCloud else null
         put(c, art.clouds[i], x + w / 2, y + 40 + 2 * sin(t * .5f + i), size, .94f * a); sprite.colorFilter = null
     }
     private fun mist(c: Canvas, i: Int, x0: Float, y: Float, size: Float, v: Float, t: Float, a: Float) {
@@ -201,17 +215,17 @@ class Village(private val art: Art) {
 
 /** The painted land on the graphics chip: its trees bend, its windows breathe, shadows of clouds pass over it. */
 @RequiresApi(33)
-private class Land(art: Art) {
+private class Land(art: Art, day: Bitmap) {
     private val shader = RuntimeShader(CODE).apply {
         fun pic(name: String, b: Bitmap) = setInputShader(name, BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.MIRROR).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
-        pic("day", art.landDay); pic("night", art.landNight); pic("mask", art.mask)
+        pic("day", day); pic("night", art.landNight); pic("mask", art.mask)
         setFloatUniform("px", art.landDay.width / 1280f)
         setFloatUniform("mpx", art.mask.width / 1280f)
     }
-    private val paint = Paint().apply { this.shader = this@Land.shader }
+    private val paint = Paint().apply { this.shader = this@Land.shader }; private val dry = floatArrayOf(1f, 1f, 1f)     // the rain is in the picture already
 
     fun draw(c: Canvas, t: Float, l: Light) {
-        shader.setFloatUniform("t", t); shader.setFloatUniform("k", l.night); shader.setFloatUniform("warm", l.glow); shader.setFloatUniform("tint", l.land)
+        shader.setFloatUniform("t", t); shader.setFloatUniform("k", l.night); shader.setFloatUniform("warm", l.glow); shader.setFloatUniform("tint", if (l.rain > 0) dry else l.land)
         paint.shader = shader      // a changed shader has to be handed over again
         c.drawRect(0f, 0f, 1280f, 1100f, paint)     // under its lower edge the picture goes on, turned over
     }

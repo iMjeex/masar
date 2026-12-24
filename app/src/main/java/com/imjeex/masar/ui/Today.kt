@@ -87,7 +87,7 @@ private class Curtain(private val most: Float, private val atTop: () -> Boolean,
 }
 
 @Composable
-fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Unit, onMe: () -> Unit, onCovered: (Boolean) -> Unit) {
+fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn: () -> Unit, onMe: (String) -> Unit, onCovered: (Boolean) -> Unit) {
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize().testTag("today")) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val picture = maxWidth * .75f; val head = picture + top + 14.dp
@@ -105,12 +105,13 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = top + 6.dp).graphicsLayer { translationY = scroll.value * .2f; alpha = 1 - scroll.value / 500f }) {
                     Text(greeting(Clock.minuteOfDay(m.now), all.prefs.wake) + if (all.prefs.name.isBlank()) "" else " يا ${all.prefs.name}", Modifier.testTag("greeting").semantics { heading() }, style = t.headlineLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(Days.date(m.now) + if (Days.of(m.now, 0) == m.today) "" else "، ويومك للحين ${Days.weekday(m.today)}", Modifier.testTag("date"), style = t.titleSmall, color = ink)
+                    viewLine(all.prefs.scene, m.light.rain > 0)?.let { Text(it, Modifier.testTag("view_line"), style = t.titleSmall, color = ink) }
                 }
             }
             val handle = c.outline.copy(alpha = .6f)
             Column(Modifier.offset(y = (-26).dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.background).drawBehind { val w = 36.dp.toPx(); val h = 4.dp.toPx(); drawRoundRect(handle, Offset((size.width - w) / 2, 6.dp.toPx()), Size(w, h), CornerRadius(h / 2)) }.padding(EDGE), Arrangement.spacedBy(GAP)) {
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
-                    Card(Modifier.weight(1f).fillMaxHeight(), onMe, 12) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Card(Modifier.weight(1f).fillMaxHeight(), { onMe("home") }, 12) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Image(painterResource(stages[all.stage.ordinal]), null, Modifier.size(44.dp)); Column { Text(all.stage.title, style = t.titleMedium); Text(points(all.points), style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                     Card(Modifier.weight(1f).fillMaxHeight(), null, 12) { Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -118,8 +119,10 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
                     } }
                 }
                 HabitsCard(all, m, app, onHabits)
+                FocusCard(all, m, app)
+                EventsCard(all, m, app, say) { onMe("week") }
                 LearnCard(all, m, onLearn)
-                MoodCard(all, m, app)
+                MoodCard(all, m, app) { onMe("diary") }
             }
         }
         // letters of the phone's own bar stay readable once the page is under them
@@ -180,9 +183,9 @@ private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.
 }
 
 @Composable
-private fun MoodCard(all: All, m: Moment, app: App) = Card(Modifier.fillMaxWidth()) {
+private fun MoodCard(all: All, m: Moment, app: App, onDiary: () -> Unit) = Card(Modifier.fillMaxWidth()) {
     val day = m.today; val mood = all.mood(day); var note by remember(day, mood == null) { mutableStateOf(mood?.note.orEmpty()) }; var typed by remember(day, mood == null) { mutableStateOf(false) }; val feel = LocalHapticFeedback.current
-    CardTitle("كيفك فعلاً؟")
+    Row(verticalAlignment = Alignment.CenterVertically) { CardTitle("كيفك فعلاً؟", Modifier.weight(1f)); TextButton(onDiary, Modifier.testTag("to_diary")) { Text("يومياتك", style = t.titleSmall, color = c.tertiary) } }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
         faces.forEachIndexed { i, f ->
             val on = mood?.level == i + 1; val s by animateFloatAsState(if (on) 1.12f else if (mood == null) 1f else .86f, spring(.5f, Spring.StiffnessMediumLow), label = "face")

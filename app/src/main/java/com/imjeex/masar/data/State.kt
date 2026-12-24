@@ -29,11 +29,15 @@ data class Prefs(
     val payday: Int = 27,
     /** Which set of ready categories he has. */
     val kinds: Int = 1,
+    /** 0 = with the real sky; 1 dawn, 2 morning, 3 golden afternoon, 4 night, 5 rain. */
+    val scene: Int = 0,
+    /** When he said he goes to sleep; 0 = awake. */
+    val asleepAt: Long = 0,
 ) {
     fun rows(): List<Setting> = listOf(
         Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
         Setting("sessionMinutes", "$sessionMinutes"), Setting("candleGoal", "$candleGoal"), Setting("fields", JSONArray(fields).toString()),
-        Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"), Setting("kinds", "$kinds"),
+        Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"), Setting("kinds", "$kinds"), Setting("scene", "$scene"), Setting("asleepAt", "$asleepAt"),
         Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
     )
 
@@ -46,7 +50,7 @@ data class Prefs(
                 int("sessionMinutes", d.sessionMinutes, 5..180), int("candleGoal", d.candleGoal, 1..12),
                 runCatching { JSONArray(m["fields"]).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList()),
                 m["salary"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, m["budget"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, int("look", 0, 0..2),
-                runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(), int("payday", d.payday, 1..31), int("kinds", 1, 1..9),
+                runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(), int("payday", d.payday, 1..31), int("kinds", 1, 1..9), int("scene", 0, 0..5), m["asleepAt"]?.toLongOrNull() ?: 0,
             )
         }
     }
@@ -68,11 +72,13 @@ data class All(
     val sessions: List<Session> = emptyList(),
     val moods: List<Mood> = emptyList(),
     val money: Money = Money(),
+    val life: Life = Life(),
 ) {
     val habits: List<Habit> = everyHabit.filter { !it.hidden }
 
     /** Days on which something was done. A missed day takes nothing away: the count waits and goes on. */
-    val activeDays: Int = (done.map { it.day } + sessions.map { it.day }).toSet().size
+    val everyActiveDay: Set<Long> = (done.map { it.day } + sessions.map { it.day }).toSet() + life.activeDays
+    val activeDays: Int = everyActiveDay.size
     val points: Int = done.size * HABIT_POINTS + sessions.count { it.candle } * CANDLE_POINTS + moods.size * MOOD_POINTS
     val stage: Stage = Stage.entries.last { points >= it.from }
     val next: Stage? = Stage.entries.getOrNull(stage.ordinal + 1)

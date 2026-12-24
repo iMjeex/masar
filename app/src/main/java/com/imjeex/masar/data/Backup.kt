@@ -3,11 +3,11 @@ package com.imjeex.masar.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class BackupData(val habits: List<Habit>, val done: List<Done>, val sessions: List<Session>, val moods: List<Mood>, val settings: List<Setting>, val money: Money = Money())
+data class BackupData(val habits: List<Habit>, val done: List<Done>, val sessions: List<Session>, val moods: List<Mood>, val settings: List<Setting>, val money: Money = Money(), val life: Life = Life())
 
 /** The backup file: plain text, so it can be read again by any later version. */
 object Backup {
-    private const val VERSION = 2     // 2: money
+    private const val VERSION = 3     // 2: money, 3: the week, books, journal, goals, sleep
 
     fun write(b: BackupData): String = JSONObject().put("app", "masar").put("version", VERSION)
         .put("habits", JSONArray(b.habits.map { JSONObject().put("id", it.id).put("name", it.name).put("icon", it.icon).put("position", it.position).put("createdDay", it.createdDay).put("hidden", it.hidden) }))
@@ -23,6 +23,17 @@ object Backup {
             .put("categories", rows(everyCategory) { listOf(it.id, it.name, it.icon, it.color, it.position, it.example, it.hidden) })
             .put("items", rows(everyItem) { listOf(it.id, it.category, it.name, it.hidden) })
             .put("spends", rows(spends) { listOf(it.id, it.month, it.category, it.item, it.amount, it.at, it.note) }) })
+        .put("life", b.life.run { JSONObject()
+            .put("events", rows(events) { listOf(it.id, it.title, it.day, it.part, it.minute, it.weekly, it.color, it.until) })
+            .put("eventsDone", rows(eventsDone.toList()) { listOf(it.event, it.day) })
+            .put("focus", rows(focus) { listOf(it.id, it.day, it.text, it.done) })
+            .put("reviews", rows(reviews) { listOf(it.week, it.good, it.later, it.next) })
+            .put("books", rows(books) { listOf(it.id, it.title, it.author, it.pages, it.page, it.color, it.state, it.startedDay, it.doneDay) })
+            .put("readings", rows(readings) { listOf(it.id, it.book, it.day, it.pages) })
+            .put("journal", rows(journal) { listOf(it.day, it.text, it.good1, it.good2, it.good3) })
+            .put("aims", rows(aims) { listOf(it.id, it.title, it.icon, it.pin, it.plan, it.doneDay, it.hidden) })
+            .put("steps", rows(steps) { listOf(it.id, it.aim, it.text, it.done) })
+            .put("sleeps", rows(sleeps) { listOf(it.start, it.stop) }) })
         .toString(1)
     private fun <T> rows(l: List<T>, f: (T) -> List<Any>) = JSONArray(l.map { JSONArray(f(it)) })
 
@@ -51,6 +62,21 @@ object Backup {
                     all("spends") { Spend(it.getLong(0), it.getLong(1), it.getLong(2), it.getLong(3), it.getLong(4), it.getLong(5), it.getString(6)) },
                 )
             } ?: Money(),
+            o.optJSONObject("life")?.let { p ->
+                fun <T> all(k: String, f: (JSONArray) -> T): List<T> = p.getJSONArray(k).let { a -> List(a.length()) { f(a.getJSONArray(it)) } }
+                Life(
+                    all("events") { Event(it.getLong(0), it.getString(1), it.getLong(2), it.getInt(3).coerceIn(0, 2), it.getInt(4).coerceIn(-1, 1439), it.getBoolean(5), it.getInt(6), it.getLong(7)) },
+                    all("eventsDone") { EventDone(it.getLong(0), it.getLong(1)) }.toSet(),
+                    all("focus") { Focus(it.getLong(0), it.getLong(1), it.getString(2), it.getBoolean(3)) },
+                    all("reviews") { Review(it.getLong(0), it.getString(1), it.getString(2), it.getString(3)) },
+                    all("books") { Book(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getInt(4), it.getInt(5), it.getInt(6).coerceIn(0, 2), it.getLong(7), it.getLong(8)) },
+                    all("readings") { Reading(it.getLong(0), it.getLong(1), it.getLong(2), it.getInt(3)) },
+                    all("journal") { Journal(it.getLong(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4)) },
+                    all("aims") { Aim(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getLong(4), it.getLong(5), it.getBoolean(6)) },
+                    all("steps") { Step(it.getLong(0), it.getLong(1), it.getString(2), it.getBoolean(3)) },
+                    all("sleeps") { Sleep(it.getLong(0), it.getLong(1)) },
+                )
+            } ?: Life(),
         )
     }.getOrNull()
 }

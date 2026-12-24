@@ -82,9 +82,9 @@ fun rememberArt(): Art? {
 
 /** [share] 0..1 of the day's habits: that much of its terraces flowers. [near]: how close it is seen. The cards cover 21 dp of its lower edge. */
 @Composable
-fun VillageScene(light: Light, modifier: Modifier = Modifier, share: Float = 1f, near: () -> Float = { 0f }) {
+fun VillageScene(light: Light, modifier: Modifier = Modifier, share: Float = 1f, near: () -> Float = { 0f }, alive: Boolean = true) {
     val grown by animateFloatAsState(share * growing.size, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessVeryLow), label = "village")
-    val art = rememberArt(); val village = remember(art) { art?.let { Village(it) } }; val life = life()
+    val art = rememberArt(); val village = remember(art) { art?.let { Village(it) } }; val life = life(alive)
     Canvas(modifier.then(life.modifier)) {
         val v = village
         if (v == null) drawRect(androidx.compose.ui.graphics.Color(light.skyBottom)) else { val now = life.now(); drawIntoCanvas { v.draw(it.nativeCanvas, size.width, size.height, now, light, grown, 21.dp.toPx(), near()) } }
@@ -110,7 +110,7 @@ fun Terraces(share: Float, light: Light, modifier: Modifier = Modifier) {
             val c = cc.nativeCanvas; val s = size.width / 1000f; val r = RectF(0f, size.height - size.width * a.terraceDay.height / a.terraceDay.width, size.width, size.height)
             c.save(); c.clipRect(0f, 0f, size.width, size.height); if (r.top > 0) r.top = 0f
             fun land(p: android.graphics.Bitmap, alpha: Float) { paint.alpha = (alpha * 255).toInt(); c.drawBitmap(p, null, r, paint) }
-            land(a.terraceDay, 1f); if (light.night > 0) land(a.terraceNight, light.night)
+            land(if (light.rain > 0) a.terraceRain else a.terraceDay, 1f); if (light.night > 0) land(a.terraceNight, light.night)
             // the picture's foot is the card's foot
             c.translate(0f, size.height - 340f * s); c.scale(s, s); b.light(light)
             for ((i, p) in order) {

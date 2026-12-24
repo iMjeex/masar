@@ -69,9 +69,9 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
             val all by app.all.collectAsState(); val now by nowMs()
-            val light = remember(now / 60_000) { Light.at(now) }
+            val light = remember(now / 60_000, all.prefs.scene) { Light.view(all.prefs.scene, now) }
             val night = when (all.prefs.look) { 1 -> false; 2 -> true; else -> light.night > .65f }
-            MasarTheme(night) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalLive provides rememberLiveClock()) {
+            MasarTheme(night, if (light.rain > 0) 5 else all.prefs.scene) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalLive provides rememberLiveClock()) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (all.ready) Crossfade(all.prefs.onboarded, animationSpec = tween(600), label = "first") { if (it) Main(all, Moment(now, Days.of(now, all.prefs.dayStart), light), night) else { Bars(!light.darkSky, !night); Welcome(app, light) } }
                 }
@@ -89,7 +89,8 @@ class MainActivity : ComponentActivity() {
         val say: (String, String?, () -> Unit) -> Unit = { text, action, f -> scope.launch { bar.currentSnackbarData?.dismiss(); if (bar.showSnackbar(text, action, duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long) == SnackbarResult.ActionPerformed) f() } }
         val wish = rememberSaveable { mutableStateOf("") }; val length = rememberSaveable(all.prefs.sessionMinutes) { mutableIntStateOf(0) }     // what he chose to learn outlives the tab
         val page = rememberSaveable { mutableStateOf("home") }     // where he is in the money part
-        LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) { tab = Tab.MONEY; page.value = "bills" }; wanted = null }
+        val mine = rememberSaveable { mutableStateOf("home") }     // and in his own
+        LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) { tab = Tab.MONEY; page.value = "bills" }; if (wanted == "WEEK") { tab = Tab.ME; mine.value = "week" }; wanted = null }
         BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
         Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
@@ -102,14 +103,14 @@ class MainActivity : ComponentActivity() {
             say(if (lit == app.all.value.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضوّيت شمعة جديدة", null) {}
         } } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
-            bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; tab = it } }) { p ->
+            bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).imePadding(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
-                    Tab.TODAY -> Today(all, m, app, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { tab = Tab.ME }) { covered = it }
+                    Tab.TODAY -> Today(all, m, app, say, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { p -> mine.value = p; tab = Tab.ME }) { covered = it }
                     Tab.HABITS -> HabitsScreen(all, m, app, say)
                     Tab.LEARN -> LearnScreen(all, m, app, wish, length)
                     Tab.MONEY -> MoneyScreen(all, m, app, page, say)
-                    Tab.ME -> MeScreen(all, app, say)
+                    Tab.ME -> MeScreen(all, m, app, mine, say)
                 }
             }
         }

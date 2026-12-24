@@ -29,6 +29,14 @@ private val Day = lightColorScheme(
     inverseSurface = Color(0xFF3B2A1C), inverseOnSurface = Color(0xFFF6EEE1), inversePrimary = Color(0xFFF2C95F),
 )
 
+/** The paper takes a little of the view he chose: 1 dawn, 3 golden afternoon, 5 rain. */
+private fun paper(back: Long, card: Long, high: Long, highest: Long, line: Long, green: Long, greenBox: Long, onBox: Long) = Day.copy(
+    background = Color(back), surface = Color(back), surfaceContainerLow = Color(back), inverseOnSurface = Color(back), surfaceContainer = Color(card), surfaceContainerLowest = Color(card), surfaceContainerHigh = Color(high), surfaceContainerHighest = Color(highest), outlineVariant = Color(line),
+    tertiary = Color(green), secondaryContainer = Color(greenBox), tertiaryContainer = Color(greenBox), onSecondaryContainer = Color(onBox), onTertiaryContainer = Color(onBox))
+private val Dawn = paper(0xFFF4E9EA, 0xFFFFFAF9, 0xFFEFDFE0, 0xFFE6D2D4, 0xFFE4D3D4, 0xFF7A5F86, 0xFFEADFEE, 0xFF463353)
+private val Gold = paper(0xFFFAEBD2, 0xFFFFFAEE, 0xFFF6E1BD, 0xFFEFD5A8, 0xFFEBD6B2, 0xFF8A5A1E, 0xFFF9E3B4, 0xFF55350D)
+private val Rain = paper(0xFFE8EDEC, 0xFFFAFCFB, 0xFFDDE6E4, 0xFFCDD9D6, 0xFFD1DBD9, 0xFF2F6A62, 0xFFD3E6E0, 0xFF16423C)
+
 /** The navy of the village at night. */
 private val Night = darkColorScheme(
     primary = Color(0xFFF2C95F), onPrimary = Color(0xFF2A2012), primaryContainer = Color(0xFF4A3E22), onPrimaryContainer = Color(0xFFFBE8B8),
@@ -67,7 +75,7 @@ private val Type = Typography(
 private val Corners = Shapes(RoundedCornerShape(8.dp), RoundedCornerShape(12.dp), RoundedCornerShape(16.dp), RoundedCornerShape(24.dp), RoundedCornerShape(28.dp))
 
 @Composable
-fun MasarTheme(night: Boolean, content: @Composable () -> Unit) {
+fun MasarTheme(night: Boolean, scene: Int = 0, content: @Composable () -> Unit) {
     val u by animateFloatAsState(if (night) 1f else 0f, tween(900), label = "night")
-    MaterialTheme(between(Day, Night, u), Corners, Type, content)
+    MaterialTheme(between(when (scene) { 1 -> Dawn; 3 -> Gold; 5 -> Rain; else -> Day }, Night, u), Corners, Type, content)
 }

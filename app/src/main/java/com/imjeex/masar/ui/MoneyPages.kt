@@ -36,9 +36,9 @@ import com.imjeex.masar.logic.Days
 
 /** A page of the money part: a way back, a title, and its list. */
 @Composable
-private fun Page(tag: String, title: String, sub: String?, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) = LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag(tag), contentPadding = PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) { item { PageTitle(title, sub, back) }; content() }
+fun Page(tag: String, title: String, sub: String?, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) = LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag(tag), contentPadding = PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) { item { PageTitle(title, sub, back) }; content() }
 @Composable
-private fun PageTitle(title: String, sub: String?, back: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { IconButton(back, Modifier.testTag("money_back")) { Icon(Icons.ArrowRight, "رجوع", Modifier.size(24.dp), tint = c.secondary) }; ScreenTitle(title, sub) }
+fun PageTitle(title: String, sub: String?, back: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { IconButton(back, Modifier.testTag("money_back")) { Icon(Icons.ArrowRight, "رجوع", Modifier.size(24.dp), tint = c.secondary) }; ScreenTitle(title, sub) }
 
 /** One thing to pay this month: a tap on the circle says it is paid. */
 @Composable

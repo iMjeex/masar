@@ -99,10 +99,62 @@ interface MasarDao {
     @Query("DELETE FROM money_income WHERE id = :id") suspend fun dropIncome(id: Long)
     @Query("DELETE FROM money_due WHERE id = :id") suspend fun dropDue(id: Long)
     @Query("DELETE FROM money_spend WHERE id = :id") suspend fun dropSpend(id: Long)
+
+    // ---- the third stage
+    @Query("SELECT * FROM event ORDER BY id") fun events(): Flow<List<Event>>
+    @Query("SELECT * FROM event ORDER BY id") suspend fun eventList(): List<Event>
+    @Upsert suspend fun putEvents(l: List<Event>)
+    @Query("DELETE FROM event") suspend fun wipeEvents()
+    @Query("SELECT * FROM event_done ORDER BY day") fun eventsDone(): Flow<List<EventDone>>
+    @Query("SELECT * FROM event_done ORDER BY day") suspend fun eventDoneList(): List<EventDone>
+    @Upsert suspend fun putEventsDone(l: List<EventDone>)
+    @Query("DELETE FROM event_done") suspend fun wipeEventsDone()
+    @Query("SELECT * FROM focus ORDER BY id") fun focus(): Flow<List<Focus>>
+    @Query("SELECT * FROM focus ORDER BY id") suspend fun focusList(): List<Focus>
+    @Upsert suspend fun putFocus(l: List<Focus>)
+    @Query("DELETE FROM focus") suspend fun wipeFocus()
+    @Query("SELECT * FROM review ORDER BY week") fun reviews(): Flow<List<Review>>
+    @Query("SELECT * FROM review ORDER BY week") suspend fun reviewList(): List<Review>
+    @Upsert suspend fun putReviews(l: List<Review>)
+    @Query("DELETE FROM review") suspend fun wipeReviews()
+    @Query("SELECT * FROM book ORDER BY id") fun books(): Flow<List<Book>>
+    @Query("SELECT * FROM book ORDER BY id") suspend fun bookList(): List<Book>
+    @Upsert suspend fun putBooks(l: List<Book>)
+    @Query("DELETE FROM book") suspend fun wipeBooks()
+    @Query("SELECT * FROM reading ORDER BY id") fun readings(): Flow<List<Reading>>
+    @Query("SELECT * FROM reading ORDER BY id") suspend fun readingList(): List<Reading>
+    @Upsert suspend fun putReadings(l: List<Reading>)
+    @Query("DELETE FROM reading") suspend fun wipeReadings()
+    @Query("SELECT * FROM journal ORDER BY day") fun journal(): Flow<List<Journal>>
+    @Query("SELECT * FROM journal ORDER BY day") suspend fun journalList(): List<Journal>
+    @Upsert suspend fun putJournal(l: List<Journal>)
+    @Query("DELETE FROM journal") suspend fun wipeJournal()
+    @Query("SELECT * FROM aim ORDER BY id") fun aims(): Flow<List<Aim>>
+    @Query("SELECT * FROM aim ORDER BY id") suspend fun aimList(): List<Aim>
+    @Upsert suspend fun putAims(l: List<Aim>)
+    @Query("DELETE FROM aim") suspend fun wipeAims()
+    @Query("SELECT * FROM step ORDER BY id") fun steps(): Flow<List<Step>>
+    @Query("SELECT * FROM step ORDER BY id") suspend fun stepList(): List<Step>
+    @Upsert suspend fun putSteps(l: List<Step>)
+    @Query("DELETE FROM step") suspend fun wipeSteps()
+    @Query("SELECT * FROM sleep ORDER BY start") fun sleeps(): Flow<List<Sleep>>
+    @Query("SELECT * FROM sleep ORDER BY start") suspend fun sleepList(): List<Sleep>
+    @Upsert suspend fun putSleeps(l: List<Sleep>)
+    @Query("DELETE FROM sleep") suspend fun wipeSleeps()
+    @Query("DELETE FROM event WHERE id = :id") suspend fun dropEvent(id: Long)
+    @Query("DELETE FROM event_done WHERE event = :event AND day = :day") suspend fun undoEvent(event: Long, day: Long): Int
+    @Query("DELETE FROM focus WHERE id = :id") suspend fun dropFocus(id: Long)
+    @Query("DELETE FROM book WHERE id = :id") suspend fun dropBook(id: Long)
+    @Query("DELETE FROM reading WHERE id = :id") suspend fun dropReading(id: Long)
+    @Query("DELETE FROM reading WHERE book = :book") suspend fun dropReadings(book: Long)
+    @Query("DELETE FROM journal WHERE day = :day") suspend fun dropJournal(day: Long)
+    @Query("DELETE FROM step WHERE id = :id") suspend fun dropStep(id: Long)
+    @Query("DELETE FROM sleep WHERE start = :start") suspend fun dropSleep(start: Long)
 }
 
-/** 2: money came. Each version is written down in app/schemas, so an update keeps what is there. */
-@Database(entities = [Habit::class, Done::class, Session::class, Mood::class, Setting::class, Month::class, Income::class, Due::class, Plan::class, Category::class, Item::class, Spend::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
+/** 2: money came. 3: the week, books, journal, goals and sleep. Each version is written down in app/schemas, so an update keeps what is there. */
+@Database(entities = [Habit::class, Done::class, Session::class, Mood::class, Setting::class, Month::class, Income::class, Due::class, Plan::class, Category::class, Item::class, Spend::class,
+    Event::class, EventDone::class, Focus::class, Review::class, Book::class, Reading::class, Journal::class, Aim::class, Step::class, Sleep::class], version = 3, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)])
 abstract class MasarDb : RoomDatabase() {
     abstract fun dao(): MasarDao
 
@@ -113,6 +165,8 @@ abstract class MasarDb : RoomDatabase() {
             putHabits(b.habits); putDone(b.done); putSessions(b.sessions); putMoods(b.moods); putSettings(b.settings)
             wipeMonths(); wipeIncomes(); wipeDues(); wipePlans(); wipeCategories(); wipeItems(); wipeSpends()
             b.money.run { putMonths(months); putIncomes(incomes); putDues(dues); putPlans(plans); putCategories(everyCategory); putItems(everyItem); putSpends(spends) }
+            wipeEvents(); wipeEventsDone(); wipeFocus(); wipeReviews(); wipeBooks(); wipeReadings(); wipeJournal(); wipeAims(); wipeSteps(); wipeSleeps()
+            b.life.run { putEvents(events); putEventsDone(eventsDone.toList()); putFocus(focus); putReviews(reviews); putBooks(books); putReadings(readings); putJournal(journal); putAims(aims); putSteps(steps); putSleeps(sleeps) }
         }
     }
     companion object {

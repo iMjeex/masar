@@ -34,5 +34,6 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".MoneyReceiver" android:exported="false" />
+        <receiver android:name=".EventReceiver" android:exported="false" />
     </application>
 </manifest>

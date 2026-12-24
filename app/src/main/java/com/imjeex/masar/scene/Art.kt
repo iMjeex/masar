@@ -18,6 +18,7 @@ class Art private constructor(ctx: Context) {
     private fun flip(b: Bitmap): Bitmap = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { setScale(-1f, 1f) }, true)
 
     val landDay = open(R.drawable.land_day); val landNight = open(R.drawable.land_night); val mask = open(R.drawable.land_mask)
+    val landRain by lazy { open(R.drawable.land_rain) }; val terraceRain by lazy { open(R.drawable.terrace_rain) }
     val terraceDay = open(R.drawable.terrace_day); val terraceNight = open(R.drawable.terrace_night)
     val sun = open(R.drawable.sun); val moon = open(R.drawable.moon)
     val clouds = listOf(R.drawable.cloud_a, R.drawable.cloud_b, R.drawable.cloud_c).map(::open)

@@ -1,25 +1,36 @@
 package com.imjeex.masar.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.imjeex.masar.App
+import com.imjeex.masar.R
 import com.imjeex.masar.remind
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
+import com.imjeex.masar.scene.Light
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,7 +38,43 @@ import kotlinx.coroutines.withContext
 fun riyals(n: Long): String = n.toString().reversed().chunked(3).joinToString(",").reversed() + " ريال"
 
 @Composable
-fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
+fun MeScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say) {
+    BackHandler(page.value != "home") { page.value = "home" }; val home = { page.value = "home" }; val scroll = rememberScrollState()
+    when (page.value) {
+        "week" -> WeekPage(all, m, app, home, say)
+        "diary" -> DiaryPage(all, m, app, home)
+        "books" -> BooksPage(all, m, app, home, say)
+        "aims" -> AimsPage(all, m, app, home, say)
+        "care" -> CarePage(all, m, app, home, say)
+        "year" -> YearPage(all, m, home)
+        "view" -> ViewPage(all, m, app, home)
+        else -> MeHome(all, m, app, scroll, say) { page.value = it }
+    }
+}
+
+/** What each view adds to the greeting. */
+fun viewLine(scene: Int, rain: Boolean): String? = if (rain) "مطر خفيف على الجبل" else when (scene) { 1 -> "ضباب الفجر على القرية"; 2 -> "شمس الصبح على المدرجات"; 3 -> "عصر ذهبي هادي"; 4 -> "الليل هادي والفوانيس مضوّية"; else -> null }
+val views = listOf("مع وقتك الفعلي", "فجر ضبابي", "صباح المدرجات", "عصر ذهبي", "ليل القرية", "مطر الجبل")
+
+/** Six pictures of the village to choose from. They stand still here; the chosen one lives on the first page. */
+@Composable
+fun ViewPage(all: All, m: Moment, app: App, back: () -> Unit) = Page("view", "المناظر", "المنظر يغيّر القرية وألوان التطبيق", back) {
+    items(views.indices.toList().chunked(2)) { row -> Row(horizontalArrangement = Arrangement.spacedBy(GAP)) { row.forEach { i ->
+        val on = all.prefs.scene == i; val light = remember(i, m.now / 600_000) { Light.view(i, m.now) }
+        Column(Modifier.weight(1f).clip(MaterialTheme.shapes.large).background(c.surfaceContainer).then(if (on) Modifier.border(2.dp, c.tertiary, MaterialTheme.shapes.large) else Modifier).selectable(on, role = Role.RadioButton) { app.write { prefs { it.copy(scene = i) } } }.testTag("view_$i")) {
+            VillageScene(light, Modifier.fillMaxWidth().aspectRatio(1.1f), alive = false)
+            Row(Modifier.fillMaxWidth().padding(12.dp, 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Text(views[i], Modifier.weight(1f), style = t.titleSmall); if (on) Icon(Icons.CircleCheck, "مختار", Modifier.size(20.dp), tint = c.tertiary) }
+        }
+    } } }
+}
+
+@Composable
+private fun Door(title: String, sub: String, art: Int, tag: String, modifier: Modifier, onClick: () -> Unit) = Card(modifier.fillMaxHeight().testTag(tag), onClick, 14) {
+    Image(painterResource(art), null, Modifier.height(64.dp).align(Alignment.End)); Text(title, Modifier.padding(top = 6.dp), style = t.titleMedium); Text(sub, style = t.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say, go: (String) -> Unit) {
     val p = all.prefs; var open by rememberSaveable { mutableStateOf("") }; var found by remember { mutableStateOf<BackupData?>(null) }; val scope = rememberCoroutineScope(); val ctx = LocalContext.current
     fun set(f: (Prefs) -> Prefs) { app.write { prefs(f) } }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -36,7 +83,7 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { val b = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull()?.let(Backup::read) }; if (b == null) say("هذا مو ملف نسخة من مسار", null) {} else found = b }
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("me"), Arrangement.spacedBy(GAP)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("me"), Arrangement.spacedBy(GAP)) {
         ScreenTitle(p.name.ifBlank { "أنا" })
         Card(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -46,6 +93,19 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
                     Bar(all.next?.let { (all.points - all.stage.from) / (it.from - all.stage.from).toFloat() } ?: 1f)
                 }
             }
+        }
+        val l = all.life; val today = Days.of(m.now, 0); val coming = l.on(today).count { !l.isDone(it, today) }; val reading = l.books.firstOrNull { it.state == Book.READING }; val aims = l.aims.filter { !it.hidden }
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
+            Door("الأسبوع", if (coming == 0) "اليوم فاضي" else "اليوم عندك $coming", R.drawable.thing_week, "go_week", Modifier.weight(1f)) { go("week") }
+            Door("اليوميات", if (l.journalOn(m.today) != null) "كتبت اليوم" else "وش صار اليوم؟", R.drawable.thing_journal, "go_diary", Modifier.weight(1f)) { go("diary") }
+        }
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
+            Door("الكتب", reading?.let { "${it.title}، ${percent(it.page.toLong(), it.pages.toLong())}" } ?: "وش تقرا؟", R.drawable.thing_books, "go_books", Modifier.weight(1f)) { go("books") }
+            Door("أهدافي", if (aims.isEmpty()) "علّق أول هدف" else "${aims.count { it.doneDay > 0 }} تحقق من ${aims.size}", R.drawable.thing_goal, "go_aims", Modifier.weight(1f)) { go("aims") }
+        }
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
+            Door("النوم والتنفس", if (all.prefs.asleepAt > 0) "نايم الحين" else l.sleeps.maxByOrNull { it.start }?.let { "نمت ${hours(it.minutes)}" } ?: "خذ لك نفس", R.drawable.thing_sleep, "go_care", Modifier.weight(1f)) { go("care") }
+            Door("شجرة السنة", "${badges(all).count { it.got }} شارات من ${badges(all).size}", R.drawable.tree_3, "go_year", Modifier.weight(1f)) { go("year") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }
@@ -60,6 +120,7 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
             }
             SettingRow(Icons.Flame, "جلسات التعلّم", null, "${candles(p.candleGoal)}، ${p.sessionMinutes} د", Modifier.testTag("set_learn")) { open = "learn" }
             SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) + "، يوم ${p.payday}" else if (p.budget > 0) "الميزانية ${riyals(p.budget)}" else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
+            SettingRow(Icons.Sunrise, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
         }
         Card(Modifier.fillMaxWidth()) {
@@ -90,7 +151,7 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
         }
         "look" -> Sheet(close, "look_sheet", "الألوان") { looks.forEachIndexed { i, l -> Chip(l, p.look == i, Modifier.fillMaxWidth().testTag("look_$i"), listOf(Icons.Sunrise, Icons.Sun, Icons.Moon)[i]) { set { it.copy(look = i) } } } }
     }
-    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها فلوس، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
+    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها فلوس، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
 }
 val looks = listOf("مع الشمس", "فاتح", "داكن")
 
