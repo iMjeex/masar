@@ -1,0 +1,92 @@
+package com.imjeex.masar.data
+
+import org.json.JSONArray
+
+/** A learning session that is going on. It is told by the clock, so it goes on when the app is closed. */
+data class Run(val startedAt: Long, val field: String, val total: Int, val endAt: Long, val pausedLeft: Int? = null) {
+    fun left(now: Long): Int = pausedLeft ?: ((endAt - now + 999) / 1000).toInt().coerceIn(0, total)
+}
+
+data class Prefs(
+    val onboarded: Boolean = false,
+    val name: String = "",
+    /** Minutes after midnight. */
+    val wake: Int = 7 * 60,
+    val dayStart: Int = 15 * 60,
+    val sessionMinutes: Int = 25,
+    val candleGoal: Int = 4,
+    val fields: List<String> = emptyList(),
+    /** Whole riyals; 0 = not given. Used from the money stage on. */
+    val salary: Long = 0,
+    val budget: Long = 0,
+    /** 0 = with the sun, 1 = light, 2 = dark. */
+    val look: Int = 0,
+    val run: Run? = null,
+) {
+    fun rows(): List<Setting> = listOf(
+        Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
+        Setting("sessionMinutes", "$sessionMinutes"), Setting("candleGoal", "$candleGoal"), Setting("fields", JSONArray(fields).toString()),
+        Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"),
+        Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
+    )
+
+    companion object {
+        fun of(rows: List<Setting>): Prefs {
+            val m = rows.associate { it.name to it.value }; val d = Prefs()
+            fun int(k: String, or: Int, range: IntRange) = m[k]?.toIntOrNull()?.takeIf { it in range } ?: or
+            return Prefs(
+                m["onboarded"] == "true", m["name"].orEmpty(), int("wake", d.wake, 0..1439), int("dayStart", d.dayStart, 0..1439),
+                int("sessionMinutes", d.sessionMinutes, 5..180), int("candleGoal", d.candleGoal, 1..12),
+                runCatching { JSONArray(m["fields"]).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList()),
+                m["salary"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, m["budget"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, int("look", 0, 0..2),
+                runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(),
+            )
+        }
+    }
+}
+
+const val HABIT_POINTS = 10
+const val CANDLE_POINTS = 15
+const val MOOD_POINTS = 5
+
+/** How far his tree has grown. */
+enum class Stage(val title: String, val from: Int) { SEED("بذرة", 0), SPROUT("نبتة", 100), SAPLING("شتلة", 350), YOUNG("شجرة صغيرة", 900), TREE("عرعرة كبيرة", 2000) }
+
+/** Everything the screens show, read together so they never disagree. */
+data class All(
+    val ready: Boolean = false,
+    val prefs: Prefs = Prefs(),
+    val everyHabit: List<Habit> = emptyList(),
+    val done: Set<Done> = emptySet(),
+    val sessions: List<Session> = emptyList(),
+    val moods: List<Mood> = emptyList(),
+) {
+    val habits: List<Habit> = everyHabit.filter { !it.hidden }
+
+    /** Days on which something was done. A missed day takes nothing away: the count waits and goes on. */
+    val activeDays: Int = (done.map { it.day } + sessions.map { it.day }).toSet().size
+    val points: Int = done.size * HABIT_POINTS + sessions.count { it.candle } * CANDLE_POINTS + moods.size * MOOD_POINTS
+    val stage: Stage = Stage.entries.last { points >= it.from }
+    val next: Stage? = Stage.entries.getOrNull(stage.ordinal + 1)
+
+    fun isDone(h: Habit, day: Long) = Done(h.id, day) in done
+    fun doneOn(day: Long): Int = habits.count { isDone(it, day) }
+    fun daysOf(h: Habit): Int = done.count { it.habitId == h.id }
+    fun candles(day: Long): Int = sessions.count { it.day == day && it.candle }
+    fun mood(day: Long): Mood? = moods.lastOrNull { it.day == day }
+
+    /** Seconds learned per field over the seven days that end with [today], most first. */
+    fun week(today: Long): List<Pair<String, Int>> = sessions.filter { it.day in today - 6..today }
+        .groupBy { it.field }.map { (f, l) -> f to l.sumOf { it.seconds } }.sortedByDescending { it.second }
+}
+
+/** "ساعتين و 5 د" */
+fun time(seconds: Int): String {
+    val m = seconds / 60; val h = m / 60; val r = m % 60
+    val hs = when (h) { 0 -> ""; 1 -> "ساعة"; 2 -> "ساعتين"; in 3..10 -> "$h ساعات"; else -> "$h ساعة" }
+    return when { h == 0 -> "$r د"; r == 0 -> hs; else -> "$hs و $r د" }
+}
+private fun count(n: Int, one: String, two: String, few: String, many: String) = when { n == 1 -> one; n == 2 -> two; n % 100 in 3..10 -> "$n $few"; else -> "$n $many" }
+fun days(n: Int) = if (n == 0) "0 يوم" else count(n, "يوم واحد", "يومين", "أيام", "يوم")
+fun candles(n: Int) = if (n == 0) "0 شمعة" else count(n, "شمعة وحدة", "شمعتين", "شمعات", "شمعة")
+fun minutes(n: Int) = count(n, "دقيقة", "دقيقتين", "دقايق", "دقيقة")

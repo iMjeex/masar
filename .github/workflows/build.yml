@@ -1,0 +1,67 @@
+# Every push: builds the app, uses every screen, and keeps the APK as an artifact.
+# "[phone]" in the message also runs it on an Android emulator.
+name: build
+on:
+  push: { branches: [ main ] }
+  workflow_dispatch:
+permissions:
+  contents: write     # pictures and results go to branches of their own
+concurrency: { group: build, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.6.0, cache-read-only: false }
+      - name: Build and test
+        run: VERSION_CODE=${{ github.run_number }} gradle --no-daemon --continue testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest 2>&1 | tee build.txt; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: masar-apk, path: app/build/outputs/apk/*/*.apk }
+      - name: Results
+        if: always()
+        run: |
+          mkdir -p res; cp -r app/build/shots res/ 2>/dev/null || true; grep -E '^e: |^w: .*deprec|FAILED|error:|What went wrong|Exception' -A3 build.txt | head -150 > res/errors.txt || true
+          python3 - <<'P' > res/tests.txt
+          import glob, xml.etree.ElementTree as E
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              for c in E.parse(f).getroot().iter('testcase'):
+                  bad = c.find('failure')
+                  print('FAIL' if bad is not None else 'ok  ', c.get('classname').split('.')[-1], c.get('name'), c.get('time'))
+                  if bad is not None: print((bad.text or '')[:2500])
+          P
+          cp app/build/outputs/apk/release/app-release-unsigned.apk res/ 2>/dev/null || true
+          cp $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/lib/apksigner.jar res/ || true
+          cp -r app/schemas res/ 2>/dev/null || true
+          echo "${{ github.sha }} run ${{ github.run_number }} ${{ job.status }}" > res/RUN.txt
+          cd res && git init -q && git checkout -q -b ci-results && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-results
+      - name: Room for the emulator
+        if: contains(github.event.head_commit.message, '[phone]')
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; pkill java || true
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: contains(github.event.head_commit.message, '[phone]')
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 3584M
+          disk-size: 4096M
+          cores: 2
+          emulator-boot-timeout: 600
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/phone.sh
+      - name: Phone results
+        if: always() && contains(github.event.head_commit.message, '[phone]')
+        run: |
+          mkdir -p out && echo "${{ github.sha }} run ${{ github.run_number }}" > out/RUN.txt; cd out && git init -q && git checkout -q -b ci-phone && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-phone

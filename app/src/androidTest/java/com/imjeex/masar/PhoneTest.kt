@@ -1,0 +1,46 @@
+package com.imjeex.masar
+
+import android.app.NotificationManager
+import android.content.Intent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.imjeex.masar.data.Prefs
+import com.imjeex.masar.logic.Clock
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** On a phone, with everything moving: first opening, a day, and a session that ends while the app is away. */
+@RunWith(AndroidJUnit4::class)
+class PhoneTest {
+    private val ins = InstrumentationRegistry.getInstrumentation(); private val ui = UiDevice.getInstance(ins); private val ctx = ins.targetContext; private val app get() = ctx.app
+    private fun find(text: String) = ui.wait(Until.findObject(By.text(text)), 20_000) ?: throw AssertionError("not on the screen: $text").also { shot("missing") }
+    private fun shot(name: String) { val d = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }; ui.takeScreenshot(File(d, "$name.png")) }
+    private fun open() { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)) }
+
+    @Test fun a_firstDay() {
+        open(); find("التالي"); Thread.sleep(2500); shot("01_welcome"); find("التالي").click(); find("متى يبدأ يومك؟"); find("التالي").click()
+        find("قراءة").click(); find("مشي").click(); find("التالي").click(); find("وش تبي تتعلم؟"); find("إكسل").click(); find("التالي").click(); find("الراتب والميزانية"); find("ندخل القرية").click()
+        find("عادات اليوم"); Thread.sleep(1500); shot("02_today"); find("قراءة").click(); find("1 من 2"); Thread.sleep(1500); shot("03_done")
+        // it draws while nobody touches it, and quickly enough
+        ui.executeShellCommand("dumpsys gfxinfo ${ctx.packageName} reset"); Thread.sleep(6000)
+        val g = ui.executeShellCommand("dumpsys gfxinfo ${ctx.packageName}"); File(ctx.getExternalFilesDir(null), "shots/gfx.txt").writeText(g.lines().take(40).joinToString("\n"))
+        assertTrue("drew only: $g", Regex("Total frames rendered: (\\d+)").find(g)!!.groupValues[1].toInt() > 20)
+    }
+
+    @Test fun b_sessionEndsWhileAway() {
+        runBlocking { app.prefs { Prefs(true, "مجيد", fields = listOf("إكسل")) } }
+        ui.executeShellCommand("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
+        open(); find("التعلّم").click(); find("ابدأ"); runBlocking { app.startSession("إكسل", 62).join() }; find("وقفة"); Thread.sleep(1500); shot("04_going"); ui.pressHome(); Thread.sleep(3000)
+        val until = Clock.now() + 90_000; val nm = ctx.getSystemService(NotificationManager::class.java)
+        while (nm.activeNotifications.isEmpty() && Clock.now() < until) Thread.sleep(500)
+        assertEquals("told once", 1, nm.activeNotifications.size)
+        val s = runBlocking { app.dao.sessionList() }; assertEquals(1, s.size); assertTrue(s[0].candle && s[0].seconds == 62)
+        ui.openNotification(); find("ضاءت شمعة جديدة"); shot("05_notice"); find("ضاءت شمعة جديدة").click(); find("كل جلسة تخلصها تضوي شمعة"); Thread.sleep(1500); shot("06_lit")
+    }
+}

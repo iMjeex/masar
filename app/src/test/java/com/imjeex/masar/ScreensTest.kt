@@ -1,0 +1,126 @@
+package com.imjeex.masar
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.imjeex.masar.data.*
+import com.imjeex.masar.logic.Clock
+import com.imjeex.masar.logic.Days
+import com.imjeex.masar.scene.Art
+import com.imjeex.masar.ui.Live
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
+import java.util.TimeZone
+
+/** Uses the real app like a hand would, and keeps a picture of every screen to be looked at. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ar-w393dp-h852dp-xhdpi")
+@OptIn(ExperimentalRoborazziApi::class)
+class ScreensTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private lateinit var scene: ActivityScenario<MainActivity>
+    private val app get() = ApplicationProvider.getApplicationContext<App>()
+    private var now = 0L
+
+    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
+    @After fun after() { if (::scene.isInitialized) scene.close(); app.db.close() }
+
+    private fun time(s: String) { now = LocalDateTime.parse("2026-12-$s").atZone(Clock.zone).toInstant().toEpochMilli() }
+    private fun fill(look: Int = 0) = runBlocking {
+        val d = Days.of(now, 900)
+        app.dao.putHabits(listOf("أذكار" to "sparkles", "قراءة" to "book", "مراجعة الدبلوم" to "study", "مشي" to "walk", "تدريب إكسل" to "chart").mapIndexed { i, (n, k) -> Habit(i + 1L, n, k, i, d - 20) })
+        app.dao.putDone((1..18L).flatMap { b -> (1..5L).filter { (it * b) % 3 != 0L }.map { Done(it, d - b) } } + listOf(Done(1, d), Done(2, d), Done(4, d)))
+        app.dao.putSessions((0..5L).flatMap { b -> listOf(Session(b * 10 + 1, d - b, "إكسل", 1500, true), Session(b * 10 + 2, d - b, if (b % 2 == 0L) "الدبلوم" else "إنجليزي", 1500, true)) })
+        app.dao.putSettings(Prefs(true, "مجيد", 900, 900, 25, 4, listOf("إكسل", "الدبلوم", "إنجليزي"), 0, 0, look).rows())
+        app.all.first { it.ready && it.prefs.onboarded && it.habits.size == 5 && it.sessions.size == 12 }
+    }
+    private fun open() { scene = ActivityScenario.launch(MainActivity::class.java) }
+    private fun see(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } }
+    private fun gone(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isEmpty() } }
+    private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
+    private fun tapDown(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performClick(); rule.waitForIdle() }
+    private fun type(tag: String, s: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performTextReplacement(s); rule.waitForIdle() }
+    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(250); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
+    private fun until(what: String, f: (All) -> Boolean) { try { rule.waitUntil(10_000) { f(app.all.value) } } catch (e: Throwable) { throw AssertionError("$what: ${app.all.value}", e) }; rule.waitForIdle() }
+    private fun down(tag: String, by: Float) { rule.onNodeWithTag(tag).performTouchInput { swipeUp(startY = height * .8f, endY = height * (.8f - by)) }; rule.waitForIdle() }
+
+    @Test fun firstOpening() {
+        time("24T16:50:00"); open(); see("welcome"); shot("01_welcome")
+        type("w_name", "مجيد"); tap("w_next"); see("w_wake"); shot("02_times"); tap("w_wake"); see("time_ok"); shot("03_clock"); tap("time_ok")
+        tap("w_next"); tap("w_habit_قراءة"); tap("w_habit_مشي"); shot("04_habits"); tapDown("w_own"); type("w_own", "وتر"); tap("w_next")
+        tap("w_field_إكسل"); shot("05_learn"); tap("w_next"); type("w_salary", "٧٬٥٠٠"); shot("06_money"); tap("w_next")
+        see("today"); until("saved") { it.prefs == Prefs(true, "مجيد", 420, 900, 25, 4, listOf("إكسل"), 7500, 0) && it.habits.map { h -> h.name } == listOf("قراءة", "مشي", "وتر") }
+        shot("07_first_day")
+    }
+
+    private fun day(t: String, name: String, look: Int = 0) { time(t); fill(look); open(); see("greeting"); see("streak"); shot(name) }
+    @Test fun dawn() = day("24T06:25:00", "10_dawn")
+    @Test fun morning() = day("24T08:30:00", "11_morning")
+    @Test fun noon() = day("24T12:10:00", "12_noon")
+    @Test fun afternoon() = day("24T16:20:00", "13_afternoon")
+    @Test fun sunset() = day("24T17:32:00", "14_sunset")
+    @Test fun dusk() = day("24T18:00:00", "15_dusk")
+    @Test fun night() { day("24T21:30:00", "16_night"); down("today", .6f); shot("17_night_down"); tap("tab_LEARN"); shot("18_night_learn"); tap("tab_ME"); shot("19_night_me"); tap("tab_HABITS"); shot("19b_night_habits") }
+    @Test fun lightAtNight() = day("24T21:30:00", "16b_night_light", 1)
+    @Test @Config(sdk = [31]) fun olderPhone() = day("24T16:20:00", "13b_older")
+    @Test @Config(fontScale = 1.5f) fun bigLetters() { day("24T16:20:00", "60_big"); down("today", .6f); shot("61_big_down"); tap("tab_HABITS"); shot("62_big_habits"); tap("tab_LEARN"); shot("63_big_learn"); tap("tab_ME"); shot("64_big_me") }
+    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { day("24T16:20:00", "65_small"); down("today", .6f); shot("66_small_down"); tap("tab_HABITS"); shot("67_small_habits"); tap("tab_LEARN"); shot("68_small_learn") }
+
+    @Test fun aDayOfUse() {
+        day("24T16:20:00", "20_today"); val d = Days.of(now, 900); val before = app.all.value.points
+        tap("habit_3"); until("done") { Done(3, d) in it.done }; tap("habit_5"); until("all done") { it.doneOn(d) == 5 }; shot("21_all_done")
+        tap("habit_5"); until("undone") { it.doneOn(d) == 4 }; assertEquals(before + 10, app.all.value.points)
+        down("today", .6f); tap("mood_4"); until("mood") { it.mood(d)?.level == 4 }; tapDown("mood_note"); type("mood_note", "أنجزت أول درس"); until("note") { it.mood(d)?.note == "أنجزت أول درس" }; shot("22_mood")
+        tap("tab_HABITS"); see("habits"); shot("23_habits"); tap("day_1_3"); until("a past day") { (Done(1, d - 3) in it.done) == false }
+        tap("edit_2"); see("habit_sheet"); shot("24_edit"); type("habit_name", "قراءة 20 صفحة"); tapDown("habit_save"); until("renamed") { it.habits.any { h -> h.name == "قراءة 20 صفحة" } }; gone("habit_sheet")
+        val points = app.all.value.points; tap("edit_1"); tapDown("habit_remove"); until("removed") { it.habits.size == 4 }; assertEquals("points stay", points, app.all.value.points); shot("25_removed")
+        rule.onNodeWithText("تراجع").performClick(); until("back") { it.habits.size == 5 }
+        tapDown("add_habit"); type("habit_name", "تمرين"); shot("26_new"); tapDown("habit_save"); until("added") { it.habits.size == 6 }
+    }
+
+    @Test fun aSession() {
+        day("24T16:20:00", "30_today"); val d = Days.of(now, 900); val was = app.all.value.candles(d)
+        tap("tab_LEARN"); see("start"); shot("31_learn"); tap("new_field"); type("field_name", "محاسبة"); tap("field_save"); until("field") { "محاسبة" in it.prefs.fields }; gone("field_sheet")
+        tapDown("minutes_more"); tapDown("start"); until("runs") { it.prefs.run?.let { r -> r.field == "محاسبة" && r.total == 1800 } == true }; see("going"); shot("32_going")
+        now += 600_000; tapDown("pause"); until("paused") { it.prefs.run?.pausedLeft == 1200 }; shot("33_paused")
+        now += 3_600_000; tapDown("resume"); until("goes on") { it.prefs.run?.let { r -> r.pausedLeft == null && r.left(now) == 1200 } == true }
+        // the app is closed; the time runs out; the phone wakes the receiver
+        scene.close(); now += 1_200_000; runBlocking { assertNotNull(app.finishIfDue()); assertNull("only once", app.finishIfDue()) }
+        until("lit") { it.candles(d) == was + 1 && it.prefs.run == null && it.sessions.last().let { s -> s.seconds == 1800 && s.candle && s.day == d } }
+        open(); tap("tab_LEARN"); see("start"); shot("34_lit")
+        // stopped by hand: the time counts, the candle does not
+        tapDown("start"); until("again") { it.prefs.run != null }; now += 300_000; tapDown("stop"); shot("35_stop"); tap("yes"); until("kept") { it.prefs.run == null && it.sessions.last().let { s -> s.seconds == 300 && !s.candle } }; assertEquals(was + 1, app.all.value.candles(d))
+        tapDown("start"); until("third") { it.prefs.run != null }; val n = app.all.value.sessions.size; now += 20_000; tapDown("stop"); tap("yes"); until("too short") { it.prefs.run == null }; assertEquals(n, app.all.value.sessions.size)
+    }
+
+    @Test fun mine() {
+        day("24T16:20:00", "40_today"); tap("tab_ME"); see("me"); shot("41_me"); down("me", .6f); shot("42_me_down")
+        tapDown("set_name"); type("name_field", "عبد المجيد"); shot("43_name"); tap("name_save"); until("name") { it.prefs.name == "عبد المجيد" }; gone("name_sheet")
+        tapDown("set_learn"); see("learn_sheet"); shot("44_learn"); tap("goal_candles_more"); until("goal") { it.prefs.candleGoal == 5 }; back("learn_sheet")
+        tapDown("set_money"); type("salary", "7500"); tap("money_save"); until("salary") { it.prefs.salary == 7500L }; gone("money_sheet")
+        tapDown("set_look"); tap("look_2"); until("dark") { it.prefs.look == 2 }; back("look_sheet"); shot("45_dark")
+        val text = runBlocking { app.backup() }; val old = app.all.value
+        runBlocking { app.db.replaceAll(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), Prefs(true).rows())) }; until("empty") { it.done.isEmpty() && it.habits.isEmpty() }
+        runBlocking { app.restore(Backup.read(text)!!) }; until("restored") { it == old }
+        tap("tab_TODAY"); see("today"); shot("46_long_name")
+    }
+    private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
+
+    /** The same second twice draws the same; another second does not: the village moves by itself. */
+    @Test @Config(sdk = [31]) fun theVillageMoves() {
+        time("24T16:20:00"); val l = com.imjeex.masar.scene.Light.at(now); val v = com.imjeex.masar.scene.Village(Art.get(app))
+        fun at(t: Float) = android.graphics.Bitmap.createBitmap(640, 520, android.graphics.Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it), 640f, 520f, t, l) }
+        assertTrue(at(2f).sameAs(at(2f))); assertFalse(at(2f).sameAs(at(3f)))
+    }
+}

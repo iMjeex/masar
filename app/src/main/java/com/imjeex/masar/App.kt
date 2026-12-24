@@ -1,0 +1,108 @@
+package com.imjeex.masar
+
+import android.app.AlarmManager
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import com.imjeex.masar.data.*
+import com.imjeex.masar.logic.Clock
+import com.imjeex.masar.logic.Days
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+val Context.app get() = applicationContext as App
+
+class App : Application() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val db by lazy { MasarDb.open(this) }
+    val dao get() = db.dao()
+    private val writing = Mutex()
+
+    val all: StateFlow<All> by lazy {
+        combine(dao.habits(), dao.done(), dao.sessions(), dao.moods(), dao.settings()) { h, d, s, m, p -> All(true, Prefs.of(p), h, d.toSet(), s, m) }
+            .stateIn(scope, SharingStarted.Eagerly, All())
+    }
+
+    /** Every change goes through here, one after the other. */
+    fun write(f: suspend App.() -> Unit) = scope.launch { writing.withLock { f() } }
+    suspend fun prefsNow() = Prefs.of(dao.settingList())
+    suspend fun prefs(f: (Prefs) -> Prefs) = dao.putSettings(f(prefsNow()).rows())
+    suspend fun today() = Days.of(Clock.now(), prefsNow().dayStart)
+
+    // ---------------------------------------------------------------- habits
+    fun toggle(h: Habit, day: Long) = write { if (dao.undo(h.id, day) == 0) dao.putDone(listOf(Done(h.id, day))) }
+    fun saveHabit(h: Habit?, name: String, icon: String) = write {
+        val l = dao.habitList()
+        dao.putHabits(listOf(h?.copy(name = name, icon = icon) ?: Habit((l.maxOfOrNull { it.id } ?: 0) + 1, name, icon, (l.maxOfOrNull { it.position } ?: 0) + 1, today())))
+    }
+    fun hideHabit(h: Habit, hidden: Boolean) = write { dao.putHabits(listOf(h.copy(hidden = hidden))) }
+    fun mood(day: Long, level: Int, note: String) = write { dao.putMoods(listOf(Mood(day, level, note))) }
+
+    // ---------------------------------------------------------------- learning sessions
+    fun startSession(field: String, seconds: Int) = write {
+        if (prefsNow().run != null) return@write
+        val now = Clock.now(); prefs { it.copy(run = Run(now, field, seconds, now + seconds * 1000L)) }; ring(now + seconds * 1000L)
+    }
+    fun pauseSession() = write { prefs { p -> p.copy(run = p.run?.let { if (it.pausedLeft == null) it.copy(pausedLeft = it.left(Clock.now())) else it }) }; ring(null) }
+    fun resumeSession() = write {
+        val r = prefsNow().run ?: return@write; val left = r.pausedLeft ?: return@write
+        val end = Clock.now() + left * 1000L; prefs { it.copy(run = r.copy(endAt = end, pausedLeft = null)) }; ring(end)
+    }
+    /** Ended by hand: the time that was learned is kept, the candle is for a session taken to its end. */
+    fun stopSession() = write { end(prefsNow().run ?: return@write) }
+
+    /** Closes a session whose time is up, however the app came to notice. Returns it if this call closed it. */
+    suspend fun finishIfDue(): Run? = writing.withLock {
+        val r = prefsNow().run ?: return null
+        if (r.pausedLeft != null || Clock.now() < r.endAt) return null
+        end(r); r
+    }
+    private suspend fun end(r: Run) {
+        val left = r.left(Clock.now()); val spent = r.total - left
+        if (spent >= 60 || left == 0) dao.putSessions(listOf(Session(r.startedAt, Days.of(r.startedAt, prefsNow().dayStart), r.field, spent, left == 0)))
+        prefs { it.copy(run = null) }; ring(null)
+    }
+
+    private fun ring(at: Long?) {
+        val am = getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(this, 1, Intent(this, SessionReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        if (at == null) { am.cancel(pi); return }
+        // without the right to be exact it still rings, a little late
+        try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
+    }
+
+    fun tellDone(r: Run) {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "نهاية جلسة التعلّم", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
+        val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        nm.notify(1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_flame).setContentTitle("ضاءت شمعة جديدة")
+            .setContentText("خلصت ${minutes(r.total / 60)} في ${r.field}").setContentIntent(open).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build())
+    }
+
+    // ---------------------------------------------------------------- backup
+    suspend fun backup(): String = writing.withLock { Backup.write(BackupData(dao.habitList(), dao.doneList(), dao.sessionList(), dao.moodList(), dao.settingList())) }
+    suspend fun restore(b: BackupData) = writing.withLock { ring(null); db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null).rows())) }
+
+    companion object { private const val CHANNEL = "session" }
+}
+
+/** Rings when a session's time is up, also when the app is closed. */
+class SessionReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val wait = goAsync(); val app = ctx.app
+        app.scope.launch { try { app.finishIfDue()?.let { app.tellDone(it) } } finally { wait.finish() } }
+    }
+}

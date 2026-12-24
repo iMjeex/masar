@@ -1,0 +1,161 @@
+package com.imjeex.masar.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.imjeex.masar.logic.Days
+
+val c @Composable get() = MaterialTheme.colorScheme
+val t @Composable get() = MaterialTheme.typography
+val EDGE = 16.dp
+val GAP = 12.dp
+
+/** The pictures of habits, by the name they are stored under. */
+val habitIcons: List<Pair<String, ImageVector>> = listOf(
+    "sparkles" to Icons.Sparkles, "book" to Icons.BookOpen, "study" to Icons.GraduationCap, "language" to Icons.Languages, "chart" to Icons.ChartColumn, "code" to Icons.Code,
+    "walk" to Icons.Footprints, "gym" to Icons.Dumbbell, "moon" to Icons.Moon, "phone" to Icons.Smartphone, "home" to Icons.House, "pen" to Icons.PenLine,
+    "money" to Icons.Wallet, "family" to Icons.HeartHandshake, "leaf" to Icons.Leaf, "target" to Icons.Target,
+)
+fun habitIcon(name: String): ImageVector = habitIcons.firstOrNull { it.first == name }?.second ?: Icons.Target
+
+/** Gives a little under the finger. */
+@Composable
+fun Modifier.press(source: MutableInteractionSource): Modifier {
+    val down by source.collectIsPressedAsState(); val s by animateFloatAsState(if (down) .97f else 1f, tween(120), label = "press")
+    return graphicsLayer { scaleX = s; scaleY = s }
+}
+
+@Composable
+private fun Pill(text: String, icon: ImageVector?, bg: Color, fg: Color, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }; val ink = if (enabled) fg else c.outline
+    Row(modifier.press(src).heightIn(min = 52.dp).clip(CircleShape).background(if (enabled) bg else c.surfaceContainerHigh).clickable(src, ripple(), enabled, role = Role.Button, onClick = onClick).padding(20.dp, 8.dp),
+        Arrangement.Center, Alignment.CenterVertically) {
+        if (icon != null) { Icon(icon, null, Modifier.size(20.dp), tint = ink); Spacer(Modifier.width(8.dp)) }
+        Text(text, style = t.labelLarge, color = ink, textAlign = TextAlign.Center)
+    }
+}
+@Composable fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.primary, c.onPrimary, modifier, enabled, onClick)
+@Composable fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.surfaceContainerHigh, c.onSurface, modifier, enabled, onClick)
+
+/** The paper card everything lies on. */
+@Composable
+fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, pad: Int = 16, content: @Composable ColumnScope.() -> Unit) =
+    Surface(modifier, MaterialTheme.shapes.large, c.surfaceContainer, c.onSurface, shadowElevation = 1.dp) {
+        Column((if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(pad.dp), content = content)
+    }
+
+@Composable fun CardTitle(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = t.titleLarge, color = c.secondary)
+
+@Composable
+fun ScreenTitle(text: String, sub: String? = null) = Column(Modifier.padding(top = 20.dp, bottom = 8.dp)) {
+    Text(text, Modifier.semantics { heading() }, style = t.headlineLarge, color = c.secondary)
+    if (sub != null) Text(sub, style = t.bodyMedium, color = c.onSurfaceVariant)
+}
+
+/** Fills from the right, as Arabic reads. */
+@Composable
+fun Bar(share: Float, modifier: Modifier = Modifier, color: Color = c.tertiary) {
+    val s by animateFloatAsState(share.coerceIn(0f, 1f), tween(700), label = "bar")
+    Box(modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(c.surfaceContainerHighest)) { Box(Modifier.fillMaxWidth(s).fillMaxHeight().clip(CircleShape).background(color)) }
+}
+
+@Composable
+fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) =
+    Row(modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (on) c.secondaryContainer else c.surfaceContainerHigh).selectable(on, role = Role.Checkbox, onClick = onClick).padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        val ink = if (on) c.onSecondaryContainer else c.onSurface
+        if (on || icon != null) Icon(if (on) Icons.Check else icon!!, null, Modifier.size(18.dp), tint = ink)
+        Text(text, style = t.titleSmall, color = ink)
+    }
+
+/** A number that goes up and down by steps. */
+@Composable
+fun Stepper(label: String, value: Int, shown: String, range: IntRange, step: Int, tag: String, onChange: (Int) -> Unit) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = t.bodyLarge)
+        IconButton({ onChange((value - step).coerceAtLeast(range.first)) }, Modifier.testTag("${tag}_less"), enabled = value > range.first) { Icon(Icons.Minus, "أقل", Modifier.size(20.dp)) }
+        Text(shown, Modifier.widthIn(min = 72.dp), style = t.titleMedium, textAlign = TextAlign.Center)
+        IconButton({ onChange((value + step).coerceAtMost(range.last)) }, Modifier.testTag("${tag}_more"), enabled = value < range.last) { Icon(Icons.Plus, "أكثر", Modifier.size(20.dp)) }
+    }
+
+@Composable
+fun Field(value: String, onChange: (String) -> Unit, label: String, tag: String, modifier: Modifier = Modifier, number: Boolean = false, lines: Int = 1) =
+    OutlinedTextField(value, onChange, modifier.fillMaxWidth().testTag(tag), label = { Text(label, style = LocalTextStyle.current) }, singleLine = lines == 1, minLines = lines, textStyle = t.bodyLarge, shape = MaterialTheme.shapes.medium,
+        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.tertiary, focusedLabelColor = c.tertiary, cursorColor = c.tertiary, unfocusedBorderColor = c.outline))
+
+/** Reads ٣٥٠٠, 3,500 and 3500 the same way. */
+fun digits(s: String): String = s.map { when (it) { in '٠'..'٩' -> '0' + (it - '٠'); in '۰'..'۹' -> '0' + (it - '۰'); else -> it } }.filter { it in '0'..'9' }.joinToString("").take(9)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Sheet(onDismiss: () -> Unit, tag: String, title: String, content: @Composable ColumnScope.() -> Unit) =
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.background, contentColor = c.onSurface) {
+        // a sheet is a window of its own: it has to be told the direction again
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().imePadding().testTag(tag), Arrangement.spacedBy(GAP)) {
+                Text(title, Modifier.semantics { heading() }, style = t.headlineSmall, color = c.secondary); content()
+            }
+        }
+    }
+
+@Composable
+fun Ask(title: String, text: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) = AlertDialog(onDismiss, containerColor = c.surfaceContainer,
+    confirmButton = { TextButton({ onDismiss(); onYes() }, Modifier.testTag("yes")) { Text(yes, style = t.labelLarge, color = c.error) } }, dismissButton = { TextButton(onDismiss) { Text("إلغاء", style = t.labelLarge, color = c.onSurface) } },
+    title = { Text(title, style = t.titleLarge, color = c.secondary) }, text = { Text(text, style = t.bodyLarge, color = c.onSurface) })
+
+/** Picks a time of day. [value] in minutes after midnight. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeDialog(title: String, value: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val s = rememberTimePickerState(value / 60, value % 60, is24Hour = false)
+    AlertDialog(onDismiss, containerColor = c.surfaceContainer, title = { Text(title, style = t.titleLarge, color = c.secondary) },
+        confirmButton = { TextButton({ onPick(s.hour * 60 + s.minute); onDismiss() }, Modifier.testTag("time_ok")) { Text("تم", style = t.labelLarge, color = c.tertiary) } },
+        dismissButton = { TextButton(onDismiss) { Text("إلغاء", style = t.labelLarge, color = c.onSurface) } },
+        text = { Box(Modifier.fillMaxWidth(), Alignment.Center) {
+            // hours stand to the left of minutes in Arabic too
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { TimeInput(s, colors = TimePickerDefaults.colors(timeSelectorSelectedContainerColor = c.primaryContainer, timeSelectorSelectedContentColor = c.onPrimaryContainer, timeSelectorUnselectedContainerColor = c.surfaceContainerHigh, periodSelectorSelectedContainerColor = c.secondaryContainer, periodSelectorSelectedContentColor = c.onSecondaryContainer)) }
+        } })
+}
+
+@Composable
+fun TimeRow(label: String, sub: String?, value: Int, tag: String, icon: ImageVector? = null, onPick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    SettingRow(icon, label, sub, Days.clock(value), Modifier.testTag(tag)) { open = true }
+    if (open) TimeDialog(label, value, { open = false }, onPick)
+}
+
+@Composable
+fun SettingRow(icon: ImageVector?, label: String, sub: String?, value: String?, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = c.tertiary)
+        Column(Modifier.weight(1f)) { Text(label, style = t.titleMedium); if (sub != null) Text(sub, style = t.bodySmall, color = c.onSurfaceVariant) }
+        if (value != null) Text(value, style = t.titleSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.ChevronLeft, null, Modifier.size(18.dp), tint = c.outline)
+    }
