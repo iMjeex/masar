@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,7 +84,7 @@ sealed interface MoneySheet {
 @Composable
 fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say) {
     val b = all.money; val mo = b.month; var sheet by remember { mutableStateOf<MoneySheet?>(null) }; val open: (MoneySheet) -> Unit = { sheet = it }
-    BackHandler(page.value != "home") { page.value = "home" }
+    BackHandler(page.value != "home") { page.value = "home" }; val scroll = rememberScrollState()     // back from a page, he is where he was
     val undoMonth: () -> Unit = { page.value = "home"; say("بدأ شهرك الجديد", "تراجع") { app.undoMonth() } }
     if (mo == null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money_start"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("الفلوس", "نبدأ من راتبك")
@@ -95,7 +96,7 @@ fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: 
         "spends" -> SpendsPage(b, mo, m, all.prefs.dayStart, app, { page.value = "home" }, open)
         "incomes" -> IncomesPage(b, mo, app, { page.value = "home" }, say, open)
         "months" -> MonthsPage(b, { page.value = "home" })
-        else -> MoneyHome(all, b, mo, m, app, say, { page.value = it }, open)
+        else -> MoneyHome(all, b, mo, m, app, say, scroll, { page.value = it }, open)
     }
     val close = { sheet = null }
     when (val s = sheet) {
@@ -122,9 +123,9 @@ fun Note(text: String, icon: ImageVector, color: Int, modifier: Modifier = Modif
 }
 
 @Composable
-private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: Say, go: (String) -> Unit, open: (MoneySheet) -> Unit) {
+private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: Say, scroll: ScrollState, go: (String) -> Unit, open: (MoneySheet) -> Unit) {
     val calendar = Days.of(m.now, 0); val late = calendar >= mo.nextPay; val left = b.daysLeft(mo, m.today)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money"), Arrangement.spacedBy(GAP)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("الفلوس", if (late) "كان موعد راتبك ${Days.dayDate(mo.nextPay)}" else "الراتب الجاي ${Days.dayDate(mo.nextPay)}")
         if (late) Card(Modifier.fillMaxWidth()) { CardTitle("نزل راتبك؟"); Text("سجّله ويبدأ شهرك الجديد.", style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("نزل الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("salary_late"), Icons.Banknote) { open(MoneySheet.Salary) } }
         Safe(b, mo, left, late, go)

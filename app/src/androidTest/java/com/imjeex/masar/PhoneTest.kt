@@ -56,4 +56,12 @@ class PhoneTest {
         val s = runBlocking { app.dao.sessionList() }; assertEquals(1, s.size); assertTrue(s[0].candle && s[0].seconds == 62)
         ui.openNotification(); find("ضوّيت شمعة جديدة"); shot("05_notice"); find("ضوّيت شمعة جديدة").click(); find("كل جلسة تخلصها تضوي شمعة"); Thread.sleep(1500); shot("06_lit")
     }
+
+    /** The money pages with a real keyboard: a first salary, a line read and kept, and a bill. */
+    @Test fun c_money() {
+        runBlocking { app.prefs { Prefs(true, "مجيد", fields = listOf("إكسل"), salary = 7500) } }
+        open(); find("الفلوس").click(); find("كم نزل راتبك؟"); Thread.sleep(1500); shot("08_salary"); find("ابدأ الشهر").click(); find("آمن للصرف لين الراتب"); Thread.sleep(1500); shot("09_money")
+        find("اكتب مثل: قهوة 15 وبنزين 50").click(); Thread.sleep(3000); ui.wait(Until.findObject(By.focused(true)), 5000).text = "قهوة 15 وبنزين 50"; find("سجّلها كلها"); Thread.sleep(1500); shot("10_quick"); find("سجّلها كلها").click()
+        find("7,435"); assertEquals(2, runBlocking { app.dao.spendList() }.size); Thread.sleep(1500); shot("11_kept")
+    }
 }
