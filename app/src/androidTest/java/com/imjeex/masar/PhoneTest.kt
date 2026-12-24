@@ -37,12 +37,13 @@ class PhoneTest {
     /** The line about the day is the lowest thing on the page: it has to come up over the keyboard. */
     @Test fun aa_theKeyboardDoesNotHideTheLine() {
         open(); find("عادات اليوم"); ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("زين").click(); Thread.sleep(1200)
-        ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("سطر عن يومك (اختياري)").click(); Thread.sleep(2500); shot("07_keyboard")
-        val field = ui.wait(Until.findObject(By.focused(true)), 5000)!!.visibleBounds; val keys = android.graphics.Rect()
+        ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("سطر عن يومك (اختياري)").click()
         ins.uiAutomation.apply { serviceInfo = serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS } }
-        ins.uiAutomation.windows.first { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }.getBoundsInScreen(keys)
-        val root = ui.findObject(By.res("com.google.android.inputmethod.latin", "keyboard_holder"))?.visibleBounds?.top ?: keys.top
-        assertTrue("a real keyboard: $keys", keys.height() > 400); assertTrue("line $field under keyboard $root", field.bottom <= root + 8); ui.pressBack()
+        val keys = android.graphics.Rect(); val until = Clock.now() + 40_000     // the first keyboard of a new phone is slow to come
+        while (keys.height() < 400 && Clock.now() < until) { Thread.sleep(1000); ins.uiAutomation.windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.getBoundsInScreen(keys) }
+        Thread.sleep(4000); shot("07_keyboard"); val field = ui.wait(Until.findObject(By.focused(true)), 5000)!!.visibleBounds
+        ins.uiAutomation.windows.first { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }.getBoundsInScreen(keys); File(ctx.getExternalFilesDir(null), "shots/keyboard.txt").writeText("line $field keyboard $keys screen ${ui.displayHeight}")
+        assertTrue("a real keyboard: $keys", keys.height() in 400..1600); assertTrue("line $field under keyboard $keys", field.bottom <= keys.top + 8); ui.pressBack()
     }
 
     @Test fun b_sessionEndsWhileAway() {
