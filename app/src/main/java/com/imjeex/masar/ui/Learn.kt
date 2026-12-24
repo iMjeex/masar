@@ -53,13 +53,13 @@ fun LearnScreen(all: All, m: Moment, app: App) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Start(all: All, app: App) = Card(Modifier.fillMaxWidth()) {
-    val fields = all.prefs.fields; var field by rememberSaveable { mutableStateOf(fields.firstOrNull().orEmpty()) }; var adding by rememberSaveable { mutableStateOf(false) }; var minutes by rememberSaveable(all.prefs.sessionMinutes) { mutableIntStateOf(all.prefs.sessionMinutes) }
-    if (field !in fields) field = fields.firstOrNull().orEmpty()
+    val fields = all.prefs.fields; var wish by rememberSaveable { mutableStateOf("") }; var adding by rememberSaveable { mutableStateOf(false) }; var minutes by rememberSaveable(all.prefs.sessionMinutes) { mutableIntStateOf(all.prefs.sessionMinutes) }
+    val field = wish.takeIf { it in fields } ?: fields.firstOrNull().orEmpty()     // a new field is chosen before it has been stored
     val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     Candle(false, Modifier.fillMaxWidth().height(150.dp))
     Text("وش بتتعلم؟", Modifier.padding(top = 8.dp, bottom = 8.dp), style = t.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        fields.forEach { f -> Chip(f, f == field, Modifier.testTag("field_$f")) { field = f } }
+        fields.forEach { f -> Chip(f, f == field, Modifier.testTag("field_$f")) { wish = f } }
         Chip("مجال جديد", false, Modifier.testTag("new_field"), Icons.Plus) { adding = true }
     }
     Stepper("المدة", minutes, minutes(minutes), 5..180, 5, "minutes") { minutes = it }
@@ -67,7 +67,7 @@ private fun Start(all: All, app: App) = Card(Modifier.fillMaxWidth()) {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
         app.startSession(field, minutes * 60)
     }
-    if (adding) FieldSheet({ adding = false }) { n -> field = n; app.write { prefs { p -> if (n in p.fields) p else p.copy(fields = p.fields + n) } } }
+    if (adding) FieldSheet({ adding = false }) { n -> wish = n; app.write { prefs { p -> if (n in p.fields) p else p.copy(fields = p.fields + n) } } }
 }
 
 @Composable

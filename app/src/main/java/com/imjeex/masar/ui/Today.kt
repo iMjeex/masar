@@ -44,7 +44,7 @@ val stages = listOf(R.drawable.stage_0, R.drawable.stage_1, R.drawable.stage_2, 
 class Moment(val now: Long, val today: Long, val light: Light)
 
 @Composable
-fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Unit, onMe: () -> Unit) {
+fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Unit, onMe: () -> Unit, onCovered: (Boolean) -> Unit) {
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize().testTag("today")) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val picture = maxWidth * .75f; val head = picture + top + 14.dp
@@ -74,7 +74,8 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
             }
         }
         // letters of the phone's own bar stay readable once the page is under them
-        val bar by remember { derivedStateOf { scroll.value > scroll.maxValue.coerceAtMost(700) - 1 && scroll.value > 300 } }
+        val edge = with(androidx.compose.ui.platform.LocalDensity.current) { (picture - 12.dp).toPx() }; val bar by remember(edge) { derivedStateOf { scroll.value >= edge } }
+        LaunchedEffect(bar) { onCovered(bar) }
         if (bar) Box(Modifier.fillMaxWidth().height(top).background(c.background.copy(alpha = .94f)))
     }
 }

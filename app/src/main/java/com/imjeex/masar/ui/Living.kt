@@ -77,7 +77,7 @@ private class Seat(val p: Plant, val x: Float, val y: Float, val size: Float)
 /** Where each plant stands on the terraces, in the order they come up. The picture is 1000 wide. */
 private val seats = listOf(
     Seat(Plant.SHORT, 640f, 268f, .55f), Seat(Plant.DAISY, 300f, 300f, .58f), Seat(Plant.PINK, 780f, 250f, .55f), Seat(Plant.GRASS, 150f, 320f, .60f), Seat(Plant.PEACH, 500f, 316f, .66f),
-    Seat(Plant.SMALL, 905f, 170f, .60f), Seat(Plant.LAVENDER, 660f, 330f, .60f), Seat(Plant.WHEAT, 400f, 222f, .50f), Seat(Plant.PINK, 60f, 335f, .60f), Seat(Plant.DAISY, 860f, 322f, .62f),
+    Seat(Plant.SMALL, 300f, 150f, .46f), Seat(Plant.LAVENDER, 660f, 330f, .60f), Seat(Plant.WHEAT, 400f, 222f, .50f), Seat(Plant.PINK, 60f, 335f, .60f), Seat(Plant.DAISY, 860f, 322f, .62f),
     Seat(Plant.SLIM, 90f, 212f, .52f), Seat(Plant.PEACH, 235f, 232f, .50f), Seat(Plant.LAVENDER, 560f, 196f, .44f), Seat(Plant.SIDR, 955f, 338f, .80f),
 )
 

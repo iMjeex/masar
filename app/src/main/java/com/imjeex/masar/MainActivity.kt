@@ -1,5 +1,7 @@
 package com.imjeex.masar
 
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -38,10 +40,14 @@ import com.imjeex.masar.logic.Days
 import com.imjeex.masar.scene.Light
 import com.imjeex.masar.ui.*
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليوم", { Icons.House }), HABITS("العادات", { Icons.ListChecks }), LEARN("التعلّم", { Icons.Flame }), ME("أنا", { Icons.User }) }
 
 class MainActivity : ComponentActivity() {
+    /** Arabic with the digits 0 to 9 everywhere, whatever the phone's own language is. */
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag("ar-SA-u-nu-latn")) }))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
@@ -49,7 +55,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val all by app.all.collectAsState(); val now by nowMs()
             val light = remember(now / 60_000) { Light.at(now) }
-            val night = when (all.prefs.look) { 1 -> false; 2 -> true; else -> light.night > .5f }
+            val night = when (all.prefs.look) { 1 -> false; 2 -> true; else -> light.night > .65f }
             MasarTheme(night) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (all.ready) Crossfade(all.prefs.onboarded, animationSpec = tween(600), label = "first") { if (it) Main(all, Moment(now, Days.of(now, all.prefs.dayStart), light), night) else { Bars(!light.darkSky, !night); Welcome(app, light) } }
@@ -67,7 +73,8 @@ class MainActivity : ComponentActivity() {
         var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }; val bar = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val feel = LocalHapticFeedback.current
         val say: (String, String?, () -> Unit) -> Unit = { text, action, f -> scope.launch { bar.currentSnackbarData?.dismiss(); if (bar.showSnackbar(text, action, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) f() } }
         BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
-        Bars(if (tab == Tab.TODAY) !m.light.darkSky else !night, !night)
+        var covered by remember { mutableStateOf(false) }     // the page has gone over the village
+        Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
         // a session that ended while the app was away, or on another tab
         val run = all.prefs.run
         LaunchedEffect(run, m.now) { if (run != null && run.pausedLeft == null) { val wait = run.endAt - com.imjeex.masar.logic.Clock.now(); if (wait > 0) kotlinx.coroutines.delay(wait); app.finishIfDue() } }
@@ -78,7 +85,7 @@ class MainActivity : ComponentActivity() {
             bottomBar = { Tabs(tab) { tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
-                    Tab.TODAY -> Today(all, m, app, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { tab = Tab.ME })
+                    Tab.TODAY -> Today(all, m, app, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { tab = Tab.ME }) { covered = it }
                     Tab.HABITS -> HabitsScreen(all, m, app, say)
                     Tab.LEARN -> LearnScreen(all, m, app)
                     Tab.ME -> MeScreen(all, app, say)

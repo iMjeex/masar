@@ -44,8 +44,8 @@ class Light(
             return Light(
                 night = smooth(1f, -11f, alt), glow = 1 - smooth(0f, 13f, abs(alt + 1f)),
                 skyTop = mix(p.top, q.top, u), skyBottom = mix(p.bottom, q.bottom, u), land = floatArrayOf(l(p.r, q.r), l(p.g, q.g), l(p.b, q.b)),
-                // it comes up behind the village and goes down behind the far ridge on the right
-                sunX = 640f + hour / 90f * 380f, sunY = 318f - alt.coerceAtMost(48f) * 5.2f,
+                // it comes up behind the village, passes left of the greeting, and goes down behind the far ridge
+                sunX = 530f + hour / 90f * 430f, sunY = 318f - alt.coerceAtMost(48f) * 4.4f,
                 mist = if (hour < 0) 1f - .45f * smooth(8f, 40f, alt) else .55f + .2f * smooth(10f, -5f, alt),
             )
         }

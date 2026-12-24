@@ -24,7 +24,7 @@ class LogicTest {
         assertEquals("the night and the morning after belong to it", d, Days.of(at("2026-12-25T10:00:00"), 900, z)); assertEquals(d, Days.of(at("2026-12-24T00:00:00"), 0, z))
     }
     @Test fun theGreetingFollowsWaking() {
-        assertEquals("صباح الخير", greeting(15 * 60 + 5, 15 * 60)); assertEquals("مساء الخير", greeting(2 * 60, 15 * 60)); assertEquals("ليلة هادية", greeting(9 * 60, 15 * 60))
+        assertEquals("صباح الخير", greeting(15 * 60 + 5, 15 * 60)); assertEquals("مساء الخير", greeting(2 * 60, 15 * 60)); assertEquals("وقت راحتك", greeting(9 * 60, 15 * 60))
         assertEquals("صباح الخير", greeting(7 * 60, 7 * 60)); assertEquals("مساء الخير", greeting(18 * 60, 7 * 60))
     }
     /** Against the times of the astral library for the same place. */

@@ -42,7 +42,7 @@ fun greeting(minute: Int, wake: Int): String = when (((minute - wake) % 1440 + 1
     in 0..4 -> "صباح الخير"
     in 5..9 -> "يومك سعيد"
     in 10..15 -> "مساء الخير"
-    else -> "ليلة هادية"
+    else -> "وقت راحتك"
 }
 
 /** Where the sun stands over النماص, worked out on the phone (NOAA's short formulas; good to a fraction of a degree). */
