@@ -140,7 +140,7 @@ class ScreensTest {
         app.saveHabit(null, "قراءة", "book"); until("back with its days") { it.habits.any { h -> h.id == 2L } && it.habits.size == 5 }; assertEquals(n, app.all.value.daysOf(app.all.value.habits.first { it.id == 2L }))
     }
 
-    private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
+    private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
 
     /** The same second twice draws the same; another second does not: the village moves by itself. */
     @Test @Config(sdk = [31]) fun theVillageMoves() {
