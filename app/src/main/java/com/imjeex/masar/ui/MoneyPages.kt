@@ -99,7 +99,8 @@ fun PlansPage(b: Money, mo: Month, kind: Int, app: App, back: () -> Unit, say: S
 @Composable
 fun SpendsPage(b: Money, mo: Month, m: Moment, dayStart: Int, app: App, back: () -> Unit, open: (MoneySheet) -> Unit) {
     val list = rememberLazyListState(); val feel = LocalHapticFeedback.current; val gap = with(LocalDensity.current) { GAP.toPx() }
-    val byId = b.categories.associateBy { it.id }; var order by remember(b.categories.map { it.id }) { mutableStateOf(b.categories.map { it.id }) }
+    val mine = b.categories.filter { !it.example }; val ready = b.categories.filter { it.example }; var showReady by rememberSaveable { mutableStateOf(mine.isEmpty()) }
+    val byId = mine.associateBy { it.id }; var order by remember(mine.map { it.id }) { mutableStateOf(mine.map { it.id }) }
     var held by remember { mutableStateOf<Long?>(null) }; var dy by remember { mutableFloatStateOf(0f) }; var opened by rememberSaveable { mutableLongStateOf(0) }
     fun carry(by: Float) {
         val id = held ?: return; dy += by; val i = order.indexOf(id); val seen = list.layoutInfo.visibleItemsInfo; val to = if (dy > 0) i + 1 else i - 1
@@ -109,7 +110,6 @@ fun SpendsPage(b: Money, mo: Month, m: Moment, dayStart: Int, app: App, back: ()
     fun move(id: Long, by: Int) { val i = order.indexOf(id); if (i + by in order.indices) { order = order.toMutableList().apply { add(i + by, removeAt(i)) }; app.orderCategories(order) } }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag("spends"), list, PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) {
         item { PageTitle("المصاريف", "صرفت ${money(b.spent(mo))} ريال هالشهر", back) }
-        if (b.categories.any { it.example }) item { Note("التصنيفات الباهتة أمثلة. استخدمها أو عدّلها تصير لك، أو احذفها من القلم.", Icons.Info, 7) }
         items(order.mapNotNull { byId[it] }, { it.id }) { x ->
             val up = held == x.id; val items = b.items(x); val mine = b.spendsOf(mo).filter { it.category == x.id }; val isOpen = opened == x.id && items.isNotEmpty()
             Card((if (up) Modifier else Modifier.animateItem()).zIndex(if (up) 1f else 0f).graphicsLayer { if (up) { translationY = dy; scaleX = 1.02f; scaleY = 1.02f } }.fillMaxWidth().testTag("cat_${x.name}"), pad = 6) {
@@ -117,8 +117,8 @@ fun SpendsPage(b: Money, mo: Month, m: Moment, dayStart: Int, app: App, back: ()
                     Box(Modifier.size(40.dp, 52.dp).pointerInput(x.id) { detectDragGestures({ held = x.id; dy = 0f; feel.performHapticFeedback(HapticFeedbackType.LongPress) }, { held = null; dy = 0f; app.orderCategories(order) }, { held = null; dy = 0f }) { ch, a -> ch.consume(); carry(a.y) } }
                         .semantics { contentDescription = "رتّب ${x.name}"; customActions = listOf(CustomAccessibilityAction("انقلها لفوق") { move(x.id, -1); true }, CustomAccessibilityAction("انقلها لتحت") { move(x.id, 1); true }) }.testTag("drag_${x.name}"), Alignment.Center) { Icon(Icons.GripVertical, null, Modifier.size(20.dp), tint = c.outline) }
                     Row(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { if (items.isEmpty()) open(MoneySheet.Put(x.id, 0)) else opened = if (isOpen) 0 else x.id }.padding(4.dp).testTag("open_${x.name}"), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                        Round(x.icon, x.color, pale = x.example)
-                        Column(Modifier.weight(1f)) { Text(x.name, style = t.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); val n = mine.count { it.amount > 0 }; Text(when { n > 0 -> times(n) + if (items.isNotEmpty()) "، ${itemsCount(items.size)}" else ""; x.example -> "مثال"; items.isNotEmpty() -> itemsCount(items.size); else -> "ما صرفت عليه" }, style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Round(x.icon, x.color)
+                        Column(Modifier.weight(1f)) { Text(x.name, style = t.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); val n = mine.count { it.amount > 0 }; Text(when { n > 0 -> times(n) + if (items.isNotEmpty()) "، ${itemsCount(items.size)}" else ""; items.isNotEmpty() -> itemsCount(items.size); else -> "ما صرفت عليه" }, style = t.bodySmall, color = c.onSurfaceVariant) }
                         Text(money(mine.sumOf { it.amount }), style = t.titleMedium)
                     }
                     IconButton({ open(MoneySheet.Put(x.id, 0)) }, Modifier.testTag("plus_${x.name}")) { Icon(Icons.Plus, "سجّل على ${x.name}", Modifier.size(22.dp), tint = c.tertiary) }
@@ -133,6 +133,15 @@ fun SpendsPage(b: Money, mo: Month, m: Moment, dayStart: Int, app: App, back: ()
                 }
             }
         }
+        if (ready.isNotEmpty()) item { Card(Modifier.fillMaxWidth(), pad = 8) {
+            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { showReady = !showReady }.padding(8.dp).heightIn(min = 44.dp).testTag("ready"), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("تصنيفات جاهزة (${ready.size})", style = t.titleMedium); Text("أول ما تصرف على وحدة تطلع فوق مع تصنيفاتك", style = t.bodySmall, color = c.onSurfaceVariant) }; Icon(Icons.ChevronDown, null, Modifier.size(20.dp).graphicsLayer { rotationZ = if (showReady) 180f else 0f }, tint = c.tertiary)
+            }
+            if (showReady) ready.forEach { x -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { open(MoneySheet.Put(x.id, 0)) }.padding(8.dp, 6.dp).testTag("open_${x.name}"), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Round(x.icon, x.color); Column { Text(x.name, style = t.titleSmall); if (x.rare) Text("لشي نادر، مثل شراء جوال أو سلفة", style = t.bodySmall, color = c.onSurfaceVariant) } }
+                IconButton({ open(MoneySheet.EditCategory(x)) }, Modifier.testTag("edit_${x.name}")) { Icon(Icons.Pencil, "عدّل ${x.name}", Modifier.size(18.dp), tint = c.onSurfaceVariant) }
+            } }
+        } }
         // spent on, then deleted: still in the sum, so it is still said
         val lost = b.everyCategory.filter { it.hidden && b.spendsOf(mo).any { s -> s.category == it.id } }
         if (lost.isNotEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("حذفتها، وصرفك عليها باقي محسوب", style = t.titleSmall, color = c.onSurfaceVariant); lost.forEach { x -> Row(verticalAlignment = Alignment.CenterVertically) { Text(x.name, Modifier.weight(1f), style = t.bodyLarge); Text(money(b.total(mo, x)), style = t.titleSmall); TextButton({ app.hideCategory(x, false) }, Modifier.testTag("bring_${x.name}")) { Text("رجّعها", style = t.titleSmall, color = c.tertiary) } } } } }

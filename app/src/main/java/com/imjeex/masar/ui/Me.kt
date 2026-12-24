@@ -36,7 +36,7 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { val b = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull()?.let(Backup::read) }; if (b == null) say("هذا مو ملف نسخة من مسار", null) {} else found = b }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("me"), Arrangement.spacedBy(GAP)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("me"), Arrangement.spacedBy(GAP)) {
         ScreenTitle(p.name.ifBlank { "أنا" })
         Card(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

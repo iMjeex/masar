@@ -12,6 +12,7 @@ import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Moment
 import com.imjeex.masar.logic.Page
+import com.imjeex.masar.logic.QuickAdd
 import com.imjeex.masar.logic.Riyals
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -26,7 +27,18 @@ fun App.startMonth(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long)
     val now = Clock.now(); val id = Ids.next(); val new = m.next(id, now)
     dao.putDues(new); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), id, a, s, now) })
     dao.putMonths(listOfNotNull(m.month?.copy(closedAt = now), Month(id, now, salary, nextPay)))     // last and at once: there is never a month without its bills
-    if (m.everyCategory.isEmpty()) { val l = Money.starterCategories(); dao.putCategories(l); dao.putItems(Money.starterItems(l.first { it.icon == "car" })) }
+    if (m.everyCategory.isEmpty()) { val l = Money.starterCategories(); dao.putCategories(l); dao.putItems(Money.starterItems(l.first { it.icon == "car" })); prefs { it.copy(kinds = 2) } }
+}
+/** Once, for a phone that began with the first seven categories: the fuller set is added, "أخرى" becomes only for the rare, and what fell into it because the app did not know the word goes where it belongs. */
+suspend fun App.freshen() {
+    val m = moneyNow(); if (prefsNow().kinds >= 2 || m.everyCategory.isEmpty()) return
+    val named = mapOf("أخرى وعرضية" to ("عرضية" to "rare"), "مغسلة ملابس" to ("مغسلة" to "washer"), "اشتراكات جوال" to ("اشتراكات وباقات" to "phone")); val last = m.everyCategory.maxOf { it.position }
+    val his = m.everyCategory.map { c -> named[c.name]?.let { (n, i) -> c.copy(name = n, icon = i, position = if (i == "rare") last + 50 else c.position) } ?: c }
+    fun w(s: String) = QuickAdd.same(s).split(' ').map { it.removePrefix("و") }.filter { it.length > 2 }.toSet()
+    val new = Money.starterCategories().filter { s -> his.none { h -> h.icon == s.icon || w(h.name).any { it in w(s.name) } } }.mapIndexed { i, s -> s.copy(position = last + 1 + i + if (s.rare) 50 else 0) }
+    val all = m.copy(everyCategory = his + new, spends = emptyList()); val rare = his.firstOrNull { it.rare }
+    val moved = m.spends.filter { it.category == rare?.id && it.note.isNotBlank() }.mapNotNull { s -> QuickAdd.place(s.note, all)?.takeIf { it.first != rare?.id }?.let { s.copy(category = it.first, item = it.second) } }
+    dao.putCategories((his + new).map { c -> if (moved.any { it.category == c.id }) c.copy(example = false) else c }); dao.putSpends(moved); prefs { it.copy(kinds = 2) }
 }
 /** Takes back a salary entered by mistake: the month before is open again, as it was. */
 fun App.undoMonth() = change { m ->

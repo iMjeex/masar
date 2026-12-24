@@ -88,9 +88,16 @@ class MoneyTest {
     }
     @Test fun aWordFindsItsPlace() {
         val m = base(); fun p(s: String, x: Money = m) = QuickAdd.place(s, x)
-        assertEquals(2L to 0L, p("قهوة")); assertEquals(2L to 0L, p("لاتيه")); assertEquals(3L to 31L, p("بنزين")); assertEquals(3L to 33L, p("زيت")); assertEquals(1L to 0L, p("شاورما")); assertEquals(4L to 0L, p("البقالة")); assertEquals(9L to 0L, p("شي غريب")); assertEquals(9L to 0L, p(""))
+        assertEquals(2L to 0L, p("قهوة")); assertEquals(2L to 0L, p("لاتيه")); assertEquals(3L to 31L, p("بنزين")); assertEquals(3L to 33L, p("زيت")); assertEquals(1L to 0L, p("شاورما")); assertEquals(4L to 0L, p("البقالة")); assertNull("he is asked, it is not thrown among the rare", p("شي غريب")); assertNull(p(""))
         assertEquals("as he put it the last time", 1L to 0L, p("القهوة", base(Spend(1, 100, 1, 0, 15_00, 0, "قهوة")))); assertEquals("not to a place that is gone", 2L to 0L, p("قهوة", base(Spend(1, 100, 1, 0, 15_00, 0, "قهوة")).let { it.copy(everyCategory = it.everyCategory.map { c -> if (c.id == 1L) c.copy(hidden = true) else c }) })); assertNull(QuickAdd.place("قهوة", Money()))
         assertEquals("a renamed category is still found by its picture", 2L to 0L, p("كابتشينو", m.copy(everyCategory = cats.map { if (it.id == 2L) it.copy(name = "مشروبات") else it })))
+    }
+    @Test fun theReadyCategoriesKnowTheirWords() {
+        val c = Money.starterCategories(); val m = Money(everyCategory = c, everyItem = Money.starterItems(c[3])); assertEquals("each picture once", c.size, c.map { it.icon }.toSet().size); assertEquals("عرضية", c.last().name)
+        listOf("منظفات" to "البيت ومنظفات", "شراء كتب" to "كتب ومكتبة", "اغراض مكتبة" to "كتب ومكتبة", "ملابس" to "ملابس", "غسيل ملابس" to "مغسلة", "حلاق" to "حلاق وعناية", "شحن جوال" to "اشتراكات وباقات", "كفر جوال" to "إلكترونيات", "جوال" to "عرضية", "سلفة لصديقي" to "عرضية", "النهدي" to "صحة وصيدلية", "هدية لأمي" to "هدايا ومناسبات", "اوبر" to "مواصلات وتوصيل", "مقاضي البيت" to "بقالة", "بنزين" to "السيارة: بنزين", "غسيل سيارة" to "السيارة: غسيل سيارة", "صيانة مكيف" to "البيت ومنظفات")
+            .forEach { (a, b) -> assertEquals(a, b, QuickAdd.place(a, m)?.let { m.placeOf(it.first, it.second) }) }
+        val x = base(Spend(1, 100, 9, 0, 3_000_00, at("2026-12-28T17:00:00"), "جوال"), Spend(2, 100, 1, 0, 90_00, at("2026-12-28T18:00:00"))).let { b -> b.copy(everyCategory = b.everyCategory.map { if (it.id == 9L) it.copy(icon = "rare") else it }) }
+        assertEquals("a phone bought once does not say how he spends", x.free(x.month!!) - 90_00 / 3 * 28, x.atTheEnd(x.month!!, day("2026-12-29"), 900))
     }
     @Test fun whatTheNumbersSay() {
         val old = Month(50, at("2026-11-27T16:00:00"), 7_500_00, 0, at("2026-12-27T16:00:00"))

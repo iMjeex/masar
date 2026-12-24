@@ -61,9 +61,15 @@ typealias Say = (String, String?, () -> Unit) -> Unit
 val moneyIcons: List<Pair<String, ImageVector>> = listOf(
     "food" to Icons.Utensils, "basket" to Icons.ShoppingBasket, "coffee" to Icons.Coffee, "car" to Icons.Car, "phone" to Icons.Smartphone, "shirt" to Icons.Shirt,
     "home" to Icons.House, "health" to Icons.Stethoscope, "study" to Icons.GraduationCap, "gift" to Icons.Gift, "plane" to Icons.Plane, "game" to Icons.Gamepad2,
-    "family" to Icons.HeartHandshake, "store" to Icons.Store, "tools" to Icons.Wrench, "package" to Icons.Package,
+    "family" to Icons.Users, "store" to Icons.Store, "tools" to Icons.Wrench, "package" to Icons.Package,
+    "washer" to Icons.WashingMachine, "spray" to Icons.SprayCan, "book" to Icons.Book, "scissors" to Icons.Scissors, "tech" to Icons.Headphones, "gym" to Icons.Dumbbell,
+    "bus" to Icons.Bus, "heart" to Icons.HandHeart, "pill" to Icons.Pill, "laptop" to Icons.Laptop, "sofa" to Icons.Sofa, "bulb" to Icons.Lightbulb,
+    "water" to Icons.Droplets, "fuel" to Icons.Fuel, "baby" to Icons.Baby, "paw" to Icons.PawPrint, "cake" to Icons.Cake, "pizza" to Icons.Pizza,
+    "icecream" to Icons.IceCreamCone, "popcorn" to Icons.Popcorn, "tv" to Icons.Tv, "camera" to Icons.Camera, "music" to Icons.Music, "ticket" to Icons.Ticket,
+    "bike" to Icons.Bike, "tent" to Icons.Tent, "sprout" to Icons.Sprout, "flower" to Icons.Flower2, "glasses" to Icons.Glasses, "watch" to Icons.Watch,
+    "hammer" to Icons.Hammer, "key" to Icons.Key, "bed" to Icons.BedDouble, "work" to Icons.Briefcase, "card" to Icons.CreditCard, "trophy" to Icons.Trophy,
 )
-fun moneyIcon(k: String) = moneyIcons.firstOrNull { it.first == k }?.second ?: Icons.Package
+fun moneyIcon(k: String) = if (k == "rare") Icons.Zap else moneyIcons.firstOrNull { it.first == k }?.second ?: Icons.Package
 
 /** Eight earths and plants of the village, for categories. */
 val moneyColors = listOf(Color(0xFFC4553B), Color(0xFF6F8F4E), Color(0xFF8A5A35), Color(0xFF3F6C94), Color(0xFFD09A22), Color(0xFF9A5B7C), Color(0xFF3E8E86), Color(0xFF7D6E62))
@@ -92,7 +98,7 @@ fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: 
     val b = all.money; val mo = b.month; var sheet by remember { mutableStateOf<MoneySheet?>(null) }; val open: (MoneySheet) -> Unit = { sheet = it }
     BackHandler(page.value != "home") { page.value = "home" }; val scroll = rememberScrollState()     // back from a page, he is where he was
     val undoMonth: () -> Unit = { page.value = "home"; say("بدأ شهرك الجديد", "تراجع") { app.undoMonth() } }
-    if (mo == null) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money_start"), Arrangement.spacedBy(GAP)) {
+    if (mo == null) Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money_start"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("الفلوس", "نبدأ من راتبك")
         Card(Modifier.fillMaxWidth(), pad = 20) { Image(painterResource(R.drawable.money_pouch), null, Modifier.size(132.dp).align(Alignment.CenterHorizontally)); Spacer(Modifier.height(8.dp)); SalaryForm(all, m, app, undoMonth) }
     } else when (page.value) {
@@ -134,7 +140,7 @@ fun Note(text: String, icon: ImageVector, color: Int, modifier: Modifier = Modif
 @Composable
 private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: Say, scroll: ScrollState, go: (String) -> Unit, open: (MoneySheet) -> Unit) {
     val calendar = Days.of(m.now, 0); val late = calendar >= mo.nextPay; val soon = late || (calendar >= mo.nextPay - 3 && calendar - Days.of(mo.startedAt, 0) > 7); val left = b.daysLeft(mo, m.today)
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money"), Arrangement.spacedBy(GAP)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("الفلوس", if (late) "كان موعد راتبك ${Days.dayDate(mo.nextPay)}" else "الراتب الجاي ${Days.dayDate(mo.nextPay)}")
         if (soon) Card(Modifier.fillMaxWidth()) { CardTitle("نزل راتبك؟"); Text("سجّله ويبدأ شهرك الجديد.", style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("نزل الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("salary_late"), Icons.Banknote) { open(MoneySheet.Salary) } }
         Safe(b, mo, left, late, go)
@@ -228,7 +234,7 @@ private fun QuickCard(b: Money, mo: Month, today: Long, dayStart: Int, app: App,
         val p = place(i, q); val cat = b.everyCategory.firstOrNull { it.id == p?.first }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(MaterialTheme.shapes.medium).background(c.surfaceContainerHigh).clickable(role = Role.Button, onClickLabel = "عدّل المبلغ أو التصنيف") { choosing = i }.heightIn(min = 56.dp).padding(10.dp, 6.dp).testTag("read_$i"), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Round(cat?.icon ?: "package", cat?.color ?: 7)
-            Column(Modifier.weight(1f)) { Text(q.name.ifBlank { "بدون اسم" }, style = t.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis); Text((if (q.back) "استرجاع إلى " else "") + p?.let { b.placeOf(it.first, it.second) }.orEmpty(), Modifier.testTag("place_$i"), style = t.bodySmall, color = c.onSurfaceVariant) }
+            Column(Modifier.weight(1f)) { Text(q.name.ifBlank { "بدون اسم" }, style = t.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis); if (p == null) Text("اختر تصنيفها", Modifier.testTag("place_$i"), style = t.titleSmall, color = c.tertiary) else Text((if (q.back) "استرجاع إلى " else "") + p.let { b.placeOf(it.first, it.second) }, Modifier.testTag("place_$i"), style = t.bodySmall, color = c.onSurfaceVariant) }
             Text((if (q.back) "+" else "") + money(sum(i, q)), Modifier.testTag("sum_$i"), style = t.titleMedium); Icon(Icons.Pencil, null, Modifier.size(16.dp), tint = c.outline)
         }
     }
@@ -238,6 +244,7 @@ private fun QuickCard(b: Money, mo: Month, today: Long, dayStart: Int, app: App,
     if (read.isNotEmpty()) Box(Modifier.bringIntoViewRequester(seen).padding(bottom = 6.dp)) {
         MainButton(if (read.size > 1) "سجّلها كلها" else "سجّلها", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("quick_save"), Icons.Check, read.indices.all { sum(it, read[it]) > 0 }) {
             if (b.categories.isEmpty()) { say("أضف تصنيف أول من «المصاريف»", null) {}; return@MainButton }
+            read.indices.firstOrNull { place(it, read[it]) == null }?.let { choosing = it; return@MainButton }     // he is asked once; the next time it is known
             val l = read.mapIndexedNotNull { i, q -> place(i, q)?.let { Spend(Ids.next(), mo.id, it.first, it.second, if (q.back) -sum(i, q) else sum(i, q), Clock.now(), q.name.cut(40)) } }
             text = ""; focus.clearFocus(); if (l.isNotEmpty()) keep(l, if (l.size == 1) "انسجلت ${money(kotlin.math.abs(l[0].amount))} في ${b.nameOf(l[0].category, l[0].item)}" else "انسجلت ${spendsCount(l.size)}")
         }
@@ -256,8 +263,9 @@ private fun QuickCard(b: Money, mo: Month, today: Long, dayStart: Int, app: App,
     }
     if (choosing in read.indices) Sheet({ choosing = -1 }, "place_sheet", "وين تروح «${read[choosing].name.ifBlank { money(read[choosing].amount) }}»؟") {
         MoneyField(sums[choosing] ?: plain(read[choosing].amount), { sums[choosing] = it }, "المبلغ", "place_amount")
-        Places(b, place(choosing, read[choosing])) { x -> moved[choosing] = x }
-        MainButton("تم", Modifier.fillMaxWidth().testTag("place_done"), enabled = sum(choosing, read[choosing]) > 0) { choosing = -1 }
+        val asked = place(choosing, read[choosing]) == null; if (asked && read[choosing].name.isNotBlank()) Text("اختر مرة وحدة، وبعدها أعرفها لحالي.", style = t.bodyMedium, color = c.onSurfaceVariant)
+        Places(b, place(choosing, read[choosing])) { x -> moved[choosing] = x; if (asked) choosing = -1 }
+        MainButton("تم", Modifier.fillMaxWidth().testTag("place_done"), enabled = choosing in read.indices && sum(choosing, read[choosing]) > 0) { choosing = -1 }
     }
 }
 @Composable
@@ -267,7 +275,7 @@ private fun QuickChip(text: String, icon: ImageVector, onClick: () -> Unit) = Ro
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Places(b: Money, now: Pair<Long, Long>?, onPick: (Pair<Long, Long>) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    b.categories.forEach { x -> Chip(x.name, now == x.id to 0L, Modifier.testTag("place_${x.name}"), moneyIcon(x.icon)) { onPick(x.id to 0L) }; b.items(x).forEach { i -> Chip("${x.name}: ${i.name}", now == x.id to i.id, Modifier.testTag("place_${i.name}"), moneyIcon(x.icon)) { onPick(x.id to i.id) } } }
+    b.categories.sortedBy { it.example }.forEach { x -> Chip(x.name, now == x.id to 0L, Modifier.testTag("place_${x.name}"), moneyIcon(x.icon)) { onPick(x.id to 0L) }; b.items(x).forEach { i -> Chip("${x.name}: ${i.name}", now == x.id to i.id, Modifier.testTag("place_${i.name}"), moneyIcon(x.icon)) { onPick(x.id to i.id) } } }
 }
 
 @Composable
@@ -320,7 +328,7 @@ private fun Where(b: Money, mo: Month, m: Moment, dayStart: Int) = Card(Modifier
     Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
         val spent = drains.sumOf { it.amount }
         if (b.carried(mo) > 0) Note("عندك فائض ${money(b.carried(mo))} ريال من راتب ${b.before(mo)?.let { Days.salaryMonth(it.nextPay) }.orEmpty()}", Icons.Wallet, 1, Modifier.testTag("surplus"))
-        drains.firstOrNull()?.let { Note("أكثر شي يستنزفك: ${it.name}، ${percent(it.amount, spent)} من مصروفك", Icons.Coins, it.category.color, Modifier.testTag("drain")) }
+        drains.firstOrNull { !it.category.rare }?.let { Note("أكثر شي يستنزفك: ${it.name}، ${percent(it.amount, spent)} من مصروفك", Icons.Coins, it.category.color, Modifier.testTag("drain")) }
         drains.take(3).mapNotNull { b.inside(mo, it.category) }.take(2).forEach { Note(it, Icons.Info, 7) }
         b.grew(mo, m.now)?.let { Note(it, Icons.TrendingUp, 4) }
         b.atTheEnd(mo, m.today, dayStart)?.let { if (it >= 0) Note("لو كملت على هالمعدل، يبقى لك ${money(it / 100 * 100)} ريال وقت الراتب", Icons.TrendingUp, 1) else Note("لو كملت على هالمعدل، ينقصك ${money(-it / 100 * 100)} ريال قبل الراتب", Icons.TrendingUp, 0) }

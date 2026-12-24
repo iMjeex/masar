@@ -27,11 +27,13 @@ data class Prefs(
     val run: Run? = null,
     /** The day of the month the salary comes. */
     val payday: Int = 27,
+    /** Which set of ready categories he has. */
+    val kinds: Int = 1,
 ) {
     fun rows(): List<Setting> = listOf(
         Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
         Setting("sessionMinutes", "$sessionMinutes"), Setting("candleGoal", "$candleGoal"), Setting("fields", JSONArray(fields).toString()),
-        Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"),
+        Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"), Setting("kinds", "$kinds"),
         Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
     )
 
@@ -44,7 +46,7 @@ data class Prefs(
                 int("sessionMinutes", d.sessionMinutes, 5..180), int("candleGoal", d.candleGoal, 1..12),
                 runCatching { JSONArray(m["fields"]).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList()),
                 m["salary"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, m["budget"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, int("look", 0, 0..2),
-                runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(), int("payday", d.payday, 1..31),
+                runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(), int("payday", d.payday, 1..31), int("kinds", 1, 1..9),
             )
         }
     }

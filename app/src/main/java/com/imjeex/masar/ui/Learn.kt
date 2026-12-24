@@ -36,7 +36,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun LearnScreen(all: All, m: Moment, app: App, wish: MutableState<String>, length: MutableIntState) {
     val run = all.prefs.run
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("learn"), Arrangement.spacedBy(GAP)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("learn"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("التعلّم", if (run == null) "كل جلسة تخلصها تضوي شمعة" else null)
         AnimatedContent(run != null, label = "session") { going -> if (going) run?.let { Going(it, app) } ?: Box(Modifier.fillMaxWidth()) else Start(all, app, wish, length) }
         Card(Modifier.fillMaxWidth()) {

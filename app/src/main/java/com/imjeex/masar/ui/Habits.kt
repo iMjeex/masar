@@ -30,7 +30,7 @@ val suggestions = listOf("أذكار" to "sparkles", "قراءة" to "book", "م
 @Composable
 fun HabitsScreen(all: All, m: Moment, app: App, say: (String, String?, () -> Unit) -> Unit) {
     var editing by remember { mutableStateOf<Habit?>(null) }; var adding by rememberSaveable { mutableStateOf(false) }; val feel = LocalHapticFeedback.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("habits"), Arrangement.spacedBy(GAP)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("habits"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("العادات", if (all.habits.isEmpty()) "ابدأ بعادة أو ثنتين، والباقي يجي" else "فاتك تسجّل يوم؟ اضغط دائرته")
         all.habits.forEach { h ->
             Card(Modifier.fillMaxWidth(), pad = 0) {

@@ -37,9 +37,12 @@ data class Due(@PrimaryKey val id: Long, val month: Long, val kind: Int, val pla
 @Entity(tableName = "money_plan")
 data class Plan(@PrimaryKey val id: Long, val kind: Int, val name: String, val target: Long, val start: Long, val monthly: Long, val hidden: Boolean = false)
 
-/** [example]: a starter shown pale until it is used. */
+/** [example]: a ready one, kept apart until it is used. */
 @Entity(tableName = "money_category")
-data class Category(@PrimaryKey val id: Long, val name: String, val icon: String, val color: Int, val position: Int, val example: Boolean = false, val hidden: Boolean = false)
+data class Category(@PrimaryKey val id: Long, val name: String, val icon: String, val color: Int, val position: Int, val example: Boolean = false, val hidden: Boolean = false) {
+    /** For what comes once in years: it says nothing about how he usually spends. */
+    val rare get() = icon == "rare"
+}
 
 @Entity(tableName = "money_item")
 data class Item(@PrimaryKey val id: Long, val category: Long, val name: String, val hidden: Boolean = false)
@@ -111,15 +114,15 @@ data class Money(
     /** What grew most against the same point of the month before. */
     fun grew(m: Month, now: Long): String? {
         val old = months.lastOrNull { it.closedAt != null && it.startedAt < m.startedAt } ?: return null; val until = old.startedAt + (now - m.startedAt)
-        return everyCategory.mapNotNull { c ->
+        return everyCategory.filter { !it.rare }.mapNotNull { c ->
             val was = spendsOf(old).filter { it.category == c.id && it.at <= until }.sumOf { it.amount }; val now1 = total(m, c)
             if (was < 2000 || now1 <= was) null else Triple(c.name, now1, was)     // under 20 riyals says nothing
         }.filter { (_, a, was) -> (a - was) * 100 / was >= 20 }.maxByOrNull { (_, a, was) -> a.toDouble() / was }?.let { (n, a, was) -> "$n: ${money(a)} بدل ${money(was)} في نفس الوقت من الشهر اللي فات" }
     }
     /** At this pace, what is left when the salary comes. Null in the first two days: too early to say. */
     fun atTheEnd(m: Month, today: Long, dayStart: Int): Long? {
-        val gone = (today - Days.of(m.startedAt, dayStart)).toInt() + 1
-        return if (gone < 3 || spent(m) <= 0) null else free(m) - spent(m) / gone * (daysLeft(m, today) - 1)
+        val usual = spent(m) - everyCategory.filter { it.rare }.sumOf { total(m, it) }; val gone = (today - Days.of(m.startedAt, dayStart)).toInt() + 1
+        return if (gone < 3 || usual <= 0) null else free(m) - usual / gone * (daysLeft(m, today) - 1)
     }
 
     fun reached(p: Plan) = p.start + dues.filter { it.kind == p.kind && it.plan == p.id && it.paid }.sumOf { it.amount }
@@ -153,7 +156,8 @@ data class Money(
 
     companion object {
         const val LATE = " (من شهر فات)"
-        private val starters = listOf("مطاعم" to "food", "بقالة" to "basket", "قهوة وشاهي" to "coffee", "السيارة" to "car", "اشتراكات جوال" to "phone", "مغسلة ملابس" to "shirt", "أخرى وعرضية" to "package")
+        private val starters = listOf("مطاعم" to "food", "بقالة" to "basket", "قهوة وشاهي" to "coffee", "السيارة" to "car", "اشتراكات وباقات" to "phone", "مغسلة" to "washer", "البيت ومنظفات" to "home", "ملابس" to "shirt", "كتب ومكتبة" to "book", "حلاق وعناية" to "scissors", "صحة وصيدلية" to "health",
+            "إلكترونيات" to "tech", "ترفيه وألعاب" to "game", "هدايا ومناسبات" to "gift", "الأهل" to "family", "رياضة" to "gym", "سفر" to "plane", "مواصلات وتوصيل" to "bus", "دراسة ودورات" to "study", "صدقة وخير" to "heart", "عرضية" to "rare")
         fun starterCategories() = starters.mapIndexed { i, (n, k) -> Category(Ids.next(), n, k, i, i, example = true) }
         fun starterItems(car: Category) = listOf("بنزين", "غسيل سيارة", "تغيير زيت", "كفرات", "صيانة").map { Item(Ids.next(), car.id, it) }
 

@@ -130,7 +130,8 @@ fun CategorySheet(b: Money, x: Category?, app: App, close: () -> Unit, say: Say)
     fun add() { val n = new.trim(); if (n.isNotEmpty() && items.none { it.name == n }) items.add(Item(Ids.next(), x?.id ?: 0, n)); new = "" }
     Field(name, { name = it.cut(30) }, "اسم التصنيف", "category_name")
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { moneyColors.indices.forEach { i -> Box(Modifier.size(40.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton) { color = i }.semantics { contentDescription = "لون ${i + 1}" }, Alignment.Center) { Box(Modifier.size(if (i == color) 36.dp else 28.dp).clip(CircleShape).background(moneyColor(i)).then(if (i == color) Modifier.border(3.dp, c.onSurface, CircleShape) else Modifier)) } } }
-    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), maxItemsInEachRow = 6) {
+    if (x?.rare == true) Text("هذا للأشياء النادرة، مثل شراء جوال أو سلفة لصديق. ينحسب من فلوسك، وما يدخل في توقع آخر الشهر.", style = t.bodyMedium, color = c.onSurfaceVariant)
+    else FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), maxItemsInEachRow = 6) {
         moneyIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "أيقونة ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
         repeat((6 - moneyIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) }
     }

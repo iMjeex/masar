@@ -15,15 +15,32 @@ object QuickAdd {
         "ميه" to 100, "مئه" to 100, "ميتين" to 200, "ثلاثميه" to 300, "اربعميه" to 400, "خمسميه" to 500, "ستميه" to 600, "سبعميه" to 700, "ثمانميه" to 800, "تسعميه" to 900, "الفين" to 2000, "ثلاثه" to 3, "اربعه" to 4)
     private val thousand = setOf("الف", "الاف")
 
-    /** Words that say what kind of thing it is, by the picture of the category they belong to. */
+    /** Words that say what kind of thing it is, by the picture of the category they belong to. With _ between: only together. */
     private val words = mapOf(
-        "coffee" to "قهوه شاهي شاي كوفي لاتيه كابتشينو اسبريسو موكا ماتشا كرك قهوتين كافيه بارنز ستاربكس دانكن",
-        "food" to "مطعم مطاعم غداء غدا عشاء عشا فطور سحور وجبه برجر برقر بيتزا شاورما كبسه مندي بروست سندوتش سندويش ساندويتش فلافل سوشي هنقرستيشن جاهز كيتا البيك ماك ماكدونالدز كودو هرفي كنتاكي ايسكريم ايس كريم حلا وجبات",
-        "basket" to "بقاله تموينات تموين سوبرماركت بنده العثيم الدانوب خبز حليب مويه مويا ماء عصير خضار فواكه لحم دجاج رز بيض زيتون سكر مقاضي",
-        "car" to "سياره بنزين وقود ديزل زيت كفر كفرات بطاريه صيانه ورشه غسيل مواقف ساهر",
-        "phone" to "اشتراك نتفلكس شاهد سبوتيفاي يوتيوب ايكلاود شحن رصيد جوال تطبيق لعبه بلايستيشن",
-        "shirt" to "مغسله كوي ثوب ثياب ملابس",
-    ).flatMap { (k, l) -> l.split(' ').map { same(it) to k } }.toMap()
+        "coffee" to "قهوه شاهي شاي كوفي لاتيه كابتشينو اسبريسو موكا ماتشا كرك قهوتين كافيه بارنز ستاربكس دانكن بن هاف_مليون",
+        "food" to "مطعم مطاعم غداء غدا عشاء عشا فطور سحور وجبه وجبات برجر برقر بيتزا شاورما كبسه مندي بروست سندوتش سندويش ساندويتش فلافل سوشي هنقرستيشن جاهز كيتا البيك ماك ماكدونالدز كودو هرفي كنتاكي ايسكريم ايس_كريم حلا كيك معصوب فول بخاري",
+        "basket" to "بقاله تموينات تموين سوبرماركت بنده العثيم الدانوب لولو كارفور خبز حليب مويه مويا ماء عصير خضار فواكه لحم دجاج سمك رز بيض زيتون زيت_زيتون سكر تمر مقاضي سناك شيبس شوكولاته مقاضي_البيت",
+        "car" to "سياره بنزين وقود ديزل زيت كفر كفرات بطاريه صيانه ورشه غسيل_سياره مواقف ساهر مخالفه استماره فحص_دوري تامين_سياره",
+        "phone" to "اشتراك اشتراكات نتفلكس شاهد سبوتيفاي يوتيوب ايكلاود شحن رصيد باقه انترنت نت تطبيق شات كلود",
+        "washer" to "مغسله كوي غسيل ثوب_كوي غسيل_ملابس كوي_ثياب",
+        "home" to "منظفات منظف صابون كلوركس فيري مناديل ديتول معطر مكنسه اثاث مفرش مفارش سجاد لمبه لمبات مطبخ اواني صحون غاز جره_غاز سباك كهربائي نجار صيانه_مكيف بيت ديكور ستاير مخده لحاف",
+        "shirt" to "ملابس ثوب ثياب قميص بنطلون بلوزه جاكيت فروه شماغ غتره عقال جزمه جزم حذاء احذيه نعال شنطه ملابس_داخليه شراب زارا نمشي شي_ان ترنديول",
+        "book" to "كتاب كتب مكتبه جرير قرطاسيه دفتر دفاتر اقلام قلم طباعه تصوير_اوراق روايه مجله",
+        "scissors" to "حلاق حلاقه صالون شامبو عطر عطور كريم معجون معجون_اسنان عنايه شفره مزيل زيت_شعر بخور عود مساج",
+        "health" to "صيدليه دواء ادويه علاج مستشفي مستوصف دكتور طبيب عياده تحليل تحاليل اشعه اسنان نظاره نظارات فيتامين فيتامينات النهدي الدواء",
+        "tech" to "شاحن سماعه سماعات كيبورد ماوس كيبل سلك ملحقات كفر_جوال حمايه_جوال شاشه_حمايه ذاكره فلاش هاردسك راوتر الكترونيات",
+        "game" to "لعبه العاب بلايستيشن بلستيشن ستيم سينما فلم ترفيه ملاهي استراحه شاليه كشته قميز تذاكر تذكره",
+        "gift" to "هديه هدايا ورد زواج عزيمه مناسبه عيديه مولود عانيه",
+        "family" to "امي ابوي اخوي اختي اهل اهلي عيال مصروف_البيت",
+        "gym" to "نادي جيم رياضه بروتين كوره تمرين مكملات",
+        "plane" to "سفر طيران فندق رحله حجز تاشيره جواز السوده",
+        "bus" to "اوبر كريم_توصيل كريم_مشوار تاكسي مشوار توصيل باص قطار بولت دباب سمسا ارامكس شحنه",
+        "study" to "جامعه دوره دورات كورس كورسات رسوم_دراسيه يوديمي مذكره مذكرات ملزمه دراسه",
+        "heart" to "صدقه زكاه تبرع احسان كفاله وقف خير",
+        "rare" to "سلفه سلف دين_لصديق جوال ايفون سامسونج لابتوب كمبيوتر ايباد تلفزيون ثلاجه غساله مكيف فرن عرضي عرضيه",
+    ).flatMap { (k, l) -> l.split(' ').map { same(it.replace('_', ' ')) to k } }.toMap()
+    private fun phrase(said: List<String>): String? = said.zipWithNext { a, b -> words["$a $b"] }.firstNotNullOfOrNull { it }
+    private fun kind(said: List<String>): String? = said.asReversed().mapNotNull { words[it] }.let { l -> l.firstOrNull { it != "rare" } ?: l.firstOrNull() }
 
     private fun bare(s: String): String = s.trim().lowercase().replace(Regex("[\\u064B-\\u0652\\u0640]"), "").replace(Regex("[أإآ]"), "ا").replace('ة', 'ه').replace('ى', 'ي')
     /** The same word however it was typed: أ and ا, ة and ه, with ال or without. */
@@ -79,18 +96,18 @@ object QuickAdd {
         return out
     }
 
-    /** Where it belongs: as he put it the last time, else by the names of his own categories, else by what the word means. */
+    /** Where it belongs: as he put it the last time, else by the names of his own categories, else by what the word means. Null when nothing says it: then he is asked, once. */
     fun place(name: String, m: Money): Pair<Long, Long>? {
-        val n = same(name); val cats = m.categories; val open = cats.map { it.id }.toSet(); val items = m.everyItem.filter { !it.hidden && it.category in open }
-        if (n.isNotEmpty()) {
-            m.spends.lastOrNull { same(it.note) == n && it.category in open && (it.item == 0L || items.any { i -> i.id == it.item }) }?.let { return it.category to it.item }
-            val said = n.split(' ')
-            fun of(name: String) = same(name).split(' ')
-            items.firstOrNull { of(it.name).let { w -> w == said || said.containsAll(w) } }?.let { return it.category to it.id }
-            cats.firstOrNull { c -> said.any { w -> w.length > 2 && w in of(c.name).map { it.removePrefix("و") } } }?.let { return it.id to 0L }
-            if (said.size == 1) items.firstOrNull { n.length > 2 && n in of(it.name) }?.let { return it.category to it.id }     // "زيت" is "تغيير زيت"; "زيت زيتون" is not
-            said.asReversed().firstNotNullOfOrNull { w -> words[w] }?.let { k -> cats.firstOrNull { it.icon == k } }?.let { return it.id to 0L }
-        }
-        return (cats.firstOrNull { it.icon == "package" } ?: cats.lastOrNull())?.let { it.id to 0L }
+        val n = same(name); if (n.isEmpty()) return null; val cats = m.categories; val open = cats.map { it.id }.toSet(); val items = m.everyItem.filter { !it.hidden && it.category in open }
+        m.spends.lastOrNull { same(it.note) == n && it.category in open && (it.item == 0L || items.any { i -> i.id == it.item }) }?.let { return it.category to it.item }
+        val said = n.split(' '); fun of(name: String) = same(name).split(' ').map { if (it.length > 3) it.removePrefix("و") else it }
+        fun by(k: String?) = cats.firstOrNull { it.icon == k }?.let { it.id to 0L }
+        items.firstOrNull { of(it.name).let { w -> w.size > 1 && said.containsAll(w) } }?.let { return it.category to it.id }
+        by(phrase(said))?.let { return it }
+        items.firstOrNull { said.containsAll(of(it.name)) }?.let { return it.category to it.id }
+        cats.firstOrNull { said.containsAll(of(it.name)) }?.let { return it.id to 0L }
+        if (said.size == 1) items.firstOrNull { n.length > 2 && n in of(it.name) }?.let { return it.category to it.id }     // "زيت" is "تغيير زيت"; "زيت زيتون" is not
+        by(kind(said))?.let { return it }
+        return cats.firstOrNull { c -> said.any { w -> w.length > 2 && w in of(c.name) } }?.let { it.id to 0L }
     }
 }

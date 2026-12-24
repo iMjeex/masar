@@ -20,7 +20,9 @@ import java.io.File
 @org.junit.FixMethodOrder(org.junit.runners.MethodSorters.NAME_ASCENDING)
 class PhoneTest {
     private val ins = InstrumentationRegistry.getInstrumentation(); private val ui = UiDevice.getInstance(ins); private val ctx = ins.targetContext; private val app get() = ctx.app
-    private fun find(text: String) = ui.wait(Until.findObject(By.text(text)), 20_000) ?: throw AssertionError("not on the screen: $text").also { shot("missing") }
+    /** The emulator's own home screen sometimes stops answering and lays a question over everything. */
+    private fun wait(text: String) = ui.wait(Until.findObject(By.text(text)), 10_000) ?: run { ui.findObject(By.text("Wait"))?.click(); ui.wait(Until.findObject(By.text(text)), 20_000) }
+    private fun find(text: String) = wait(text) ?: throw AssertionError("not on the screen: $text").also { shot("missing") }
     private fun shot(name: String) { val d = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }; ui.takeScreenshot(File(d, "$name.png")) }
     private fun open() { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)) }
 
