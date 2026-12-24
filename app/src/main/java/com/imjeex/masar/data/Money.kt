@@ -5,6 +5,7 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
+import com.imjeex.masar.logic.QuickAdd
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -22,7 +23,8 @@ data class Month(@PrimaryKey val id: Long, val startedAt: Long, val salary: Long
 @Entity(tableName = "money_income", indices = [Index("month")])
 data class Income(@PrimaryKey val id: Long, val month: Long, val amount: Long, val source: String, val at: Long)
 
-/** Something this month's salary owes: a bill, or this month's part of a goal or a debt ([plan]). Held back until it is paid. */
+/** Something this month's salary owes: a bill, or this month's part of a goal or a debt ([plan]). Held back until it is paid.
+ *  [month] below 0: a bill that begins with the salary after that month. */
 @Entity(tableName = "money_due", indices = [Index("month")])
 data class Due(@PrimaryKey val id: Long, val month: Long, val kind: Int, val plan: Long, val name: String, val amount: Long, val monthly: Boolean, val paidAt: Long? = null) {
     val paid get() = paidAt != null
@@ -59,6 +61,10 @@ data class Money(
     fun incomesOf(m: Month) = incomes.filter { it.month == m.id }
     fun income(m: Month) = m.salary + incomesOf(m).sumOf { it.amount }
     fun duesOf(m: Month) = dues.filter { it.month == m.id }
+    /** Bills that begin with the next salary; nothing is held for them yet. */
+    fun waiting(m: Month) = dues.filter { it.month == -m.id }
+    /** Put into a goal or a debt beside the month's part. */
+    fun extras(m: Month, p: Plan) = duesOf(m).filter { it.kind == p.kind && it.plan == p.id && !it.monthly }
     fun held(m: Month, kind: Int) = duesOf(m).filter { it.kind == kind }.sumOf { it.amount }
     fun spendsOf(m: Month) = spends.filter { it.month == m.id }
     fun spent(m: Month) = spendsOf(m).sumOf { it.amount }
@@ -72,7 +78,7 @@ data class Money(
     /** The day's limit: what was free as the day began, over the days left. It stays still while he spends. A [budget] of his own can only make it smaller. */
     data class Daily(val limit: Long, val spent: Long) { val left get() = limit - spent; val share get() = if (limit <= 0) (if (spent > 0) 1f else 0f) else spent.toFloat() / limit }
     fun daily(m: Month, today: Long, dayStart: Int, budget: Long): Daily {
-        val now = spendsOf(m).filter { Days.of(it.at, dayStart) == today }.sumOf { it.amount }
+        val now = spendsOf(m).filter { Days.of(it.at, dayStart) == today }.sumOf { it.amount }.coerceAtLeast(0)     // what comes back is for all the days left, not for today
         val morning = (if (budget > 0) minOf(free(m), budget - spent(m)) else free(m)) + now
         return Daily(morning.coerceAtLeast(0) / daysLeft(m, today) / 100 * 100, now)     // whole riyals: easier to hold in mind
     }
@@ -91,8 +97,8 @@ data class Money(
         val old = months.lastOrNull { it.closedAt != null && it.startedAt < m.startedAt } ?: return null; val until = old.startedAt + (now - m.startedAt)
         return everyCategory.mapNotNull { c ->
             val was = spendsOf(old).filter { it.category == c.id && it.at <= until }.sumOf { it.amount }; val now1 = total(m, c)
-            if (was < 2000 || now1 <= was) null else c.name to ((now1 - was) * 100 / was).toInt()     // under 20 riyals says nothing
-        }.filter { it.second >= 20 }.maxByOrNull { it.second }?.let { "${it.first} زادت ${it.second}% عن نفس الوقت من الشهر اللي فات" }
+            if (was < 2000 || now1 <= was) null else Triple(c.name, now1, was)     // under 20 riyals says nothing
+        }.filter { (_, a, was) -> (a - was) * 100 / was >= 20 }.maxByOrNull { (_, a, was) -> a.toDouble() / was }?.let { (n, a, was) -> "$n: ${money(a)} بدل ${money(was)} في نفس الوقت من الشهر اللي فات" }
     }
     /** At this pace, what is left when the salary comes. Null in the first two days: too early to say. */
     fun atTheEnd(m: Month, today: Long, dayStart: Int): Long? {
@@ -110,20 +116,24 @@ data class Money(
         .filter { (a, l) -> l.size >= 2 && categories.any { it.id == a.category } && (a.item == 0L || everyItem.any { it.id == a.item && !it.hidden }) }
         .entries.sortedWith(compareByDescending<Map.Entry<Again, List<Spend>>> { it.value.size }.thenByDescending { e -> e.value.maxOf { it.at } }).take(4)
         .map { (a, _) -> if (a.name.isNotBlank()) a else a.copy(name = nameOf(a.category, a.item)) }
+    /** "السيارة: بنزين". */
+    fun placeOf(category: Long, item: Long): String = everyCategory.firstOrNull { it.id == category }?.name.orEmpty() + (everyItem.firstOrNull { it.id == item }?.let { ": ${it.name}" } ?: "")
+    /** A bill of this month that these words speak of: it is held already, and must not be counted twice. */
+    fun billIn(m: Month, words: String): Due? { val said = QuickAdd.same(words).split(' '); return duesOf(m).filter { it.kind == Due.BILL }.firstOrNull { d -> QuickAdd.same(d.name.removeSuffix(LATE)).split(' ').filter { it != "فاتوره" && it.isNotEmpty() }.let { it.isNotEmpty() && said.containsAll(it) } } }
     fun nameOf(category: Long, item: Long): String = everyItem.firstOrNull { it.id == item }?.name ?: everyCategory.firstOrNull { it.id == category }?.name.orEmpty()
 
     /** What a new salary brings with it: the monthly bills again, those left unpaid as late, and the month's part of every goal and debt. */
     fun next(id: Long, now: Long): List<Due> {
-        val old = months.lastOrNull(); val bills = old?.let(::duesOf).orEmpty().filter { it.kind == Due.BILL }
-        return bills.filter { !it.paid }.map { it.copy(id = Ids.next(), month = id, name = if (it.monthly) it.name + LATE else it.name, monthly = false) } +
-            bills.filter { it.monthly }.map { it.copy(id = Ids.next(), month = id, paidAt = null) } +
+        val old = month ?: months.lastOrNull(); val bills = old?.let(::duesOf).orEmpty().filter { it.kind == Due.BILL }
+        return bills.filter { !it.paid }.map { it.copy(id = Ids.next(), month = id, name = it.name.removeSuffix(LATE) + LATE, monthly = false) } +
+            (bills.filter { it.monthly } + old?.let(::waiting).orEmpty()).map { it.copy(id = Ids.next(), month = id, paidAt = null) } +
             plans.filter { !it.hidden }.mapNotNull { part(it, id) }
     }
     /** This month's part of a plan, or null when nothing is left or nothing is set. */
     fun part(p: Plan, month: Long): Due? { val a = minOf(p.monthly, p.target - reached(p)); return if (a <= 0) null else Due(Ids.next(), month, p.kind, p.id, p.name, a, true) }
 
     companion object {
-        const val LATE = " (متأخر)"
+        const val LATE = " (من شهر فات)"
         private val starters = listOf("مطاعم" to "food", "بقالة" to "basket", "قهوة وشاهي" to "coffee", "السيارة" to "car", "اشتراكات جوال" to "phone", "مغسلة ملابس" to "shirt", "أخرى وعرضية" to "package")
         fun starterCategories() = starters.mapIndexed { i, (n, k) -> Category(Ids.next(), n, k, i, i, example = true) }
         fun starterItems(car: Category) = listOf("بنزين", "غسيل سيارة", "تغيير زيت", "كفرات", "صيانة").map { Item(Ids.next(), car.id, it) }
@@ -150,8 +160,8 @@ fun amountText(s: String): String {
 fun amount(s: String): Long = amountText(s).toDoubleOrNull()?.let { (it * 100).roundToLong() } ?: 0
 fun plain(h: Long): String = money(h).replace(",", "")
 fun times(n: Int) = when { n == 1 -> "مرة"; n == 2 -> "مرتين"; n % 100 in 3..10 -> "$n مرات"; else -> "$n مرة" }
-/** Rounded; something is never shown as nothing. */
-fun percent(part: Long, all: Long): String = if (all <= 0) "0%" else (part * 100.0 / all).roundToLong().let { if (it == 0L && part > 0) "\u200E<1%" else "$it%" }
+/** Rounded; something is never shown as nothing. The mark before it keeps % on the same side in every line. */
+fun percent(part: Long, all: Long): String = if (all <= 0) "\u200E0%" else (part * 100.0 / all).roundToLong().let { if (it == 0L && part > 0) "\u200E<1%" else "\u200E$it%" }
 fun itemsCount(n: Int) = when { n == 1 -> "بند واحد"; n == 2 -> "بندين"; n % 100 in 3..10 -> "$n بنود"; else -> "$n بند" }
 fun monthsCount(n: Int) = when { n == 1 -> "شهر واحد"; n == 2 -> "شهرين"; n % 100 in 3..10 -> "$n شهور"; else -> "$n شهر" }
 fun spendsCount(n: Int) = when { n == 0 -> "بدون مصاريف"; n == 1 -> "مصروف واحد"; n == 2 -> "مصروفين"; n % 100 in 3..10 -> "$n مصاريف"; else -> "$n مصروف" }

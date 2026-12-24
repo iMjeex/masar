@@ -31,37 +31,47 @@ fun MoneyField(value: String, onChange: (String) -> Unit, label: String, tag: St
         textStyle = if (big) number else t.bodyLarge, shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.tertiary, focusedLabelColor = c.tertiary, cursorColor = c.tertiary, unfocusedBorderColor = c.outline))
 
+/** From which salary it is held. Near the end of the month most of it is paid already, so the next one is offered. */
+@Composable
+private fun Since(now: Boolean, onPick: (Boolean) -> Unit) { Text("من أي راتب ينحجز؟", style = t.titleSmall, color = c.onSurfaceVariant); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("راتبي الحالي", now, Modifier.testTag("since_now")) { onPick(true) }; Chip("الراتب الجاي", !now, Modifier.testTag("since_next")) { onPick(false) } } }
+private fun early(mo: Month, m: Moment) = mo.nextPay - Days.of(m.now, 0) >= 15
+
 /** The next salary, one of two days: the coming one, or the one after it. */
 @Composable
-private fun PayDays(from: Long, payday: Int, now: Long, onPick: (Long) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun PayDays(from: Long, today: Long, payday: Int, now: Long, onPick: (Long) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text("متى راتبك الجاي؟", style = t.titleSmall, color = c.onSurfaceVariant)
-    Money.paydays(from, payday).forEachIndexed { i, d -> Chip("${Days.dayDate(d)}، بعد ${days((d - from).toInt())}", d == now, Modifier.fillMaxWidth().testTag("pay_$i")) { onPick(d) } }
+    Money.paydays(from, payday).forEachIndexed { i, d -> Chip(Days.dayDate(d) + if (d > today) "، بعد ${days((d - today).toInt())}" else "", d == now, Modifier.fillMaxWidth().testTag("pay_$i")) { onPick(d) } }
 }
 
 @Composable
 fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
     val calendar = Days.of(m.now, 0); val two = Money.paydays(calendar, all.prefs.payday); val first = all.money.months.isEmpty()
-    var salary by rememberSaveable { mutableStateOf(if (all.prefs.salary > 0) "${all.prefs.salary}" else "") }; var next by rememberSaveable { mutableLongStateOf(if (first || two[0] - calendar >= 15) two[0] else two[1]) }
+    var next by rememberSaveable { mutableLongStateOf(if (first || two[0] - calendar >= 15) two[0] else two[1]) }
+    // beginning late in the month, the salary is mostly gone: what counts is what is left of it
+    val rest = first && next - calendar < 15; var salary by rememberSaveable { mutableStateOf(if (all.prefs.salary > 0 && !rest) "${all.prefs.salary}" else "") }
     val sums = rememberSaveable(saver = texts) { mutableStateListOf() }; val names = rememberSaveable(saver = texts) { mutableStateListOf() }; var saved by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
-        MoneyField(salary, { salary = it }, "كم نزل راتبك؟", "salary_amount", big = true)
-        if (first) Text("لو صرفت منه وبدأت بنص الشهر، اكتب اللي باقي معك الحين.", style = t.bodyMedium, color = c.onSurfaceVariant)
-        PayDays(calendar, all.prefs.payday, next) { next = it }
+        MoneyField(salary, { salary = it }, if (rest) "كم باقي معك الحين؟" else "كم نزل راتبك؟", "salary_amount", big = true)
+        if (first) Text(if (rest) "راتبك قرّب، فنبدأ باللي بقي معك. ولما ينزل سجّله من «نزل الراتب»." else "لو صرفت منه، اكتب اللي باقي معك الحين.", style = t.bodyMedium, color = c.onSurfaceVariant)
+        PayDays(calendar, calendar, all.prefs.payday, next) { next = it }
         sums.indices.forEach { i -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MoneyField(sums[i], { sums[i] = it }, "المبلغ", "extra_$i", Modifier.weight(1f)); Field(names[i], { names[i] = it.cut(30) }, "المصدر", "extra_name_$i", Modifier.weight(1f))
             IconButton({ sums.removeAt(i); names.removeAt(i) }) { Icon(Icons.X, "شيل هالمبلغ", Modifier.size(18.dp), tint = c.onSurfaceVariant) }
         } }
         QuietButton("جاك مبلغ غير الراتب؟", Modifier.fillMaxWidth().testTag("extra_add"), Icons.Plus) { sums.add(""); names.add("") }
+        if (sums.any { amount(it) > 0 }) Text("المجموع ${money(amount(salary) + sums.sumOf { amount(it) })} ريال", Modifier.testTag("month_sum"), style = t.titleMedium)
         MainButton("ابدأ الشهر", Modifier.fillMaxWidth().testTag("month_start"), enabled = amount(salary) > 0) { if (!saved) { saved = true; app.startMonth(amount(salary), sums.indices.map { amount(sums[it]) to names[it].trim() }.filter { it.first > 0 }, next); onDone() } }
     }
 }
 private val texts = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<String>, String>({ it.toList() }, { it.toMutableStateList() })
 
 @Composable
-fun MonthSheet(all: All, mo: Month, app: App, close: () -> Unit) = Sheet(close, "month_sheet", "راتب هالشهر") {
+fun MonthSheet(all: All, mo: Month, m: Moment, app: App, onUndo: () -> Unit, close: () -> Unit) = Sheet(close, "month_sheet", "راتب هالشهر") {
     var salary by rememberSaveable { mutableStateOf(plain(mo.salary)) }; var next by rememberSaveable { mutableLongStateOf(mo.nextPay) }; val began = Days.of(mo.startedAt, 0)
-    MoneyField(salary, { salary = it }, "الراتب", "salary_edit", big = true); PayDays(began, all.prefs.payday, next) { next = it }
+    MoneyField(salary, { salary = it }, "الراتب", "salary_edit", big = true); PayDays(began, Days.of(m.now, 0), all.prefs.payday, next) { next = it }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("month_save"), enabled = amount(salary) > 0) { app.editMonth(amount(salary), next); close() }
+    // for a salary entered by mistake; later there is too much in it to throw away
+    if (Days.of(m.now, 0) - began < 7) Remove("تراجع عن هالشهر", "month_undo", "تتراجع عن هالشهر؟", "ينحذف كل اللي سجلته من ${Days.date(mo.startedAt)}: الراتب والمصاريف والفواتير الجديدة." + if (all.money.months.size > 1) " ويرجع شهرك اللي قبله مفتوح مثل ما كان." else "") { app.undoMonth(); onUndo() }
 }
 
 @Composable
@@ -72,40 +82,44 @@ fun ExtraSheet(app: App, close: () -> Unit, say: Say) = Sheet(close, "extra_shee
 }
 
 @Composable
-private fun Remove(text: String, tag: String, title: String, why: String, onYes: () -> Unit) {
+private fun Remove(text: String, tag: String, title: String, why: String, yes: String = "احذف", onYes: () -> Unit) {
     var ask by remember { mutableStateOf(false) }
     TextButton({ ask = true }, Modifier.fillMaxWidth().testTag(tag)) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text(text, style = t.labelLarge, color = c.error) }
-    if (ask) Ask(title, why, "احذف", { ask = false }) { onYes() }
+    if (ask) Ask(title, why, yes, { ask = false }) { onYes() }
 }
 
 @Composable
-fun BillSheet(d: Due?, app: App, close: () -> Unit) = Sheet(close, "bill_sheet", if (d == null) "فاتورة جديدة" else "عدّل الفاتورة") {
-    var name by rememberSaveable { mutableStateOf(d?.name.orEmpty()) }; var sum by rememberSaveable { mutableStateOf(d?.let { plain(it.amount) }.orEmpty()) }; var monthly by rememberSaveable { mutableStateOf(d?.monthly ?: true) }; var saved by remember { mutableStateOf(false) }
+fun BillSheet(d: Due?, mo: Month, m: Moment, app: App, close: () -> Unit) = Sheet(close, "bill_sheet", if (d == null) "فاتورة جديدة" else "عدّل الفاتورة") {
+    var name by rememberSaveable { mutableStateOf(d?.name.orEmpty()) }; var sum by rememberSaveable { mutableStateOf(d?.let { plain(it.amount) }.orEmpty()) }; var monthly by rememberSaveable { mutableStateOf(d?.monthly ?: true) }; var now by rememberSaveable { mutableStateOf(if (d == null) early(mo, m) else d.month > 0) }; var saved by remember { mutableStateOf(false) }
     val ask = askNotices()
-    Field(name, { name = it.cut(40) }, "مثل: إيجار، فاتورة زين، تمارا", "bill_name"); MoneyField(sum, { sum = it }, "المبلغ", "bill_amount")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("كل شهر", monthly, Modifier.testTag("bill_monthly")) { monthly = true }; Chip("هالشهر بس", !monthly, Modifier.testTag("bill_once")) { monthly = false } }
-    MainButton("احفظ", Modifier.fillMaxWidth().testTag("bill_save"), enabled = name.isNotBlank() && amount(sum) > 0) { if (!saved) { saved = true; app.saveBill(d, name.trim(), amount(sum), monthly); ask(); close() } }
-    if (d != null) Remove("احذف الفاتورة", "bill_remove", "تحذف ${d.name}؟", "يرجع مبلغها لـ«آمن للصرف»، وما تنزل لك الشهر الجاي.") { app.dropDue(d); close() }
+    Field(name, { name = it.cut(40) }, "اسم الفاتورة (إيجار، زين، تمارا)", "bill_name"); MoneyField(sum, { sum = it }, "المبلغ", "bill_amount")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("كل شهر", monthly, Modifier.testTag("bill_monthly")) { monthly = true }; Chip("مرة وحدة", !monthly, Modifier.testTag("bill_once")) { monthly = false } }
+    if (d?.paid != true) Since(now) { now = it }
+    MainButton("احفظ", Modifier.fillMaxWidth().testTag("bill_save"), enabled = name.isNotBlank() && amount(sum) > 0) { if (!saved) { saved = true; app.saveBill(d, name.trim(), amount(sum), monthly, now); ask(); close() } }
+    if (d != null && d.paid && d.monthly) Remove("وقفها", "bill_stop", "توقف ${d.name}؟", "ما تنزل لك الشهر الجاي، واللي دفعته هالشهر يبقى محسوب. لو سجلتها بالغلط، شيل علامة الدفع وبعدها احذفها.", "وقفها") { app.stopBill(d); close() }
+    else if (d != null) Remove("احذف الفاتورة", "bill_remove", "تحذف ${d.name}؟", if (d.month < 0) "ما تنزل لك مع راتبك الجاي." else "يرجع مبلغها لـ«آمن للصرف»، وما تنزل لك الشهر الجاي.") { app.dropDue(d); close() }
 }
 
 @Composable
-fun PlanSheet(b: Money, p: Plan?, kind: Int, app: App, close: () -> Unit) {
-    val goal = kind == Due.GOAL
+fun PlanSheet(b: Money, p: Plan?, kind: Int, mo: Month, m: Moment, app: App, close: () -> Unit) {
+    val goal = kind == Due.GOAL; val mine = p?.let { x -> b.duesOf(mo).firstOrNull { it.kind == kind && it.plan == x.id && it.monthly } }; var since by rememberSaveable { mutableStateOf(if (p == null || p.monthly <= 0) early(mo, m) else mine != null) }
     Sheet(close, "plan_sheet", if (p == null) (if (goal) "هدف جديد" else "دين جديد") else (if (goal) "عدّل الهدف" else "عدّل الدين")) {
         var name by rememberSaveable { mutableStateOf(p?.name.orEmpty()) }; var target by rememberSaveable { mutableStateOf(p?.let { plain(it.target) }.orEmpty()) }; var start by rememberSaveable { mutableStateOf(p?.start?.takeIf { it > 0 }?.let(::plain).orEmpty()) }; var monthly by rememberSaveable { mutableStateOf(p?.monthly?.takeIf { it > 0 }?.let(::plain).orEmpty()) }; var saved by remember { mutableStateOf(false) }; val ask = askNotices()
         Field(name, { name = it.cut(40) }, if (goal) "وش الهدف؟ مثل: لابتوب، سفرة، طوارئ" else "لمين أو وش هو؟ مثل: قرض السيارة", "plan_name")
         MoneyField(target, { target = it }, if (goal) "كم تبي توصل له؟" else "كم الدين كامل؟", "plan_target"); MoneyField(monthly, { monthly = it }, if (goal) "كم تحجز له من كل راتب؟" else "كم القسط كل شهر؟", "plan_monthly")
         MoneyField(start, { start = it }, if (goal) "وفّرت منه شي قبل؟ (اختياري)" else "سددت منه شي قبل؟ (اختياري)", "plan_start")
-        MainButton("احفظ", Modifier.fillMaxWidth().testTag("plan_save"), enabled = name.isNotBlank() && amount(target) > 0) { if (!saved) { saved = true; app.savePlan(p, kind, name.trim(), amount(target), amount(start), amount(monthly)); if (!goal) ask(); close() } }
+        if (mine?.paid != true && amount(monthly) > 0) Since(since) { since = it }
+        MainButton("احفظ", Modifier.fillMaxWidth().testTag("plan_save"), enabled = name.isNotBlank() && amount(target) > 0) { if (!saved) { saved = true; app.savePlan(p, kind, name.trim(), amount(target), amount(start), amount(monthly), since); if (!goal) ask(); close() } }
         if (p != null) Remove(if (goal) "احذف الهدف" else "احذف الدين", "plan_remove", "تحذف ${p.name}؟", if (b.reached(p) > p.start) "اللي ${if (goal) "ادخرته" else "سددته"} من قبل يبقى محسوب في شهوره، وينفك حجز هالشهر لو ما دفعته." else "وينفك المبلغ المحجوز له هالشهر.") { app.dropPlan(p); close() }
     }
 }
 
 @Composable
-fun MoreSheet(p: Plan, app: App, close: () -> Unit, say: Say) = Sheet(close, "more_sheet", if (p.kind == Due.GOAL) "أضف لـ«${p.name}»" else "سدد زيادة من ${p.name}") {
+fun MoreSheet(b: Money, p: Plan, mo: Month, app: App, close: () -> Unit, say: Say) = Sheet(close, "more_sheet", if (p.kind == Due.GOAL) "أضف لـ«${p.name}»" else "سدد زيادة من ${p.name}") {
     var sum by rememberSaveable { mutableStateOf("") }; var saved by remember { mutableStateOf(false) }
-    Text("ينقص من «آمن للصرف» وينضاف له.", style = t.bodyMedium, color = c.onSurfaceVariant); MoneyField(sum, { sum = it }, "كم؟", "more_amount", big = true)
-    MainButton("احفظ", Modifier.fillMaxWidth().testTag("more_save"), enabled = amount(sum) > 0) { if (!saved) { saved = true; app.addToPlan(p, amount(sum)); say("انضاف ${money(amount(sum))} لـ«${p.name}»", null) {}; close() } }
+    val rest = (p.target - b.reached(p)).coerceAtLeast(0); val a = amount(sum); val over = a > rest
+    Text(if (over) "باقي ${money(rest)} بس ويكمل" else "ينقص من «آمن للصرف» وينضاف له.", Modifier.testTag("more_says"), style = t.bodyMedium, color = if (over) c.error else c.onSurfaceVariant); MoneyField(sum, { sum = it }, "كم؟", "more_amount", big = true)
+    MainButton("احفظ", Modifier.fillMaxWidth().testTag("more_save"), enabled = a > 0 && !over) { if (!saved) { saved = true; val e = Due(Ids.next(), mo.id, p.kind, p.id, p.name, a, false, Clock.now()); app.addToPlan(p, e); say("انضاف ${money(a)} لـ«${p.name}»", "تراجع") { app.dropExtra(p, e) }; close() } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -136,8 +150,8 @@ fun PutSheet(b: Money, mo: Month, at: MoneySheet.Put, app: App, m: Moment, daySt
     Sheet(close, "put_sheet", if (at.item == 0L) name else "$name (${cat.name})") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("صرفت", !back, Modifier.testTag("put_out")) { back = false }; Chip("رجع لي مبلغ", back, Modifier.testTag("put_back")) { back = true } }
         MoneyField(sum, { sum = it }, if (back) "كم رجع لك؟" else "كم صرفت؟", "put_amount", big = true); Field(note, { note = it.cut(40) }, if (back) "وش رجّعت؟ (اختياري)" else "ملاحظة (اختياري)", "put_note")
-        if (a > 0) Text(when { tooMuch -> "ما صرفت على $name إلا ${money(all)} هالشهر"; back -> "$name يصير ${money(all - a)}، ويبقى لك ${money(free + a)}"; else -> "$name يصير ${money(all + a)}، ويبقى لك ${money(free - a)}" }, Modifier.testTag("put_says"), style = t.bodyMedium, color = if (tooMuch || (!back && free - a < 0)) c.error else c.onSurfaceVariant)
-        MainButton(if (back) "سجّل الاسترجاع" else "سجّلها", Modifier.fillMaxWidth().testTag("put_save"), enabled = a > 0 && !tooMuch) {
+        if (a > 0) Text(when { tooMuch -> "صرفت على $name هالشهر ${money(all.coerceAtLeast(0))} بس. لو اللي رجّعته من شهر فات، عادي سجّله."; back -> "$name يصير ${money(all - a)}، ويبقى لك ${money(free + a)}"; else -> "$name يصير ${money(all + a)}، ويبقى لك ${money(free - a)}" }, Modifier.testTag("put_says"), style = t.bodyMedium, color = if (!back && free - a < 0) c.error else c.onSurfaceVariant)
+        MainButton(if (back) "سجّل الاسترجاع" else "سجّلها", Modifier.fillMaxWidth().testTag("put_save"), enabled = a > 0) {
             if (!saved) { saved = true; val l = listOf(Spend(Ids.next(), mo.id, at.category, at.item, if (back) -a else a, Clock.now(), note.trim())); app.spend(l); say(if (back) "رجع لك ${money(a)} من $name" else "انسجلت ${money(a)} على $name", "تراجع") { app.dropSpends(l) }; close() }
         }
         if (here.isNotEmpty()) {
@@ -152,9 +166,9 @@ fun PutSheet(b: Money, mo: Month, at: MoneySheet.Put, app: App, m: Moment, daySt
 }
 
 @Composable
-private fun MendSheet(b: Money, s: Spend, app: App, close: () -> Unit) = Sheet(close, "mend_sheet", "عدّل ${money(abs(s.amount))} ريال") {
+fun MendSheet(b: Money, s: Spend, app: App, close: () -> Unit) = Sheet(close, "mend_sheet", "عدّل ${money(abs(s.amount))} ريال") {
     var sum by rememberSaveable { mutableStateOf(plain(abs(s.amount))) }; var note by rememberSaveable { mutableStateOf(s.note) }; var place by remember { mutableStateOf(s.category to s.item) }
-    MoneyField(sum, { sum = it }, "المبلغ", "mend_amount", big = true); Field(note, { note = it.cut(40) }, "ملاحظة (اختياري)", "mend_note"); Text("وينه؟", style = t.titleSmall, color = c.onSurfaceVariant); Places(b, place) { place = it }
+    MoneyField(sum, { sum = it }, "المبلغ", "mend_amount", big = true); Field(note, { note = it.cut(40) }, "ملاحظة (اختياري)", "mend_note"); Text("في أي تصنيف؟", style = t.titleSmall, color = c.onSurfaceVariant); Places(b, place) { place = it }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("mend_save"), enabled = amount(sum) > 0) { app.spend(listOf(s.copy(amount = if (s.amount < 0) -amount(sum) else amount(sum), note = note.trim(), category = place.first, item = place.second))); close() }
     Remove("امسحها", "mend_remove", "تمسح ${money(abs(s.amount))}؟", if (s.amount < 0) "ينشال الاسترجاع كأنه ما صار." else "يرجع المبلغ لـ«آمن للصرف» كأنه ما انصرف.") { app.dropSpends(listOf(s)); close() }
 }

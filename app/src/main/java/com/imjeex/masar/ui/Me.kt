@@ -85,11 +85,12 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
             Text("الراتب يتعبى لك جاهز لما ينزل. والميزانية تخلي حد اليوم ما يعدّيها.", style = t.bodyMedium, color = c.onSurfaceVariant)
             Field(s, { s = digits(it) }, "راتبك الشهري بالريال", "salary", number = true); Field(b, { b = digits(it) }, "ميزانية مصاريفك بالشهر", "budget", number = true)
             var day by rememberSaveable { mutableIntStateOf(p.payday) }; Stepper("يوم الراتب", day, "يوم $day", 1..31, 1, "payday") { day = it }
+            if (day != p.payday && all.money.month != null) Text("يمشي من راتبك الجاي. موعد هالشهر تغيّره من الفلوس، ثم «دخلك»، ثم «الراتب».", style = t.bodySmall, color = c.onSurfaceVariant)
             MainButton("احفظ", Modifier.fillMaxWidth().testTag("money_save")) { set { it.copy(salary = s.toLongOrNull() ?: 0, budget = b.toLongOrNull() ?: 0, payday = day) }; close() }
         }
         "look" -> Sheet(close, "look_sheet", "الألوان") { looks.forEachIndexed { i, l -> Chip(l, p.look == i, Modifier.fillMaxWidth().testTag("look_$i"), listOf(Icons.Sunrise, Icons.Sun, Icons.Moon)[i]) { set { it.copy(look = i) } } } }
     }
-    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}. بتحل محل كل اللي في التطبيق الحين." + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
+    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها فلوس، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
 }
 val looks = listOf("مع الشمس", "فاتح", "داكن")
 

@@ -29,8 +29,8 @@ class MoneyTest {
         val m = base(Spend(1, 100, 2, 0, 15_00, at("2026-12-28T17:00:00")), Spend(2, 100, 1, 0, 60_00, at("2026-12-27T17:00:00")), Spend(3, 100, 1, 0, -20_00, at("2026-12-28T18:00:00"))).copy(
             incomes = listOf(Income(5, 100, 500_00, "بيع", 0)), dues = listOf(Due(6, 100, Due.BILL, 0, "إيجار", 2_000_00, true, 5), Due(7, 100, Due.BILL, 0, "زين", 300_00, true), Due(8, 100, Due.GOAL, 50, "لابتوب", 500_00, true), Due(9, 100, Due.DEBT, 60, "قرض", 700_00, true)))
         val x = m.month!!; assertEquals(8_000_00, m.income(x)); assertEquals("bills paid or not, saving, instalment, spending", (8000 - 2000 - 300 - 500 - 700 - 55) * 100L, m.free(x))
-        val today = day("2026-12-28"); assertEquals(30, m.daysLeft(x, today)); val d = m.daily(x, today, 900, 0); assertEquals("a refund counts against the day", -5_00, d.spent); assertEquals("whole riyals", (m.free(x) - 5_00) / 30 / 100 * 100, d.limit)
-        assertEquals("his own budget can only make it smaller", (1_000_00L - 55_00 - 5_00) / 30 / 100 * 100, m.daily(x, today, 900, 1_000_00).limit); assertEquals(1, m.daysLeft(x, day("2027-02-03")))
+        val today = day("2026-12-28"); assertEquals(30, m.daysLeft(x, today)); val d = m.daily(x, today, 900, 0); assertEquals("a refund is not room for today", 0, d.spent); assertEquals("whole riyals, and the refund is over all the days", m.free(x) / 30 / 100 * 100, d.limit)
+        assertEquals("his own budget can only make it smaller", (1_000_00L - 55_00) / 30 / 100 * 100, m.daily(x, today, 900, 1_000_00).limit); assertEquals(1, m.daysLeft(x, day("2027-02-03")))
         assertEquals("after an over-spent start nothing is open", 0, m.copy(months = listOf(x.copy(salary = 0))).daily(x.copy(salary = 0), today, 900, 0).limit)
     }
     @Test fun theLimitStaysStillWhileHeSpends() {
@@ -44,9 +44,9 @@ class MoneyTest {
     }
     @Test fun aNewSalaryBringsItsBills() {
         val m = base().copy(dues = listOf(Due(1, 100, Due.BILL, 0, "إيجار", 2_000_00, true, 5), Due(2, 100, Due.BILL, 0, "كهرب", 200_00, true), Due(3, 100, Due.BILL, 0, "مخالفة", 150_00, false), Due(4, 100, Due.BILL, 0, "هدية", 100_00, false, 5), Due(5, 100, Due.GOAL, 50, "سفرة", 300_00, true)), plans = listOf(Plan(50, Due.GOAL, "سفرة", 1_000_00, 0, 300_00), Plan(51, Due.DEBT, "قديم", 100_00, 0, 100_00, true)))
-        assertEquals(listOf("كهرب (متأخر)" to false, "مخالفة" to false, "إيجار" to true, "كهرب" to true, "سفرة" to true), m.next(200, 0).map { it.name to it.monthly }); assertTrue(m.next(200, 0).all { !it.paid && it.month == 200L }); assertEquals("each its own", 5, m.next(200, 0).map { it.id }.toSet().size)
-        val again = m.copy(months = m.months + Month(200, 1, 1, 1), dues = listOf(Due(9, 200, Due.BILL, 0, "كهرب (متأخر)", 200_00, false))).let { it.copy(months = it.months.sortedBy { x -> x.id }) }
-        assertEquals("late is said once", listOf("كهرب (متأخر)"), again.next(300, 0).filter { it.kind == Due.BILL }.map { it.name })
+        assertEquals(listOf("كهرب (من شهر فات)" to false, "مخالفة (من شهر فات)" to false, "إيجار" to true, "كهرب" to true, "سفرة" to true), m.next(200, 0).map { it.name to it.monthly }); assertTrue(m.next(200, 0).all { !it.paid && it.month == 200L }); assertEquals("each its own", 5, m.next(200, 0).map { it.id }.toSet().size)
+        val again = m.copy(months = m.months + Month(200, 1, 1, 1), dues = listOf(Due(9, 200, Due.BILL, 0, "كهرب (من شهر فات)", 200_00, false))).let { it.copy(months = it.months.sortedBy { x -> x.id }) }
+        assertEquals("late is said once", listOf("كهرب (من شهر فات)"), again.next(300, 0).filter { it.kind == Due.BILL }.map { it.name })
     }
     @Test fun paydays() {
         assertEquals(listOf(day("2026-12-27"), day("2027-01-27")), Money.paydays(day("2026-12-24"), 27)); assertEquals(listOf(day("2027-01-27"), day("2027-02-27")), Money.paydays(day("2026-12-27"), 27))
@@ -59,6 +59,19 @@ class MoneyTest {
         assertEquals("a word that begins with و stays whole", listOf(Triple("قهوة", 15_00L, false), Triple("وجبة", 30_00L, false)), r("قهوة 15 وجبة 30")); assertEquals(listOf(Triple("فاتورة مغسلة", 12_50L, false)), r("فاتورة مغسلة 12.5")); assertEquals(listOf(Triple("ثلاجة", 2_500_00L, false)), r("ثلاجة 2,500"))
         assertEquals(listOf(Triple("أمازون", 100_00L, true)), r("استرجاع أمازون 100")); assertEquals(listOf(Triple("", 20_00L, false)), r("20")); assertEquals(emptyList<Any>(), r("قهوة")); assertEquals(emptyList<Any>(), r("")); assertEquals(emptyList<Any>(), r("قهوة 0"))
     }
+    @Test fun aBillThatBeginsWithTheNextSalary() {
+        val m = base().copy(dues = listOf(Due(1, -100, Due.BILL, 0, "إيجار", 1_800_00, true), Due(2, -50, Due.BILL, 0, "قديم", 9_00, true))); val x = m.month!!
+        assertEquals("nothing is held for it", 7_500_00, m.free(x)); assertEquals(listOf("إيجار"), m.waiting(x).map { it.name }); assertEquals("once, in the new month", listOf(Triple(200L, "إيجار", true)), m.next(200, 0).map { Triple(it.month, it.name, it.monthly) })
+        val b = base().copy(dues = listOf(Due(1, 100, Due.BILL, 0, "فاتورة الكهرب", 300_00, true))); assertEquals(1L, b.billIn(x, "فاتورة كهرب")?.id); assertNull(b.billIn(x, "قهوة")); assertNull(b.billIn(x, ""))
+    }
+    @Test fun linesAsPeopleWriteThem() {
+        fun r(s: String) = QuickAdd.read(s).joinToString("+") { "${it.name}=${plain(it.amount)}${if (it.back) "رجع" else ""}" }
+        listOf("٣ قهوة ب٤٥" to "3 قهوة=45", "قهوة 2 ب 30" to "قهوة 2=30", "بنزين 91 ب50" to "بنزين 91=50", "2 كيلو لحم 90" to "2 كيلو لحم=90", "ايجار 2 الف" to "ايجار=2000", "ايجار ألف وخمسمية" to "ايجار=1500", "خمسين بنزين" to "بنزين=50",
+            "قهوة 15,5" to "قهوة=15.50", "قهوة ١٥،٥" to "قهوة=15.50", "ثلاجة ٢٬٥٠٠" to "ثلاجة=2500", "0551234567" to "", "تحويل 0551234567 200" to "تحويل 0551234567=200", "اشتراك 2026 150" to "اشتراك 2026=150", "ايفون 17 4500" to "ايفون 17=4500", "ps5 2100" to "ps5=2100",
+            "استرجعت 50 من نون" to "نون=50رجع", "رجعولي 80" to "=80رجع", "رجع لي 50 من نون" to "نون=50رجع", "صرفت 50 بنزين" to "بنزين=50", "اليوم صرفت 30 على الغداء" to "الغداء=30", "قهوة 15 وقود 100" to "قهوة=15+وقود=100", "قهوة 15 ورز 10" to "قهوة=15+رز=10", "قهوة 15 - بنزين 50" to "قهوة=15+بنزين=50",
+            "قهوة 15 بنزين 50" to "قهوة=15+بنزين=50", "15 قهوة 50 بنزين" to "قهوة=15+بنزين=50", "قهوة15" to "قهوة=15", "قهوة 15﷼" to "قهوة=15", "3 قهوة ب45 و2 شاي ب10" to "3 قهوة=45+2 شاي=10", "مية 5" to "مية=5", "20 30" to "=20+=30", "قهوة وشاهي 15" to "قهوة وشاهي=15").forEach { (a, b) -> assertEquals(a, b, r(a)) }
+        val m = base(); listOf("البيك" to 1L, "العثيم" to 4L, "الدانوب" to 4L, "كودو" to 1L, "وقود" to 3L, "زيت زيتون" to 4L, "تأمين سيارة" to 3L).forEach { (a, b) -> assertEquals(a, b, QuickAdd.place(a, m)!!.first) }; assertEquals("the car, not its washing", 3L to 0L, QuickAdd.place("سيارة", m))
+    }
     @Test fun aWordFindsItsPlace() {
         val m = base(); fun p(s: String, x: Money = m) = QuickAdd.place(s, x)
         assertEquals(2L to 0L, p("قهوة")); assertEquals(2L to 0L, p("لاتيه")); assertEquals(3L to 31L, p("بنزين")); assertEquals(3L to 33L, p("زيت")); assertEquals(1L to 0L, p("شاورما")); assertEquals(4L to 0L, p("البقالة")); assertEquals(9L to 0L, p("شي غريب")); assertEquals(9L to 0L, p(""))
@@ -68,8 +81,8 @@ class MoneyTest {
     @Test fun whatTheNumbersSay() {
         val old = Month(50, at("2026-11-27T16:00:00"), 7_500_00, 0, at("2026-12-27T16:00:00"))
         val m = base(Spend(1, 100, 2, 0, 90_00, at("2026-12-29T17:00:00"), "قهوة"), Spend(2, 100, 3, 31, 40_00, at("2026-12-29T18:00:00")), Spend(3, 100, 3, 32, 60_00, at("2026-12-28T18:00:00")), Spend(4, 50, 2, 0, 50_00, at("2026-11-28T18:00:00"), "قهوة"), Spend(5, 50, 2, 0, 500_00, at("2026-12-20T18:00:00"))).let { it.copy(months = listOf(old) + it.months) }
-        val x = m.month!!; assertEquals(listOf("السيارة" to 100_00L, "قهوة وشاهي" to 90_00L), m.drains(x).map { it.name to it.amount }); assertEquals("داخل السيارة: غسيل سيارة 60%، بنزين 40%", m.inside(x, cats[2])); assertNull(m.inside(x, cats[1]))
-        assertEquals("قهوة وشاهي زادت 80% عن نفس الوقت من الشهر اللي فات", m.grew(x, at("2026-12-29T20:00:00"))); assertNull("too early to say", m.atTheEnd(x, day("2026-12-28"), 900)); assertEquals(m.free(x) - 190_00 / 3 * 28, m.atTheEnd(x, day("2026-12-29"), 900))
+        val x = m.month!!; assertEquals(listOf("السيارة" to 100_00L, "قهوة وشاهي" to 90_00L), m.drains(x).map { it.name to it.amount }); assertEquals("داخل السيارة: غسيل سيارة \u200E60%، بنزين \u200E40%", m.inside(x, cats[2])); assertNull(m.inside(x, cats[1]))
+        assertEquals("قهوة وشاهي: 90 بدل 50 في نفس الوقت من الشهر اللي فات", m.grew(x, at("2026-12-29T20:00:00"))); assertNull("too early to say", m.atTheEnd(x, day("2026-12-28"), 900)); assertEquals(m.free(x) - 190_00 / 3 * 28, m.atTheEnd(x, day("2026-12-29"), 900))
     }
     @Test fun whatHeBuysAgain() {
         val now = at("2027-01-05T16:00:00"); fun s(i: Long, a: Long, n: String, d: Int, c: Long = 2) = Spend(i, 100, c, 0, a, now - d * 86_400_000L, n)

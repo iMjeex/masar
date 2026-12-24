@@ -80,11 +80,11 @@ private fun Start(all: All, app: App, wish: MutableState<String>, length: Mutabl
 
 /** One line when the phone would keep the end of a session to itself. */
 @Composable
-private fun Unheard() {
+fun Unheard(why: String = "الإشعارات مقفلة، فما راح تسمع نهاية الجلسة وأنت برا التطبيق. اضغط وافتحها") {
     val ctx = LocalContext.current; var heard by remember { mutableStateOf(true) }; val owner = LocalLifecycleOwner.current
     // the wait: while the phone is still asking him, nothing is known
     LaunchedEffect(Unit) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { delay(700); heard = NotificationManagerCompat.from(ctx).areNotificationsEnabled() } }
-    if (!heard) TextButton({ runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) } }, Modifier.fillMaxWidth()) { Text("الإشعارات مقفلة، فما راح تسمع نهاية الجلسة وأنت برا التطبيق. اضغط وافتحها", style = t.bodySmall, color = c.error, textAlign = TextAlign.Center) }
+    if (!heard) TextButton({ runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) } }, Modifier.fillMaxWidth()) { Text(why, style = t.bodySmall, color = c.error, textAlign = TextAlign.Center) }
 }
 
 @Composable

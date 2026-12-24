@@ -24,40 +24,46 @@ private fun App.change(f: suspend App.(Money) -> Unit) = write { f(moneyNow()); 
 /** The salary came: the open month is closed and kept, and a new one begins with the same bills. */
 fun App.startMonth(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long) = change { m ->
     val now = Clock.now(); val id = Ids.next(); val new = m.next(id, now)
-    m.month?.let { dao.putMonths(listOf(it.copy(closedAt = now))) }
-    dao.putMonths(listOf(Month(id, now, salary, nextPay))); dao.putDues(new); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), id, a, s, now) })
+    dao.putDues(new); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), id, a, s, now) })
+    dao.putMonths(listOfNotNull(m.month?.copy(closedAt = now), Month(id, now, salary, nextPay)))     // last and at once: there is never a month without its bills
     if (m.everyCategory.isEmpty()) { val l = Money.starterCategories(); dao.putCategories(l); dao.putItems(Money.starterItems(l.first { it.icon == "car" })) }
 }
 /** Takes back a salary entered by mistake: the month before is open again, as it was. */
 fun App.undoMonth() = change { m ->
     val cur = m.month ?: return@change
-    dao.dropMonth(cur.id); dao.dropIncomes(cur.id); dao.dropDues(cur.id); dao.dropSpends(cur.id)
     m.months.lastOrNull { it.id != cur.id }?.let { dao.putMonths(listOf(it.copy(closedAt = null))) }
+    dao.dropMonth(cur.id); dao.dropIncomes(cur.id); dao.dropDues(cur.id); dao.dropDues(-cur.id); dao.dropSpends(cur.id)
 }
 fun App.editMonth(salary: Long, nextPay: Long) = change { m -> m.month?.let { dao.putMonths(listOf(it.copy(salary = salary, nextPay = nextPay))) } }
 fun App.addIncome(amount: Long, source: String) = change { m -> m.month?.let { dao.putIncomes(listOf(Income(Ids.next(), it.id, amount, source, Clock.now()))) } }
 fun App.dropIncome(i: Income) = change { dao.dropIncome(i.id) }
 
 // ---------------------------------------------------------------- bills, goals, debts
-fun App.saveBill(d: Due?, name: String, amount: Long, monthly: Boolean) = change { m ->
-    val mo = m.month ?: return@change
-    dao.putDues(listOf(d?.copy(name = name, amount = amount, monthly = monthly) ?: Due(Ids.next(), mo.id, Due.BILL, 0, name, amount, monthly)))
+/** [now]: held from this salary; else it begins with the next one. */
+fun App.saveBill(d: Due?, name: String, amount: Long, monthly: Boolean, now: Boolean = true) = change { m ->
+    val mo = m.month ?: return@change; val month = if (now) mo.id else -mo.id
+    dao.putDues(listOf(d?.copy(month = month, name = name, amount = amount, monthly = monthly) ?: Due(Ids.next(), month, Due.BILL, 0, name, amount, monthly)))
 }
 fun App.dropDue(d: Due) = change { dao.dropDue(d.id) }
+/** It is paid, so it stays counted; it only stops coming back. */
+fun App.stopBill(d: Due) = change { dao.putDues(listOf(d.copy(monthly = false))) }
 fun App.pay(d: Due) = change { m -> m.dues.firstOrNull { it.id == d.id }?.let { dao.putDues(listOf(it.copy(paidAt = if (it.paid) null else Clock.now()))) } }
 
-/** Saves a goal or a debt, and sets this month's part of it anew if it has not been paid yet. */
-fun App.savePlan(p: Plan?, kind: Int, name: String, target: Long, start: Long, monthly: Long) = change { m ->
+/** This month's part set anew by what is left, unless it is paid. */
+private suspend fun App.setPart(p: Plan, month: Long, now: Boolean) {
+    val m = moneyNow(); val mine = m.dues.filter { it.month == month && it.kind == p.kind && it.plan == p.id && it.monthly }; if (mine.any { it.paid }) return
+    mine.forEach { dao.dropDue(it.id) }; if (now) m.part(p, month)?.let { dao.putDues(listOf(it)) }
+}
+/** Saves a goal or a debt. [now]: its part is held from this salary too. */
+fun App.savePlan(p: Plan?, kind: Int, name: String, target: Long, start: Long, monthly: Long, now: Boolean = true) = change { m ->
     val new = p?.copy(name = name, target = target, start = start, monthly = monthly) ?: Plan(Ids.next(), kind, name, target, start, monthly)
-    dao.putPlans(listOf(new)); val mo = m.month ?: return@change
-    val mine = m.duesOf(mo).filter { it.kind == kind && it.plan == new.id && it.monthly }
-    if (mine.any { it.paid }) return@change
-    mine.forEach { dao.dropDue(it.id) }; m.copy(plans = m.plans.filter { it.id != new.id } + new).part(new, mo.id)?.let { dao.putDues(listOf(it)) }
+    dao.putPlans(listOf(new)); m.month?.let { setPart(new, it.id, now) }
 }
 /** What was put into it stays counted; what was still to be put this month is free again. */
 fun App.dropPlan(p: Plan) = change { m -> dao.putPlans(listOf(p.copy(hidden = true))); m.month?.let { mo -> m.duesOf(mo).filter { it.kind == p.kind && it.plan == p.id && !it.paid }.forEach { dao.dropDue(it.id) } } }
-/** Something more, beside the month's part. */
-fun App.addToPlan(p: Plan, amount: Long) = change { m -> m.month?.let { dao.putDues(listOf(Due(Ids.next(), it.id, p.kind, p.id, p.name, amount, false, Clock.now()))) } }
+/** Something more, beside the month's part; when little is left, that part becomes smaller. */
+fun App.addToPlan(p: Plan, extra: Due) = change { m -> dao.putDues(listOf(extra)); if (m.dues.any { it.month == extra.month && it.kind == p.kind && it.plan == p.id && it.monthly }) setPart(p, extra.month, true) }
+fun App.dropExtra(p: Plan, extra: Due) = change { m -> dao.dropDue(extra.id); if (m.reached(p) >= p.target || m.dues.any { it.month == extra.month && it.kind == p.kind && it.plan == p.id && it.monthly }) setPart(p, extra.month, true) }
 
 // ---------------------------------------------------------------- spending
 fun App.spend(l: List<Spend>) = change { m -> dao.putSpends(l); dao.putCategories(m.everyCategory.filter { c -> c.example && l.any { it.category == c.id } }.map { it.copy(example = false) }) }     // a starter that is used is his
@@ -102,7 +108,7 @@ fun moneyPages(m: Money): List<Page> {
     val kinds = listOf("فاتورة", "ادخار", "دين")
     return listOf(
         Page("المصاريف", listOf("التاريخ", "التصنيف", "البند", "الملاحظة", "المبلغ", "النوع", "شهر الراتب"), m.spends.sortedBy { it.at }.map { listOf(Moment(it.at), cat(it.category), m.everyItem.firstOrNull { i -> i.id == it.item }?.name, it.note.ifBlank { null }, Riyals(it.amount), if (it.amount < 0) "استرجاع" else "مصروف", label(it.month)) }),
-        Page("الالتزامات", listOf("شهر الراتب", "النوع", "الاسم", "المبلغ", "الحالة", "تاريخ الدفع"), m.dues.map { listOf(label(it.month), kinds[it.kind], it.name, Riyals(it.amount), if (it.paid) "مدفوع" else "ما اندفع", it.paidAt?.let(::Moment)) }),
+        Page("الالتزامات", listOf("شهر الراتب", "النوع", "الاسم", "المبلغ", "الحالة", "تاريخ الدفع"), m.dues.filter { it.month > 0 }.map { listOf(label(it.month), kinds[it.kind], it.name, Riyals(it.amount), if (it.paid) "مدفوع" else "ما اندفع", it.paidAt?.let(::Moment)) }),
         Page("الدخل", listOf("التاريخ", "المصدر", "المبلغ", "شهر الراتب"), (m.months.map { listOf(Moment(it.startedAt), "الراتب", Riyals(it.salary), label(it.id)) to it.startedAt } + m.incomes.map { listOf(Moment(it.at), it.source.ifBlank { "بدون مصدر" }, Riyals(it.amount), label(it.month)) to it.at }).sortedBy { it.second }.map { it.first }),
         Page("الشهور", listOf("بداية الشهر", "نهايته", "الدخل", "الفواتير", "الادخار", "الديون", "المصاريف", "الباقي"), m.months.map { listOf(Moment(it.startedAt), it.closedAt?.let(::Moment), Riyals(m.income(it)), Riyals(m.held(it, Due.BILL)), Riyals(m.held(it, Due.GOAL)), Riyals(m.held(it, Due.DEBT)), Riyals(m.spent(it)), Riyals(m.free(it))) }),
         Page("الأهداف والديون", listOf("النوع", "الاسم", "المبلغ كامل", "وصلت", "الباقي", "كل شهر"), m.plans.map { listOf(if (it.kind == Due.GOAL) "هدف" else "دين", it.name, Riyals(it.target), Riyals(m.reached(it)), Riyals((it.target - m.reached(it)).coerceAtLeast(0)), Riyals(it.monthly)) }),
