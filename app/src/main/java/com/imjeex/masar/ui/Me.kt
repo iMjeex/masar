@@ -77,7 +77,7 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
             Card(Modifier.fillMaxWidth()) { LearnGoals(p) { q -> set { it.copy(sessionMinutes = q.sessionMinutes, candleGoal = q.candleGoal) } } }
             if (p.fields.isNotEmpty()) Text("المجالات", style = t.titleSmall, color = c.onSurfaceVariant)
             p.fields.forEach { f -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f), style = t.bodyLarge); IconButton({ drop = f }, Modifier.testTag("drop_$f")) { Icon(Icons.Trash2, "شيل $f", Modifier.size(19.dp), tint = c.onSurfaceVariant) } } }
-            if (drop.isNotEmpty()) Ask("تشيل مجال $drop؟", "الوقت اللي تعلمته فيه يبقى محسوب لك.", "شيله", { drop = "" }) { val f = drop; drop = ""; set { it.copy(fields = it.fields - f) } }
+            drop.takeIf { it.isNotEmpty() }?.let { f -> Ask("تشيل مجال $f؟", "الوقت اللي تعلمته فيه يبقى محسوب لك.", "شيله", { drop = "" }) { set { it.copy(fields = it.fields - f) } } }
         }
         "money" -> Sheet(close, "money_sheet", "الراتب والميزانية") {
             var s by rememberSaveable { mutableStateOf(if (p.salary > 0) "${p.salary}" else "") }; var b by rememberSaveable { mutableStateOf(if (p.budget > 0) "${p.budget}" else "") }
