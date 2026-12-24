@@ -81,8 +81,8 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Main(all: All, m: Moment, night: Boolean) {
         var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }; val bar = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val feel = LocalHapticFeedback.current
-        val say: (String, String?, () -> Unit) -> Unit = { text, action, f -> scope.launch { bar.currentSnackbarData?.dismiss(); if (bar.showSnackbar(text, action, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) f() } }
-        val wish = rememberSaveable { mutableStateOf("") }; val length = rememberSaveable { mutableIntStateOf(0) }     // what he chose to learn outlives the tab
+        val say: (String, String?, () -> Unit) -> Unit = { text, action, f -> scope.launch { bar.currentSnackbarData?.dismiss(); if (bar.showSnackbar(text, action, duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long) == SnackbarResult.ActionPerformed) f() } }
+        val wish = rememberSaveable { mutableStateOf("") }; val length = rememberSaveable(all.prefs.sessionMinutes) { mutableIntStateOf(0) }     // what he chose to learn outlives the tab
         BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
         Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
         val today by rememberUpdatedState(m.today)
         LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { app.candleLit.collect {
             feel.performHapticFeedback(HapticFeedbackType.Confirm); val lit = app.all.first { it.prefs.run == null }.candles(today)
-            say(if (lit == app.all.value.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضوّت شمعة جديدة", null) {}
+            say(if (lit == app.all.value.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضوّيت شمعة جديدة", null) {}
         } } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
             bottomBar = { Tabs(tab) { tab = it } }) { p ->

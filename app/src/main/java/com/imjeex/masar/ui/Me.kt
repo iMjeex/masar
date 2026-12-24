@@ -46,8 +46,9 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
                 }
             }
         }
-        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "عادة أنجزتها", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شمعة ضوّيتها", Modifier.weight(1f)) }
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }
+        Text("العادة $HABIT_POINTS نقاط، والشمعة $CANDLE_POINTS، والمزاج $MOOD_POINTS. وسلسلتك ما تنقص لو غبت يوم.", Modifier.padding(horizontal = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
         Card(Modifier.fillMaxWidth()) {
             CardTitle("الإعدادات")
             SettingRow(Icons.User, "اسمك", null, p.name.ifBlank { "بدون" }, Modifier.testTag("set_name")) { open = "name" }
@@ -57,7 +58,7 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
                 set { it.copy(dayStart = v) }
             }
             SettingRow(Icons.Flame, "جلسات التعلّم", null, "${candles(p.candleGoal)}، ${p.sessionMinutes} د", Modifier.testTag("set_learn")) { open = "learn" }
-            SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
+            SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) else if (p.budget > 0) "الميزانية ${riyals(p.budget)}" else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
         }
         Card(Modifier.fillMaxWidth()) {
@@ -72,9 +73,11 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
     when (open) {
         "name" -> Sheet(close, "name_sheet", "اسمك") { var n by rememberSaveable { mutableStateOf(p.name) }; Field(n, { n = it.take(24) }, "وش نناديك؟", "name_field"); MainButton("احفظ", Modifier.fillMaxWidth().testTag("name_save")) { set { it.copy(name = n.trim()) }; close() } }
         "learn" -> Sheet(close, "learn_sheet", "جلسات التعلّم") {
+            var drop by rememberSaveable { mutableStateOf("") }
             Card(Modifier.fillMaxWidth()) { LearnGoals(p) { q -> set { it.copy(sessionMinutes = q.sessionMinutes, candleGoal = q.candleGoal) } } }
             if (p.fields.isNotEmpty()) Text("المجالات", style = t.titleSmall, color = c.onSurfaceVariant)
-            p.fields.forEach { f -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f), style = t.bodyLarge); IconButton({ set { it.copy(fields = it.fields - f) } }) { Icon(Icons.Trash2, "شيل $f", Modifier.size(19.dp), tint = c.onSurfaceVariant) } } }
+            p.fields.forEach { f -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f), style = t.bodyLarge); IconButton({ drop = f }, Modifier.testTag("drop_$f")) { Icon(Icons.Trash2, "شيل $f", Modifier.size(19.dp), tint = c.onSurfaceVariant) } } }
+            drop.takeIf { it.isNotEmpty() }?.let { f -> Ask("تشيل مجال $f؟", "الوقت اللي تعلمته فيه يبقى محسوب لك.", "شيله", { drop = "" }) { set { it.copy(fields = it.fields - f) } } }
         }
         "money" -> Sheet(close, "money_sheet", "الراتب والميزانية") {
             var s by rememberSaveable { mutableStateOf(if (p.salary > 0) "${p.salary}" else "") }; var b by rememberSaveable { mutableStateOf(if (p.budget > 0) "${p.budget}" else "") }

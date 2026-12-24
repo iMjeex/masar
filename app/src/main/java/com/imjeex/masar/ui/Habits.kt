@@ -52,7 +52,7 @@ fun HabitsScreen(all: All, m: Moment, app: App, say: (String, String?, () -> Uni
         QuietButton("أضف عادة", Modifier.fillMaxWidth().testTag("add_habit"), Icons.Plus) { adding = true }
     }
     if (adding || editing != null) HabitSheet(editing, all, { adding = false; editing = null }, { h ->
-        app.hideHabit(h, true); say("انحذفت ${h.name}، ونقاطها باقية لك", "تراجع") { app.hideHabit(h, false) }
+        app.hideHabit(h, true); say("انحذفت عادة «${h.name}»، ونقاطها باقية لك", "تراجع") { app.hideHabit(h, false) }
     }) { name, icon -> app.saveHabit(editing, name, icon) }
 }
 

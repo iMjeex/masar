@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.imjeex.masar.data.*
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -47,12 +50,13 @@ class App : Application() {
     // ---------------------------------------------------------------- habits
     fun toggle(h: Habit, day: Long) = write { if (dao.undo(h.id, day) == 0) dao.putDone(listOf(Done(h.id, day))) }
     fun saveHabit(h: Habit?, name: String, icon: String) = write {
-        val l = dao.habitList()
-        dao.putHabits(listOf(h?.copy(name = name, icon = icon) ?: Habit((l.maxOfOrNull { it.id } ?: 0) + 1, name, icon, (l.maxOfOrNull { it.position } ?: 0) + 1, today())))
+        val l = dao.habitList(); val old = h ?: l.firstOrNull { it.hidden && it.name == name }     // one he had removed comes back with its days
+        dao.putHabits(listOf(old?.copy(name = name, icon = icon, hidden = false) ?: Habit((l.maxOfOrNull { it.id } ?: 0) + 1, name, icon, (l.maxOfOrNull { it.position } ?: 0) + 1, today())))
     }
     fun hideHabit(h: Habit, hidden: Boolean) = write { dao.putHabits(listOf(h.copy(hidden = hidden))) }
     /** The face and the line are written apart, so neither can put back an older version of the other. */
     fun moodLevel(day: Long, level: Int) = write { dao.putMoods(listOf(Mood(day, level, dao.moodList().firstOrNull { it.day == day }?.note.orEmpty()))) }
+    fun clearMood(day: Long) = write { dao.clearMood(day) }
     fun moodNote(day: Long, note: String) = write { dao.moodList().firstOrNull { it.day == day }?.let { dao.putMoods(listOf(it.copy(note = note))) } }
 
     // ---------------------------------------------------------------- learning sessions
@@ -72,12 +76,8 @@ class App : Application() {
     /** Ended by hand: the time that was learned is kept, the candle is for a session taken to its end. */
     fun stopSession() = write { end(prefsNow().run ?: return@write) }
 
-    /** Closes a session whose time is up, however the app came to notice. Returns it if this call closed it. */
-    suspend fun finishIfDue(): Run? = writing.withLock {
-        val r = prefsNow().run ?: return null
-        if (r.pausedLeft != null || Clock.now() < r.endAt) return null
-        close(r); r
-    }
+    /** Closes a session whose time is up, however the app came to notice; once begun it is not left half done. */
+    suspend fun finishIfDue() = withContext(NonCancellable) { writing.withLock { prefsNow().run?.let { if (it.pausedLeft == null && Clock.now() >= it.endAt) close(it) } } }
     /** After a restart of the phone the alarm is gone: finish what is due, or set it again. */
     suspend fun rearm() { finishIfDue(); writing.withLock { prefsNow().run?.let { if (it.pausedLeft == null) ring(it.endAt) } } }
     private suspend fun close(r: Run) { end(r); if (Clock.now() - r.endAt < 600_000) tellDone(r) }     // hours later it is no news
@@ -100,11 +100,11 @@ class App : Application() {
     /** The screen is in front of him: it says so itself, with the phone's own sound. */
     @Volatile var seen = false
     private fun tellDone(r: Run) {
-        if (seen) { runCatching { RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play() }; return }
+        if (seen) { runCatching { RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.apply { audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build() }?.play() }; return }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "نهاية جلسة التعلّم", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_flame).setContentTitle("ضوّت شمعة جديدة")
+        nm.notify(1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_flame).setContentTitle("ضوّيت شمعة جديدة")
             .setContentText("خلصت ${minutes(r.total / 60)} في ${r.field}").setContentIntent(open).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build())
     }
 

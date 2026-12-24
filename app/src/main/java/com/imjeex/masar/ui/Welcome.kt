@@ -55,7 +55,7 @@ fun Welcome(app: App, light: Light) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp, 14.dp), Arrangement.spacedBy(12.dp)) {
                         @Composable fun head(a: String, b: String) { Text(a, style = t.headlineMedium, color = c.secondary); Text(b, style = t.bodyLarge, color = c.onSurfaceVariant) }
                         when (s) {
-                            0 -> { head("حيّاك في مسار", "قرية صغيرة تكبر معك: عاداتك تخضّر مدرجاتها، وتعلّمك يضوي شموعها."); Field(name, { name = it.take(24) }, "وش نناديك؟", "w_name") }
+                            0 -> { head("حيّاك في مسار", "قرية صغيرة تكبر معك: عاداتك تزهر في مدرجاتها، وتعلّمك يضوي شموعها."); Field(name, { name = it.take(24) }, "وش نناديك؟", "w_name") }
                             1 -> { head("متى يبدأ يومك؟", "التحية تمشي على صحوتك، والعادات تتجدد مع بداية يومك."); Card(Modifier.fillMaxWidth()) { TimeRow("وقت صحوتك", null, wake, "w_wake", Icons.Sunrise) { wake = it }; TimeRow("بداية يومك الجديد", "قبلها ينحسب على اليوم اللي قبله", start, "w_start", Icons.Clock) { start = it } } }
                             2 -> { head("وش العادات اللي تهمك؟", "اختر اللي تقدر عليه كل يوم. تقدر تغيّرها بعدين.")
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { suggestions.forEach { (n, i) -> Chip(n, n in picked, Modifier.testTag("w_habit_$n"), habitIcon(i)) { if (!picked.remove(n)) picked.add(n) } } }

@@ -56,7 +56,7 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
                 val ink = if (dark) Color(0xFFFFF6E6) else Color(0xFF3B2A1C)
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = top + 6.dp).graphicsLayer { translationY = scroll.value * .2f; alpha = 1 - scroll.value / 500f }) {
                     Text(greeting(Clock.minuteOfDay(m.now), all.prefs.wake) + if (all.prefs.name.isBlank()) "" else " يا ${all.prefs.name}", Modifier.testTag("greeting").semantics { heading() }, style = t.headlineLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(Days.date(m.now), style = t.titleSmall, color = ink)
+                    Text(Days.date(m.now) + if (Days.of(m.now, 0) == m.today) "" else "، ويومك للحين ${Days.weekday(m.today)}", Modifier.testTag("date"), style = t.titleSmall, color = ink)
                 }
             }
             Column(Modifier.offset(y = (-26).dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.background).padding(EDGE), Arrangement.spacedBy(GAP)) {
@@ -76,7 +76,7 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
         // letters of the phone's own bar stay readable once the page is under them
         val edge = with(androidx.compose.ui.platform.LocalDensity.current) { (picture - 12.dp).toPx() }; val bar by remember(edge) { derivedStateOf { scroll.value >= edge } }
         LaunchedEffect(bar) { onCovered(bar) }
-        if (bar) Box(Modifier.fillMaxWidth().height(top).background(c.background.copy(alpha = .94f)))
+        if (bar) Box(Modifier.fillMaxWidth().height(top).background(c.background))
     }
 }
 
@@ -87,7 +87,7 @@ private fun HabitsCard(all: All, m: Moment, app: App, onHabits: () -> Unit) = Ca
         CardTitle("عادات اليوم", Modifier.weight(1f))
         TextButton(onHabits, Modifier.testTag("to_habits")) { Text(if (n == 0) "أضف عادة" else "$done من $n", style = t.titleSmall, color = c.tertiary) }
     }
-    if (n == 0) Text("أول عادة تضيفها تطلع هنا، ومع كل إنجاز تخضر مدرجاتك.", Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
+    if (n == 0) Text("أول عادة تضيفها تطلع هنا، ومع كل إنجاز تزهر مدرجاتك.", Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
     Column(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
         all.habits.chunked(2).forEach { pair -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) { pair.forEach { h -> HabitTile(h, all.isDone(h, m.today), Modifier.weight(1f).fillMaxHeight()) { app.toggle(h, m.today) } }; if (pair.size == 1 && n > 1) Spacer(Modifier.weight(1f)) } }
     }
@@ -126,27 +126,27 @@ private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(shown) { Candle(it < lit, Modifier.size(size.dp, (size * 1.36f).dp), it * 2.3f) } }
     }
     val run = all.prefs.run
-    Text(when { run?.pausedLeft != null -> "جلسة ${run.field} موقفة"; run != null -> "جلسة ${run.field} شغالة"; week == 0 -> "كل جلسة تخلصها تضوي شمعة"; else -> "تعلمت هالأسبوع ${time(week)}" }, style = t.bodyMedium, color = c.onSurfaceVariant)
+    Text(when { run?.pausedLeft != null -> "جلسة ${run.field} موقفة"; run != null -> "جلسة ${run.field} شغالة"; week == 0 -> "كل جلسة تخلصها تضوي شمعة"; else -> "تعلمت آخر 7 أيام ${time(week)}" }, style = t.bodyMedium, color = c.onSurfaceVariant)
     MainButton(if (run != null) "ارجع للجلسة" else "ابدأ جلسة", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("learn_go"), Icons.Flame, onClick = onLearn)
 }
 
 @Composable
 private fun MoodCard(all: All, m: Moment, app: App) = Card(Modifier.fillMaxWidth()) {
-    val day = m.today; val mood = all.mood(day); var note by remember(day, mood == null) { mutableStateOf(mood?.note.orEmpty()) }; val feel = LocalHapticFeedback.current
+    val day = m.today; val mood = all.mood(day); var note by remember(day, mood == null) { mutableStateOf(mood?.note.orEmpty()) }; var typed by remember(day, mood == null) { mutableStateOf(false) }; val feel = LocalHapticFeedback.current
     CardTitle("كيفك فعلاً؟")
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
         faces.forEachIndexed { i, f ->
             val on = mood?.level == i + 1; val s by animateFloatAsState(if (on) 1.12f else if (mood == null) 1f else .86f, spring(.5f, Spring.StiffnessMediumLow), label = "face")
-            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(on, role = Role.RadioButton) { feel.performHapticFeedback(HapticFeedbackType.Confirm); app.moodLevel(day, i + 1) }.padding(vertical = 6.dp).testTag("mood_${i + 1}"), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(on, role = Role.RadioButton) { feel.performHapticFeedback(HapticFeedbackType.Confirm); if (!on) app.moodLevel(day, i + 1) else if (note.isBlank() && mood?.note.isNullOrBlank()) app.clearMood(day) }.padding(vertical = 6.dp).testTag("mood_${i + 1}"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(painterResource(f), null, Modifier.size(46.dp).graphicsLayer { scaleX = s; scaleY = s; alpha = if (on || mood == null) 1f else .6f })
                 Text(moodNames[i], Modifier.padding(top = 6.dp), style = if (on) t.labelMedium else t.labelSmall, color = if (on) c.onSurface else c.onSurfaceVariant, maxLines = 1)
             }
         }
     }
     androidx.compose.animation.AnimatedVisibility(mood != null) {
-        Column { Spacer(Modifier.height(8.dp)); Field(note, { note = it.take(280) }, "سطر عن يومك (اختياري)", "mood_note") }
+        Column { Spacer(Modifier.height(8.dp)); Field(if (typed) note else mood?.note ?: note, { note = it.take(280); typed = true }, "سطر عن يومك (اختياري)", "mood_note") }
     }
     // the line is kept a moment after the last letter
-    LaunchedEffect(day, note) { if (mood != null && note != mood.note) { kotlinx.coroutines.delay(600); app.moodNote(day, note) } }
-    val last by rememberUpdatedState(Triple(day, note, mood?.note)); DisposableEffect(Unit) { onDispose { last.let { (d, n, kept) -> if (kept != null && n != kept) app.moodNote(d, n) } } }
+    LaunchedEffect(day, note) { if (typed && mood != null && note != mood.note) { kotlinx.coroutines.delay(600); app.moodNote(day, note) } }
+    val last by rememberUpdatedState(Triple(day, note, mood?.note.takeIf { typed })); DisposableEffect(Unit) { onDispose { last.let { (d, n, kept) -> if (kept != null && n != kept) app.moodNote(d, n) } } }
 }

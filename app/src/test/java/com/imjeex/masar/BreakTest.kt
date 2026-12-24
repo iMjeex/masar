@@ -91,6 +91,8 @@ class BreakTest {
     /** The app is left and opened again, so it looks at the clock. */
     private fun tick() { scene!!.moveToState(Lifecycle.State.CREATED); scene!!.moveToState(Lifecycle.State.RESUMED); settle() }
     private fun back(tag: String) { scene!!.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
+    /** True if this call closed a session. */
+    private suspend fun finished(): Boolean { val n = app.dao.sessionList().size; app.finishIfDue(); return app.dao.sessionList().size == n + 1 && app.prefsNow().run == null }
     private fun quiet() { rule.mainClock.advanceTimeBy(6_000); rule.waitForIdle() }
 
     // ================================================================== quick fingers
@@ -101,7 +103,7 @@ class BreakTest {
         twice("habit_3", 60, 9); same("nine more leave it undone", p, app.all.value.points)
         tap("tab_HABITS"); twice("day_1_2"); same("past day twice", 0, app.all.value.done.size)
         scroll("day_1_2"); tap("day_1_2"); settle(); same("past day once", setOf(Done(1, d - 2)), app.all.value.done)
-        twice("mood_4".also { tap("tab_TODAY") }); same("one mood", listOf(Mood(d, 4, "")), app.all.value.moods)
+        twice("mood_4".also { tap("tab_TODAY") }); note("a face touched twice: ${app.all.value.moods}"); app.moodLevel(d, 4); settle(); tapDown("mood_note"); type("mood_note", "سطر"); twice("mood_4"); rule.mainClock.advanceTimeBy(1000); settle(); same("a face with a line is not taken away", listOf(Mood(d, 4, "سطر")), app.all.value.moods)
     }
     @Test fun a2_startPauseStopTwice() {
         at("2026-12-24T16:20:00"); start(); tap("tab_LEARN"); val t = now
@@ -125,7 +127,7 @@ class BreakTest {
         tapDown("edit_1"); tapDown("habit_remove"); settle(); tapDown("edit_2"); tapDown("habit_remove"); settle(); note("two removed, on screen: undo buttons ${rule.onAllNodesWithText("تراجع").fetchSemanticsNodes().size}, أذكار named: ${shown("انحذفت أذكار")}, قراءة named: ${shown("انحذفت قراءة")}")
         rule.onNodeWithText("تراجع").performClick(); settle(); note("two removed, one undo -> ${app.all.value.habits.map { it.name }}"); same("the last one is back", listOf("قراءة", "مراجعة الدبلوم", "مشي", "تدريب إكسل"), app.all.value.habits.map { it.name })
         // the first is gone for good: the same name again begins from nothing
-        quiet(); tapDown("add_habit"); type("habit_name", "أذكار"); tapDown("habit_save"); settle(); val n = app.all.value.habits.last(); note("removed then added again: ${n}, days ${app.all.value.daysOf(n)}, all done ${app.all.value.done}")
+        quiet(); tapDown("add_habit"); type("habit_name", "أذكار"); tapDown("habit_save"); settle(); val n = app.all.value.habits.first { it.name == "أذكار" }; same("a removed one comes back with its days", 1, app.all.value.daysOf(n)); note("removed then added again: ${n}, days ${app.all.value.daysOf(n)}, all done ${app.all.value.done}")
     }
     @Test fun a7_welcomeNextTwice() {
         at("2026-12-24T16:20:00"); open(); see("welcome"); type("w_name", "مجيد"); twice("w_next", 90); shot("a7_after_double_next")
@@ -163,7 +165,7 @@ class BreakTest {
         field("إكسل"); field("  إكسل "); same("the same field is not taken twice", 3, app.all.value.prefs.fields.size)
         tapDown("new_field"); type("field_name", "   "); soft("blank field", nodes("field_save").fetchSemanticsNodes().first().config.contains(SemanticsProperties.Disabled)); type("field_name", "م".repeat(200)); tapDown("field_save"); gone("field_sheet"); settle(); same("cut to 30", 30, app.all.value.prefs.fields.last().length)
         field("Data \"analysis\" [1], 'x'"); field("🧮"); field("b".repeat(28) + emoji); same("six fields", 6, app.all.value.prefs.fields.size); shot("b2_fields")
-        val f = app.all.value.prefs.fields.last(); tapDown("start"); until("runs") { it.prefs.run != null }; same("runs with the last field", f, app.all.value.prefs.run?.field); shot("b2_going"); now += 1_500_000; runBlocking { app.finishIfDue() }; settle(); shot("b2_week")
+        val f = app.all.value.prefs.fields.last(); tapDown("start"); until("runs") { it.prefs.run != null }; same("runs with the last field", f, app.all.value.prefs.run?.field); shot("b2_going"); now += 1_500_000; runBlocking { app.finishIfDue() }; settle(); shot("b2_week"); quiet()
         tap("tab_TODAY"); tapDown("mood_1"); settle(); tapDown("mood_note"); type("mood_note", "ي".repeat(500)); rule.mainClock.advanceTimeBy(1000); settle(); same("a note of 500 is cut", 280, app.all.value.mood(d)?.note?.length)
         type("mood_note", "c".repeat(279) + emoji); rule.mainClock.advanceTimeBy(1000); settle(); soft("an emoji at the 280th place of the note is cut in half", !lone(app.all.value.mood(d)!!.note)); type("mood_note", "سطر\nوسطر $emoji"); rule.mainClock.advanceTimeBy(1000); settle(); same("note", "سطر\nوسطر $emoji", app.all.value.mood(d)?.note); shot("b2_note")
         tap("tab_ME"); tapDown("set_name"); type("name_field", "W".repeat(200)); tapDown("name_save"); settle(); same("name cut", 24, app.all.value.prefs.name.length); shot("b2_me"); tap("tab_TODAY"); shot("b2_name_today")
@@ -183,14 +185,13 @@ class BreakTest {
     }
     @Test fun c3_fieldsRemoved() {
         at("2026-12-24T16:20:00"); start(); tap("tab_LEARN"); tapDown("field_الدبلوم"); tapDown("start"); until("runs") { it.prefs.run?.field == "الدبلوم" }
-        tap("tab_ME"); tapDown("set_learn"); see("learn_sheet"); for (f in listOf("الدبلوم", "إكسل", "إنجليزي")) { rule.onNodeWithContentDescription("شيل $f").performScrollTo().performClick(); settle() }; same("no field", emptyList<String>(), app.all.value.prefs.fields); shot("c3_sheet"); back("learn_sheet")
-        same("it runs on", "الدبلوم", app.all.value.prefs.run?.field); tap("tab_LEARN"); see("going"); shot("c3_going"); now += 1_500_000; runBlocking { assertNotNull(app.finishIfDue()) }; settle(); same("its session is kept", listOf("الدبلوم" to 1500), app.all.value.sessions.map { it.field to it.seconds })
-        see("start"); soft("start is closed without a field", nodes("start").fetchSemanticsNodes().first().config.contains(SemanticsProperties.Disabled)); shot("c3_none"); runCatching { tapDown("start") }; settle(); same("nothing runs", null, app.all.value.prefs.run)
-        tapDown("new_field"); type("field_name", "جديد"); tapDown("field_save"); settle(); tapDown("start"); until("new one runs") { it.prefs.run?.field == "جديد" }
+        tap("tab_ME"); tapDown("set_learn"); see("learn_sheet"); for (f in listOf("الدبلوم", "إكسل", "إنجليزي")) { tapDown("drop_$f"); twice("yes"); settle() }; same("no field", emptyList<String>(), app.all.value.prefs.fields); shot("c3_sheet"); back("learn_sheet")
+        same("it runs on", "الدبلوم", app.all.value.prefs.run?.field); tap("tab_LEARN"); see("going"); shot("c3_going"); now += 1_500_000; runBlocking { assertTrue(finished()) }; settle(); same("its session is kept", listOf("الدبلوم" to 1500), app.all.value.sessions.map { it.field to it.seconds })
+        see("first_field"); soft("no start without a field", !has("start")); shot("c3_none"); quiet(); tapDown("first_field"); type("field_name", "جديد"); tapDown("field_save"); settle(); tapDown("start"); until("new one runs") { it.prefs.run?.field == "جديد" }
     }
     @Test fun c4_goalLowestAndHighest() {
         at("2026-12-24T16:20:00"); start(); tap("tab_ME"); tapDown("set_learn"); repeat(6) { if (!nodes("goal_candles_less").fetchSemanticsNodes().first().config.contains(SemanticsProperties.Disabled)) tap("goal_candles_less"); settle() }; same("lowest", 1, app.all.value.prefs.candleGoal); shot("c4_low"); back("learn_sheet"); tap("tab_TODAY"); shot("c4_today_low")
-        fun one() = runBlocking { app.startSession("إكسل", 300).join(); now += 300_000; assertNotNull(app.finishIfDue()) }
+        fun one() = runBlocking { app.startSession("إكسل", 300).join(); now += 300_000; assertTrue(finished()) }
         one(); settle(); tap("tab_LEARN"); same("one candle is the goal", "كملت هدفك: شمعة وحدة", words("lit"))
         runBlocking { app.write { prefs { it.copy(candleGoal = 11) } }.join() }; settle(); tap("tab_ME"); tapDown("set_learn"); tap("goal_candles_more"); settle(); same("highest", 12, app.all.value.prefs.candleGoal); soft("more is closed at 12", nodes("goal_candles_more").fetchSemanticsNodes().first().config.contains(SemanticsProperties.Disabled)); back("learn_sheet")
         repeat(14) { one() }; settle(); tick(); same("15 in one day", 15, app.all.value.candles(d)); tap("tab_LEARN"); same("text", "كملت هدفك: 15 شمعة", words("lit")); scroll("lit"); shot("c4_learn_15"); tap("tab_TODAY"); scroll("learn_go"); shot("c4_today_15")
@@ -258,13 +259,13 @@ class BreakTest {
     }
     @Test fun e2_endsOnAnotherTab() {
         at("2026-12-24T16:20:00"); start(); tap("tab_LEARN"); tapDown("start"); until("runs") { it.prefs.run != null }; tap("tab_HABITS"); see("add_habit"); now += 1_500_000; rule.mainClock.advanceTimeBy(1_500_100); until("done") { it.prefs.run == null && it.sessions.size == 1 }
-        rule.mainClock.autoAdvance = false; var said = false; repeat(40) { Thread.sleep(20); rule.mainClock.advanceTimeBy(50); said = said || shown("ضوّت شمعة جديدة") }; rule.mainClock.autoAdvance = true; soft("he is told on the other tab", said); same("still on habits", true, has("add_habit")); same("no notice while the app is open", 0, notices())
+        rule.mainClock.autoAdvance = false; var said = false; repeat(40) { Thread.sleep(20); rule.mainClock.advanceTimeBy(50); said = said || shown("ضوّيت شمعة جديدة") }; rule.mainClock.autoAdvance = true; soft("he is told on the other tab", said); same("still on habits", true, has("add_habit")); same("no notice while the app is open", 0, notices())
     }
     @Test fun e3_endsWhileHeIsAskedToStop() {
         at("2026-12-24T16:20:00"); start(); tap("tab_LEARN"); tapDown("start"); until("runs") { it.prefs.run != null }; now += 1_490_000; tick(); tapDown("stop"); see("yes"); shot("e3_ask"); now += 10_000; val y = nodes("yes").fetchSemanticsNodes().first().config[SemanticsActions.OnClick].action!!; rule.runOnUiThread { y() }; settle(); same("yes in the last instant is a candle", listOf(1500 to true), app.all.value.sessions.map { it.seconds to it.candle }); same("free", null, app.all.value.prefs.run)
     }
     @Test fun e4_pausedForThreeDays() {
-        at("2026-12-24T16:20:00"); start(); val x = d; tap("tab_LEARN"); tapDown("start"); until("runs") { it.prefs.run != null }; now += 600_000; tick(); tapDown("pause"); until("paused") { it.prefs.run?.pausedLeft == 900 }; now += 3 * 86_400_000L; tick(); same("15 left", "15:00", words("left")); shot("e4_paused"); tapDown("resume"); until("on") { it.prefs.run?.pausedLeft == null }; same("left", 900, app.all.value.prefs.run?.left(now)); now += 899_000; runBlocking { same("not a second early", null, app.finishIfDue()); now += 1000; assertNotNull(app.finishIfDue()) }; settle(); same("one session on the third day", listOf(Triple(x + 3, 1500, true)), app.all.value.sessions.map { Triple(it.day, it.seconds, it.candle) })
+        at("2026-12-24T16:20:00"); start(); val x = d; tap("tab_LEARN"); tapDown("start"); until("runs") { it.prefs.run != null }; now += 600_000; tick(); tapDown("pause"); until("paused") { it.prefs.run?.pausedLeft == 900 }; now += 3 * 86_400_000L; tick(); same("15 left", "15:00", words("left")); shot("e4_paused"); tapDown("resume"); until("on") { it.prefs.run?.pausedLeft == null }; same("left", 900, app.all.value.prefs.run?.left(now)); now += 899_000; runBlocking { same("not a second early", false, finished()); now += 1000; assertTrue(finished()) }; settle(); same("one session on the third day", listOf(Triple(x + 3, 1500, true)), app.all.value.sessions.map { Triple(it.day, it.seconds, it.candle) })
         // paused, and three days later ended by hand
         app.startSession("إكسل", 1500); settle(); val b = d; now += 600_000; app.pauseSession(); settle(); now += 3 * 86_400_000L; tick(); tapDown("stop"); tap("yes"); settle(); val s = app.all.value.sessions.last(); note("learned 10 min on day $b, paused, ended by hand 3 days later: counted on ${s.day} (${s.day - b} days later)"); same("10 minutes", 600, s.seconds); same("counted on the day it was learned", b, s.day)
     }
@@ -292,7 +293,7 @@ class BreakTest {
         at("2026-12-24T16:20:00"); start(); tap("habit_1"); settle(); app.startSession("إكسل", 600); settle(); val a = app.all.value; val good = runBlocking { app.backup() }; tap("tab_ME")
         val r = Random(1); val files = mapOf("empty" to ByteArray(0), "spaces" to "  \n".toByteArray(), "cut" to good.toByteArray().let { it.copyOf(it.size / 2) }, "another app" to """{"app":"iread","version":1,"habits":[],"done":[],"sessions":[],"moods":[],"settings":{}}""".toByteArray(), "bytes" to r.nextBytes(5000), "list" to "[1,2]".toByteArray(), "newer" to good.replace("\"version\": 1", "\"version\": 2").toByteArray(), "no moods" to """{"app":"masar","version":1,"habits":[],"done":[],"sessions":[],"settings":{}}""".toByteArray(), "words for numbers" to """{"app":"masar","version":1,"habits":[],"done":[["a","b"]],"sessions":[],"moods":[],"settings":{}}""".toByteArray(), "deep" to "[".repeat(200_000).toByteArray(), "huge, not ours" to ByteArray(60_000_000) { 'x'.code.toByte() })
         for ((n, b) in files) { val f = File.createTempFile("other", ".json"); f.writeBytes(b); val t = System.nanoTime(); picker("restore", f); val ok = runCatching { rule.waitUntil(20_000) { shown("هذا مو ملف نسخة من مسار") || shown("تسترجع هالنسخة؟") } }.isSuccess; note("file '$n': ${(System.nanoTime() - t) / 1_000_000} ms, answered $ok"); soft("$n: he is told", ok && shown("هذا مو ملف نسخة من مسار")); same("$n: nothing changed", a, app.all.value); f.delete(); quiet() }
-        picker("restore", File("/nowhere/x.json")); waitText("هذا مو ملف نسخة من مسار"); picker("backup", File("/nowhere/x.json")); quiet()
+        picker("restore", File("/nowhere/x.json")); waitText("هذا مو ملف نسخة من مسار"); quiet(); picker("backup", File("/nowhere/x.json")); waitText("ما قدرت أحفظ الملف")
     }
     @Test fun f3_aFileWithStrangeValues() {
         at("2026-12-24T16:20:00"); start(); val x = d
@@ -333,7 +334,7 @@ class BreakTest {
                             val field = listOf("س", "ص", "ع").random(r); val total = r.nextInt(1, 37) * 300; app.startSession(field, total).join(); var gone = 0
                             while (r.nextInt(3) == 0) { val s = r.nextInt(0, total - gone); wait(s); gone += s; app.pauseSession().join(); wait(r.nextInt(1, 90_000)); app.resumeSession().join() }
                             if (r.nextInt(3) == 0) { val s = r.nextInt(0, total - gone); wait(s); gone += s; if (r.nextBoolean()) { app.pauseSession().join() }; app.stopSession().join(); if (gone >= 60) learned += S(mine(now), field, gone, false) }
-                            else { wait(total - gone); val end = now; wait(if (r.nextBoolean()) 0 else r.nextInt(1, 40_000)); assertNotNull(app.finishIfDue()); learned += S(mine(end), field, total, true) }
+                            else { wait(total - gone); val end = now; wait(if (r.nextBoolean()) 0 else r.nextInt(1, 40_000)); assertTrue(finished()); learned += S(mine(end), field, total, true) }
                         }
                     }
                 }
@@ -372,7 +373,7 @@ class BreakTest {
     }
     @Test fun e6_manyAtOnce() {
         at("2026-12-24T16:20:00"); start(show = false); val h = app.all.value.habits[0]; runBlocking { (1..201).map { app.toggle(h, d) }.forEach { it.join() } }; until("odd is done") { it.done == setOf(Done(1, d)) }
-        app.startSession("إكسل", 300); app.startSession("الدبلوم", 300); runBlocking { app.write { }.join(); now += 300_000; val l = (1..50).map { java.util.concurrent.CompletableFuture.supplyAsync { runBlocking { app.finishIfDue() } } }.map { it.get() }; same("closed by one only", 1, l.count { it != null }) }; until("one") { it.sessions.size == 1 && it.prefs.run == null }
+        app.startSession("إكسل", 300); app.startSession("الدبلوم", 300); runBlocking { app.write { }.join(); now += 300_000; (1..50).map { java.util.concurrent.CompletableFuture.supplyAsync { runBlocking { app.finishIfDue() } } }.forEach { it.get() } }; until("one") { it.sessions.size == 1 && it.prefs.run == null }
         // clock a little back, as the network does it, then a pause: is time lost
         val t = now; app.startSession("إكسل", 1500); settle(); now = t + 60_000; now -= 180_000; app.pauseSession(); settle(); note("clock 3 min back after 1 min of a session, then paused: left ${app.all.value.prefs.run?.pausedLeft} of 1500")
     }

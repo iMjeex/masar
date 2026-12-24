@@ -21,7 +21,7 @@ jobs:
         run: VERSION_CODE=${{ github.run_number }} gradle --no-daemon --continue testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest 2>&1 | tee build.txt; exit ${PIPESTATUS[0]}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: masar-apk, path: app/build/outputs/apk/*/*.apk }
+        with: { name: masar-apk, path: app/build/outputs/apk/release/*.apk }
       - name: Results
         if: always()
         run: |
