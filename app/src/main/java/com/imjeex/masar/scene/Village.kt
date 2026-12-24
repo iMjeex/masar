@@ -164,13 +164,13 @@ class Village(private val art: Art) {
         val lift = 18 * f.size * if (beats) p / 1.15f else 1 - (p - 1.15f) / .45f
         val pose = if (beats) beat[((now * 13 + f.ph * 5) % 7).toInt()] else 2
         birdLight(l); val turn = atan2(vy, abs(vx) + 1e-3f) * 180f / PI.toFloat() * .7f
-        put(c, (if (vx < 0) art.birdsLeft else art.birds)[pose], at(u, f.x0, f.x1, f.x2), at(u, f.y0, f.y1, f.y2) - lift, f.size, 1f, if (vx < 0) -turn else turn)
+        put(c, (if (vx < 0) art.birdsLeft else art.birds)[pose], at(u, f.x0, f.x1, f.x2), at(u, f.y0, f.y1, f.y2) - lift, f.size * 2, 1f, if (vx < 0) -turn else turn)
         sprite.colorFilter = null
     }
     private fun homeBirds(c: Canvas, u: Float, t: Float, l: Light) {
         birdLight(l)
         fun sit(x: Float, y: Float, size: Float, left: Boolean, ph: Int) {
-            val b = (if (left) art.birdsLeft else art.birds)[rest[((t * 1.5f).toInt() + ph) % rest.size]]; put(c, b, x, y - b.height * size / 2, size, 1f)
+            val b = (if (left) art.birdsLeft else art.birds)[rest[((t * 1.5f).toInt() + ph) % rest.size]]; put(c, b, x, y - b.height * size, size * 2, 1f)
         }
         if (u < 6f || u > 26.4f) sit(352f, 496f, .25f, false, 0)
         if (u in 8.1f..24f) sit(700f, 466f, .25f, true, 3)

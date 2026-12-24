@@ -41,19 +41,22 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Image(painterResource(stages[all.stage.ordinal]), null, Modifier.size(92.dp))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
-                    CardTitle(all.stage.title); Text(all.next?.let { "باقي ${it.from - all.points} نقطة وتصير ${it.title}" } ?: "وصلت أكبر شجرة", style = t.bodyMedium, color = c.onSurfaceVariant)
+                    CardTitle(all.stage.title); Text(all.next?.let { "باقي ${points(it.from - all.points)} وتصير ${it.title}" } ?: "وصلت أكبر شجرة", style = t.bodyMedium, color = c.onSurfaceVariant)
                     Bar(all.next?.let { (all.points - all.stage.from) / (it.from - all.stage.from).toFloat() } ?: 1f)
                 }
             }
         }
-        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "عادة أنجزتها", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شمعة أضأتها", Modifier.weight(1f)) }
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "عادة أنجزتها", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شمعة ضوّيتها", Modifier.weight(1f)) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }
         Card(Modifier.fillMaxWidth()) {
             CardTitle("الإعدادات")
             SettingRow(Icons.User, "اسمك", null, p.name.ifBlank { "بدون" }, Modifier.testTag("set_name")) { open = "name" }
             TimeRow("وقت صحوتك", "التحية تمشي عليه", p.wake, "set_wake", Icons.Sunrise) { v -> set { it.copy(wake = v) } }
-            TimeRow("بداية يومك الجديد", "قبلها ينحسب على اليوم اللي قبله", p.dayStart, "set_start", Icons.Clock) { v -> set { it.copy(dayStart = v) } }
-            SettingRow(Icons.Flame, "جلسات التعلّم", null, "${p.candleGoal} × ${p.sessionMinutes} د", Modifier.testTag("set_learn")) { open = "learn" }
+            TimeRow("بداية يومك الجديد", "قبلها ينحسب على اليوم اللي قبله", p.dayStart, "set_start", Icons.Clock) { v ->
+                val now = Clock.now(); if (Days.of(now, v) != Days.of(now, p.dayStart)) say("يومك الحين صار ${Days.weekday(Days.of(now, v))}، واللي سجلته باقي على تاريخه", null) {}
+                set { it.copy(dayStart = v) }
+            }
+            SettingRow(Icons.Flame, "جلسات التعلّم", null, "${candles(p.candleGoal)}، ${p.sessionMinutes} د", Modifier.testTag("set_learn")) { open = "learn" }
             SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
         }
@@ -81,7 +84,7 @@ fun MeScreen(all: All, app: App, say: (String, String?, () -> Unit) -> Unit) {
         }
         "look" -> Sheet(close, "look_sheet", "الألوان") { looks.forEachIndexed { i, l -> Chip(l, p.look == i, Modifier.fillMaxWidth().testTag("look_$i"), listOf(Icons.Sunrise, Icons.Sun, Icons.Moon)[i]) { set { it.copy(look = i) } } } }
     }
-    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها ${b.habits.count { !it.hidden }} عادات و${b.done.size} إنجاز و${b.sessions.size} جلسة. بتحل محل كل اللي في التطبيق الحين.", "استرجعها", { found = null }) { scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
+    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}. بتحل محل كل اللي في التطبيق الحين." + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
 }
 val looks = listOf("مع الشمس", "فاتح", "داكن")
 

@@ -3,6 +3,7 @@ package com.imjeex.masar.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -62,7 +63,7 @@ private fun Pill(text: String, icon: ImageVector?, bg: Color, fg: Color, modifie
     }
 }
 @Composable fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.primary, c.onPrimary, modifier, enabled, onClick)
-@Composable fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.surfaceContainerHigh, c.onSurface, modifier, enabled, onClick)
+@Composable fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.surfaceContainerHigh, c.onSurface, modifier.border(1.dp, c.outline.copy(alpha = .45f), CircleShape), enabled, onClick)
 
 /** The paper card everything lies on. */
 @Composable
@@ -88,7 +89,7 @@ fun Bar(share: Float, modifier: Modifier = Modifier, color: Color = c.tertiary) 
 
 @Composable
 fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) =
-    Row(modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (on) c.secondaryContainer else c.surfaceContainerHigh).selectable(on, role = Role.Checkbox, onClick = onClick).padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (on) c.secondaryContainer else c.surfaceContainerHigh).border(1.dp, if (on) c.tertiary else c.outline.copy(alpha = .45f), CircleShape).selectable(on, role = Role.Checkbox, onClick = onClick).padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         val ink = if (on) c.onSecondaryContainer else c.onSurface
         if (on || icon != null) Icon(if (on) Icons.Check else icon!!, null, Modifier.size(18.dp), tint = ink)
         Text(text, style = t.titleSmall, color = ink)
@@ -126,8 +127,8 @@ fun Sheet(onDismiss: () -> Unit, tag: String, title: String, content: @Composabl
     }
 
 @Composable
-fun Ask(title: String, text: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) = AlertDialog(onDismiss, containerColor = c.surfaceContainer,
-    confirmButton = { TextButton({ onDismiss(); onYes() }, Modifier.testTag("yes")) { Text(yes, style = t.labelLarge, color = c.error) } }, dismissButton = { TextButton(onDismiss) { Text("إلغاء", style = t.labelLarge, color = c.onSurface) } },
+fun Ask(title: String, text: String, yes: String, onDismiss: () -> Unit, no: String = "إلغاء", onYes: () -> Unit) = AlertDialog(onDismiss, containerColor = c.surfaceContainer,
+    confirmButton = { TextButton({ onDismiss(); onYes() }, Modifier.testTag("yes")) { Text(yes, style = t.labelLarge, color = c.error) } }, dismissButton = { TextButton(onDismiss) { Text(no, style = t.labelLarge, color = c.onSurface) } },
     title = { Text(title, style = t.titleLarge, color = c.secondary) }, text = { Text(text, style = t.bodyLarge, color = c.onSurface) })
 
 /** Picks a time of day. [value] in minutes after midnight. */
@@ -135,8 +136,8 @@ fun Ask(title: String, text: String, yes: String, onDismiss: () -> Unit, onYes: 
 @Composable
 fun TimeDialog(title: String, value: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
     val s = rememberTimePickerState(value / 60, value % 60, is24Hour = false)
-    AlertDialog(onDismiss, containerColor = c.surfaceContainer, title = { Text(title, style = t.titleLarge, color = c.secondary) },
-        confirmButton = { TextButton({ onPick(s.hour * 60 + s.minute); onDismiss() }, Modifier.testTag("time_ok")) { Text("تم", style = t.labelLarge, color = c.tertiary) } },
+    AlertDialog(onDismiss, modifier = Modifier.padding(horizontal = 12.dp), containerColor = c.surfaceContainer, title = { Text(title, style = t.titleLarge, color = c.secondary) },
+        confirmButton = { TextButton({ onPick(s.hour * 60 + s.minute); onDismiss() }, Modifier.testTag("time_ok")) { Text("احفظ", style = t.labelLarge, color = c.tertiary) } },
         dismissButton = { TextButton(onDismiss) { Text("إلغاء", style = t.labelLarge, color = c.onSurface) } },
         text = { Box(Modifier.fillMaxWidth(), Alignment.Center) {
             // hours stand to the left of minutes in Arabic too

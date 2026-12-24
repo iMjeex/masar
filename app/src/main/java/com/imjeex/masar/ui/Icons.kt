@@ -48,7 +48,7 @@ object Icons {
     val Palette by make("M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z M13 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z M17 10.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z M6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z M8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0z")
     val Download by make("M12 15V3 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5")
     val Upload by make("M12 3v12 M17 8l-5-5-5 5 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4")
-    val ListChecks by make("M13 5h8 M13 12h8 M13 19h8 M3 17l2 2 4-4 M3 7l2 2 4-4", mirror = true)
+    val CircleCheck by make("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z M16 9l-5.5 5.5L8 12")
     val Undo2 by make("M9 14 4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11", mirror = true)
     val Sunrise by make("M12 3v6 M16 17a4 4 0 0 0-8 0 M19.07 9.93l-1.41 1.41 M2 17h2 M20 17h2 M22 21H2 M4.93 9.93l1.41 1.41 M9 6l3-3 3 3")
     val Target by make("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z M6 12a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z")

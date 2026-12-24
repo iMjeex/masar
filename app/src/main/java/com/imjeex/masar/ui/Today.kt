@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +52,9 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
             Box(Modifier.fillMaxWidth().height(head).clipToBounds()) {
                 val seen by remember { derivedStateOf { scroll.value < scroll.viewportSize } }
                 VillageScene(m.light, Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * .4f }.semantics { contentDescription = "قرية جبلية بمدرجات خضراء" }, seen)
-                val ink = if (m.light.darkSky) Color(0xFFFFF6E6) else Color(0xFF3B2A1C)
+                val dark = m.light.darkSky
+                Box(Modifier.fillMaxWidth().height(top + 112.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(if (dark) listOf(Color(0x99101828), Color(0x66101828), Color.Transparent) else listOf(Color(0x66FFF3DC), Color(0x4DFFF3DC), Color.Transparent))))
+                val ink = if (dark) Color(0xFFFFF6E6) else Color(0xFF3B2A1C)
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = top + 6.dp).graphicsLayer { translationY = scroll.value * .2f; alpha = 1 - scroll.value / 500f }) {
                     Text(greeting(Clock.minuteOfDay(m.now), all.prefs.wake) + if (all.prefs.name.isBlank()) "" else " يا ${all.prefs.name}", Modifier.testTag("greeting").semantics { heading() }, style = t.headlineLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(Days.date(m.now), style = t.titleSmall, color = ink)
@@ -62,7 +63,7 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
             Column(Modifier.offset(y = (-26).dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.background).padding(EDGE), Arrangement.spacedBy(GAP)) {
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
                     Card(Modifier.weight(1f).fillMaxHeight(), onMe, 12) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Image(painterResource(stages[all.stage.ordinal]), null, Modifier.size(44.dp)); Column { Text(all.stage.title, style = t.titleMedium); Text("${all.points} نقطة", style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Image(painterResource(stages[all.stage.ordinal]), null, Modifier.size(44.dp)); Column { Text(all.stage.title, style = t.titleMedium); Text(points(all.points), style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                     Card(Modifier.weight(1f).fillMaxHeight(), null, 12) { Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text(days(all.activeDays), style = t.titleMedium); Text("سلسلتك", style = t.bodySmall, color = c.onSurfaceVariant) }
@@ -112,7 +113,7 @@ private fun HabitTile(h: Habit, done: Boolean, modifier: Modifier, onToggle: () 
 @Composable
 fun Tick(on: Boolean, size: Int = 26) {
     val s by animateFloatAsState(if (on) 1f else 0f, spring(.5f, Spring.StiffnessMediumLow), label = "tick")
-    Box(Modifier.size(size.dp).clip(CircleShape).background(c.outline.copy(alpha = .55f)).padding(1.6.dp).clip(CircleShape).background(c.surfaceContainer), Alignment.Center) {
+    Box(Modifier.size(size.dp).clip(CircleShape).background(c.outline).padding(1.6.dp).clip(CircleShape).background(c.surfaceContainer), Alignment.Center) {
         Box(Modifier.fillMaxSize().graphicsLayer { scaleX = s; scaleY = s }.clip(CircleShape).background(c.tertiary), Alignment.Center) { Icon(Icons.Check, null, Modifier.size((size * .62f).dp), tint = c.onTertiary) }
     }
 }
@@ -121,7 +122,7 @@ fun Tick(on: Boolean, size: Int = 26) {
 private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.fillMaxWidth().testTag("learn_card"), onLearn) {
     val lit = all.candles(m.today); val goal = all.prefs.candleGoal; val week = all.week(m.today).sumOf { it.second }
     Row(verticalAlignment = Alignment.CenterVertically) { CardTitle("جلسات التعلّم", Modifier.weight(1f)); if (all.prefs.run == null) Text(if (lit >= goal) "كملت هدفك" else "$lit من $goal", style = t.titleSmall, color = c.tertiary) }
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).semantics(true) { contentDescription = "أضأت ${candles(lit)} من $goal" }, Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).semantics(true) { contentDescription = "ضوّيت ${candles(lit)} من $goal" }, Arrangement.spacedBy(4.dp)) {
         val shown = maxOf(goal, lit).coerceAtMost(12); val size = if (shown > 8) 34 else 44
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(shown) { Candle(it < lit, Modifier.size(size.dp, (size * 1.36f).dp), it * 2.3f) } }
     }
@@ -132,12 +133,12 @@ private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.
 
 @Composable
 private fun MoodCard(all: All, m: Moment, app: App) = Card(Modifier.fillMaxWidth()) {
-    val mood = all.mood(m.today); var note by rememberSaveable(m.today, mood != null) { mutableStateOf(mood?.note.orEmpty()) }; val feel = LocalHapticFeedback.current
+    val day = m.today; val mood = all.mood(day); var note by remember(day, mood == null) { mutableStateOf(mood?.note.orEmpty()) }; val feel = LocalHapticFeedback.current
     CardTitle("كيفك فعلاً؟")
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
         faces.forEachIndexed { i, f ->
             val on = mood?.level == i + 1; val s by animateFloatAsState(if (on) 1.12f else if (mood == null) 1f else .86f, spring(.5f, Spring.StiffnessMediumLow), label = "face")
-            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(on, role = Role.RadioButton) { feel.performHapticFeedback(HapticFeedbackType.Confirm); app.mood(m.today, i + 1, note) }.padding(vertical = 6.dp).testTag("mood_${i + 1}"), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(on, role = Role.RadioButton) { feel.performHapticFeedback(HapticFeedbackType.Confirm); app.moodLevel(day, i + 1) }.padding(vertical = 6.dp).testTag("mood_${i + 1}"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(painterResource(f), null, Modifier.size(46.dp).graphicsLayer { scaleX = s; scaleY = s; alpha = if (on || mood == null) 1f else .6f })
                 Text(moodNames[i], Modifier.padding(top = 6.dp), style = if (on) t.labelMedium else t.labelSmall, color = if (on) c.onSurface else c.onSurfaceVariant, maxLines = 1)
             }
@@ -147,5 +148,6 @@ private fun MoodCard(all: All, m: Moment, app: App) = Card(Modifier.fillMaxWidth
         Column { Spacer(Modifier.height(8.dp)); Field(note, { note = it.take(280) }, "سطر عن يومك (اختياري)", "mood_note") }
     }
     // the line is kept a moment after the last letter
-    LaunchedEffect(note) { if (mood != null && note != mood.note) { kotlinx.coroutines.delay(600); app.mood(m.today, mood.level, note) } }
+    LaunchedEffect(day, note) { if (mood != null && note != mood.note) { kotlinx.coroutines.delay(600); app.moodNote(day, note) } }
+    val last by rememberUpdatedState(Triple(day, note, mood?.note)); DisposableEffect(Unit) { onDispose { last.let { (d, n, kept) -> if (kept != null && n != kept) app.moodNote(d, n) } } }
 }

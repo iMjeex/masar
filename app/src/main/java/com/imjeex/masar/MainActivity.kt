@@ -1,5 +1,6 @@
 package com.imjeex.masar
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
@@ -34,6 +35,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.imjeex.masar.data.All
 import com.imjeex.masar.data.candles
 import com.imjeex.masar.logic.Days
@@ -43,7 +46,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليوم", { Icons.House }), HABITS("العادات", { Icons.ListChecks }), LEARN("التعلّم", { Icons.Flame }), ME("أنا", { Icons.User }) }
+enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليوم", { Icons.House }), HABITS("العادات", { Icons.CircleCheck }), LEARN("التعلّم", { Icons.Flame }), ME("أنا", { Icons.User }) }
 
 class MainActivity : ComponentActivity() {
     /** Arabic with the digits 0 to 9 everywhere, whatever the phone's own language is. */
@@ -52,8 +55,11 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(ar) }))
     }
 
+    override fun onResume() { super.onResume(); app.seen = true; getSystemService(NotificationManager::class.java).cancel(1) }
+    override fun onPause() { app.seen = false; super.onPause() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState); app.scope.launch { app.rearm() }
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
@@ -76,6 +82,7 @@ class MainActivity : ComponentActivity() {
     private fun Main(all: All, m: Moment, night: Boolean) {
         var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }; val bar = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val feel = LocalHapticFeedback.current
         val say: (String, String?, () -> Unit) -> Unit = { text, action, f -> scope.launch { bar.currentSnackbarData?.dismiss(); if (bar.showSnackbar(text, action, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) f() } }
+        val wish = rememberSaveable { mutableStateOf("") }; val length = rememberSaveable { mutableIntStateOf(0) }     // what he chose to learn outlives the tab
         BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
         Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
@@ -83,17 +90,17 @@ class MainActivity : ComponentActivity() {
         val run = all.prefs.run
         LaunchedEffect(run, m.now) { if (run != null && run.pausedLeft == null) { val wait = run.endAt - com.imjeex.masar.logic.Clock.now(); if (wait > 0) kotlinx.coroutines.delay(wait); app.finishIfDue() } }
         val today by rememberUpdatedState(m.today)
-        LaunchedEffect(Unit) { app.candleLit.collect {
+        LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { app.candleLit.collect {
             feel.performHapticFeedback(HapticFeedbackType.Confirm); val lit = app.all.first { it.prefs.run == null }.candles(today)
-            say(if (lit == app.all.value.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضاءت شمعة جديدة", null) {}
-        } }
+            say(if (lit == app.all.value.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضوّت شمعة جديدة", null) {}
+        } } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
             bottomBar = { Tabs(tab) { tab = it } }) { p ->
-            AnimatedContent(tab, Modifier.padding(p), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
+            AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).imePadding(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
                     Tab.TODAY -> Today(all, m, app, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { tab = Tab.ME }) { covered = it }
                     Tab.HABITS -> HabitsScreen(all, m, app, say)
-                    Tab.LEARN -> LearnScreen(all, m, app)
+                    Tab.LEARN -> LearnScreen(all, m, app, wish, length)
                     Tab.ME -> MeScreen(all, app, say)
                 }
             }

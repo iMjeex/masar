@@ -23,8 +23,8 @@ class Art private constructor(ctx: Context) {
     val clouds = listOf(R.drawable.cloud_a, R.drawable.cloud_b, R.drawable.cloud_c).map(::open)
     val mists = listOf(R.drawable.mist_a, R.drawable.mist_b).map(::open)
     val plants: Map<Plant, Bitmap> = Plant.entries.associateWith { open(it.art) }
-    /** Facing right: wings up, half, level, down, gliding, standing, pecking, looking back. */
-    val birds = listOf(R.drawable.bird_up, R.drawable.bird_mid, R.drawable.bird_level, R.drawable.bird_down, R.drawable.bird_glide, R.drawable.bird_stand, R.drawable.bird_peck, R.drawable.bird_back).map(::open)
+    /** Half as big as painted, so they stay smooth when drawn small. Facing right: wings up, half, level, down, gliding, standing, pecking, looking back. */
+    val birds = listOf(R.drawable.bird_up, R.drawable.bird_mid, R.drawable.bird_level, R.drawable.bird_down, R.drawable.bird_glide, R.drawable.bird_stand, R.drawable.bird_peck, R.drawable.bird_back).map { id -> open(id).let { Bitmap.createScaledBitmap(it, it.width / 2, it.height / 2, true) } }
     val birdsLeft = birds.map(::flip)
     val candle = open(R.drawable.candle); val flame = open(R.drawable.flame)
     /** A soft round spot, tinted where it is used: shadows on the ground, light around a flame. */

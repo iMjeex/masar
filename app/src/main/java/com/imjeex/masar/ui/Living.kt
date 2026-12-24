@@ -107,7 +107,7 @@ fun Terraces(share: Float, light: Light, modifier: Modifier = Modifier) {
 
 /** The candle of a learning session. When it is lit the flame leans and trembles by itself. */
 @Composable
-fun Candle(lit: Boolean, modifier: Modifier = Modifier, seed: Float = 0f) {
+fun Candle(lit: Boolean, modifier: Modifier = Modifier, seed: Float = 0f, flame: Boolean = true) {
     val art = rememberArt(); val t = liveTime(lit); val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
     val glow = remember { Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(0xFFFFB93D.toInt(), PorterDuff.Mode.SRC_IN) } }
     val off = remember { LightingColorFilter(0xFFD9D4CC.toInt(), 0) }
@@ -115,7 +115,7 @@ fun Candle(lit: Boolean, modifier: Modifier = Modifier, seed: Float = 0f) {
     Canvas(modifier) {
         val a = art ?: return@Canvas
         // the candle is as wide as its place, the flame has the upper third
-        val w = min(size.width, size.height / 1.34f); val s = w / a.candle.width; val left = (size.width - w) / 2; val top = size.height - a.candle.height * s; val now = t.value + seed
+        val w = min(size.width, if (flame) size.height / 1.34f else size.height * a.candle.width / a.candle.height); val s = w / a.candle.width; val left = (size.width - w) / 2; val top = size.height - a.candle.height * s; val now = t.value + seed
         drawIntoCanvas { cc ->
             val c = cc.nativeCanvas; val cx = left + w / 2; val wick = top + 8 * s
             val shake = 1 + .05f * sin(now * 7.3f) * sin(now * 3.1f) + .03f * sin(now * 13f)

@@ -89,4 +89,8 @@ fun time(seconds: Int): String {
 private fun count(n: Int, one: String, two: String, few: String, many: String) = when { n == 1 -> one; n == 2 -> two; n % 100 in 3..10 -> "$n $few"; else -> "$n $many" }
 fun days(n: Int) = if (n == 0) "0 يوم" else count(n, "يوم واحد", "يومين", "أيام", "يوم")
 fun candles(n: Int) = if (n == 0) "0 شمعة" else count(n, "شمعة وحدة", "شمعتين", "شمعات", "شمعة")
+fun points(n: Int) = if (n == 0) "0 نقطة" else count(n, "نقطة وحدة", "نقطتين", "نقاط", "نقطة")
+fun habitsCount(n: Int) = if (n == 0) "بدون عادات" else count(n, "عادة وحدة", "عادتين", "عادات", "عادة")
+fun doneCount(n: Int) = if (n == 0) "بدون إنجازات" else count(n, "إنجاز واحد", "إنجازين", "إنجازات", "إنجاز")
+fun sessionsCount(n: Int) = if (n == 0) "بدون جلسات" else count(n, "جلسة وحدة", "جلستين", "جلسات", "جلسة")
 fun minutes(n: Int) = count(n, "دقيقة", "دقيقتين", "دقايق", "دقيقة")

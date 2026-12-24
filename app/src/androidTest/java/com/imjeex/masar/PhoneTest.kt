@@ -34,6 +34,14 @@ class PhoneTest {
         assertTrue("drew only: $g", Regex("Total frames rendered: (\\d+)").find(g)!!.groupValues[1].toInt() > 20)
     }
 
+    /** The line about the day is the lowest thing on the page: it has to come up over the keyboard. */
+    @Test fun a2_theKeyboardDoesNotHideTheLine() {
+        open(); find("عادات اليوم"); ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("زين").click(); Thread.sleep(1200)
+        ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("سطر عن يومك (اختياري)").click(); Thread.sleep(2500); shot("07_keyboard")
+        val field = ui.wait(Until.findObject(By.focused(true)), 5000)!!.visibleBounds; val keys = ui.findObject(By.pkg("com.google.android.inputmethod.latin"))?.visibleBounds
+        if (keys != null) assertTrue("line $field under keyboard $keys", field.bottom <= keys.top + 8); ui.pressBack()
+    }
+
     @Test fun b_sessionEndsWhileAway() {
         runBlocking { app.prefs { Prefs(true, "مجيد", fields = listOf("إكسل")) } }
         ui.executeShellCommand("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
@@ -42,6 +50,6 @@ class PhoneTest {
         while (nm.activeNotifications.isEmpty() && Clock.now() < until) Thread.sleep(500)
         assertEquals("told once", 1, nm.activeNotifications.size)
         val s = runBlocking { app.dao.sessionList() }; assertEquals(1, s.size); assertTrue(s[0].candle && s[0].seconds == 62)
-        ui.openNotification(); find("ضاءت شمعة جديدة"); shot("05_notice"); find("ضاءت شمعة جديدة").click(); find("كل جلسة تخلصها تضوي شمعة"); Thread.sleep(1500); shot("06_lit")
+        ui.openNotification(); find("ضوّت شمعة جديدة"); shot("05_notice"); find("ضوّت شمعة جديدة").click(); find("كل جلسة تخلصها تضوي شمعة"); Thread.sleep(1500); shot("06_lit")
     }
 }

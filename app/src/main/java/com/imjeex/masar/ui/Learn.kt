@@ -28,14 +28,14 @@ import com.imjeex.masar.logic.Clock
 import kotlinx.coroutines.delay
 
 @Composable
-fun LearnScreen(all: All, m: Moment, app: App) {
+fun LearnScreen(all: All, m: Moment, app: App, wish: MutableState<String>, length: MutableIntState) {
     val run = all.prefs.run
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("learn"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("التعلّم", if (run == null) "كل جلسة تخلصها تضوي شمعة" else null)
-        AnimatedContent(run != null, label = "session") { going -> if (going) run?.let { Going(it, app) } ?: Box(Modifier.fillMaxWidth()) else Start(all, app) }
+        AnimatedContent(run != null, label = "session") { going -> if (going) run?.let { Going(it, app) } ?: Box(Modifier.fillMaxWidth()) else Start(all, app, wish, length) }
         Card(Modifier.fillMaxWidth()) {
             val lit = all.candles(m.today)
-            CardTitle("شموع اليوم"); Text(if (lit >= all.prefs.candleGoal) "كملت هدفك: ${candles(lit)}" else "أضأت $lit من ${all.prefs.candleGoal}", Modifier.testTag("lit"), style = t.bodyMedium, color = c.onSurfaceVariant)
+            CardTitle("شموع اليوم"); Text(if (lit >= all.prefs.candleGoal) "كملت هدفك: ${candles(lit)}" else "ضوّيت $lit من ${all.prefs.candleGoal}", Modifier.testTag("lit"), style = t.bodyMedium, color = c.onSurfaceVariant)
             FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(4.dp)) { repeat(maxOf(all.prefs.candleGoal, lit).coerceAtMost(12)) { Candle(it < lit, Modifier.size(44.dp, 60.dp), it * 1.7f) } }
         }
         val week = all.week(m.today)
@@ -52,22 +52,22 @@ fun LearnScreen(all: All, m: Moment, app: App) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Start(all: All, app: App) = Card(Modifier.fillMaxWidth()) {
-    val fields = all.prefs.fields; var wish by rememberSaveable { mutableStateOf("") }; var adding by rememberSaveable { mutableStateOf(false) }; var minutes by rememberSaveable(all.prefs.sessionMinutes) { mutableIntStateOf(all.prefs.sessionMinutes) }
-    val field = wish.takeIf { it in fields } ?: fields.firstOrNull().orEmpty()     // a new field is chosen before it has been stored
+private fun Start(all: All, app: App, wish: MutableState<String>, length: MutableIntState) = Card(Modifier.fillMaxWidth()) {
+    val fields = all.prefs.fields; var adding by rememberSaveable { mutableStateOf(false) }; val minutes = if (length.intValue > 0) length.intValue else all.prefs.sessionMinutes
+    val field = wish.value.takeIf { it in fields } ?: all.sessions.lastOrNull()?.field?.takeIf { it in fields } ?: fields.firstOrNull().orEmpty()     // a new field is chosen before it has been stored
     val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    Candle(false, Modifier.fillMaxWidth().height(150.dp))
-    Text("وش بتتعلم؟", Modifier.padding(top = 8.dp, bottom = 8.dp), style = t.titleMedium)
+    Candle(false, Modifier.fillMaxWidth().height(112.dp), flame = false)
+    Text("وش تبي تتعلم؟", Modifier.padding(top = 8.dp, bottom = 8.dp), style = t.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        fields.forEach { f -> Chip(f, f == field, Modifier.testTag("field_$f")) { wish = f } }
+        fields.forEach { f -> Chip(f, f == field, Modifier.testTag("field_$f")) { wish.value = f } }
         Chip("مجال جديد", false, Modifier.testTag("new_field"), Icons.Plus) { adding = true }
     }
-    Stepper("المدة", minutes, minutes(minutes), 5..180, 5, "minutes") { minutes = it }
+    Stepper("المدة", minutes, minutes(minutes), 5..180, 5, "minutes") { length.intValue = it }
     MainButton("ابدأ", Modifier.fillMaxWidth().testTag("start"), Icons.Play, field.isNotEmpty()) {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
         app.startSession(field, minutes * 60)
     }
-    if (adding) FieldSheet({ adding = false }) { n -> wish = n; app.write { prefs { p -> if (n in p.fields) p else p.copy(fields = p.fields + n) } } }
+    if (adding) FieldSheet({ adding = false }) { n -> wish.value = n; app.write { prefs { p -> if (n in p.fields) p else p.copy(fields = p.fields + n) } } }
 }
 
 @Composable
@@ -89,14 +89,14 @@ private fun Going(r: Run, app: App) = Card(Modifier.fillMaxWidth()) {
     Column(Modifier.fillMaxWidth().testTag("going"), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         Text(if (paused) "${r.field} · موقفة" else r.field, style = t.titleMedium, color = c.onSurfaceVariant)
         Box(Modifier.size(250.dp), Alignment.Center) {
-            Canvas(Modifier.fillMaxSize().padding(8.dp)) { val w = 9.dp.toPx(); drawArc(track, 0f, 360f, false, style = Stroke(w)); if (share > 0) drawArc(ring, -90f, -360f * share, false, style = Stroke(w, cap = StrokeCap.Round)) }
+            Canvas(Modifier.fillMaxSize().padding(8.dp)) { val w = 9.dp.toPx(); drawArc(track, 0f, 360f, false, style = Stroke(w)); if (share > 0) drawArc(ring, -90f, 360f * share, false, style = Stroke(w, cap = StrokeCap.Round)) }
             Candle(!paused, Modifier.size(136.dp, 184.dp).offset(y = (-8).dp))
         }
         Text("${left / 60}:${(left % 60).toString().padStart(2, '0')}", Modifier.testTag("left"), style = t.displayLarge, color = c.onSurface, textAlign = TextAlign.Center)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
             if (paused) MainButton("كمّل", Modifier.weight(1f).testTag("resume"), Icons.Play) { app.resumeSession() } else MainButton("وقفة", Modifier.weight(1f).testTag("pause"), Icons.Pause) { app.pauseSession() }
-            QuietButton("أنهِها", Modifier.weight(1f).testTag("stop"), Icons.Square) { stopping = true }
+            QuietButton("خلّصها", Modifier.weight(1f).testTag("stop"), Icons.Square) { stopping = true }
         }
     }
-    if (stopping) Ask("تنهي الجلسة الحين؟", if (r.total - left >= 60) "ينحسب لك ${time(r.total - left)} تعلّم. الشمعة تضوي لما تكمل الجلسة لآخرها." else "ما صار لها دقيقة، فما راح تنحسب.", "أنهِها", { stopping = false }) { app.stopSession() }
+    if (stopping) Ask("تخلّص الجلسة الحين؟", if (r.total - left >= 60) "ينحسب لك ${time(r.total - left)} تعلّم. الشمعة تضوي لما تكمل الجلسة لآخرها." else "ما صار لها دقيقة، فما راح تنحسب.", "إيه، خلّصها", { stopping = false }, "كمّل الجلسة") { app.stopSession() }
 }

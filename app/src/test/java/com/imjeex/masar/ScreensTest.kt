@@ -115,6 +115,20 @@ class ScreensTest {
         runBlocking { app.restore(Backup.read(text)!!) }; until("restored") { it == old }
         tap("tab_TODAY"); see("today"); shot("46_long_name")
     }
+    /** Things the testers found: each failed before it was mended. */
+    @Test fun aNewDayStartsWithoutYesterdaysLine() {
+        day("24T16:20:00", "50_day"); val d = Days.of(now, 900); tapDown("mood_3"); until("mood") { it.mood(d)?.level == 3 }; tapDown("mood_note"); type("mood_note", "أمس"); tap("tab_HABITS"); until("kept though he left at once") { it.mood(d)?.note == "أمس" }
+        tap("tab_TODAY"); tapDown("mood_5"); until("the face changes, the line stays") { it.mood(d) == Mood(d, 5, "أمس") }
+        now += 24 * 3600_000L; scene.recreate(); see("today"); tapDown("mood_2"); until("new day") { it.mood(d + 1) != null }; assertEquals(Mood(d + 1, 2, ""), app.all.value.mood(d + 1)); assertEquals(Mood(d, 5, "أمس"), app.all.value.mood(d))
+    }
+    @Test fun theLastInstantAndTheOtherDay() {
+        day("24T16:20:00", "51_day"); val d = Days.of(now, 900); val was = app.all.value.candles(d); tap("tab_LEARN"); tapDown("field_إنجليزي"); tapDown("minutes_more"); tap("tab_ME"); tap("tab_LEARN")
+        tapDown("start"); until("what he chose outlives the tab") { it.prefs.run?.let { r -> r.field == "إنجليزي" && r.total == 1800 } == true }
+        now += 1_800_000; app.pauseSession(); until("a pause at zero finishes it") { it.prefs.run == null && it.candles(d) == was + 1 }
+        app.startSession("إكسل", 600); until("runs") { it.prefs.run != null }; now += 60_000; app.pauseSession(); until("paused") { it.prefs.run?.pausedLeft == 540 }
+        now += 24 * 3600_000L; app.resumeSession(); until("again") { it.prefs.run?.pausedLeft == null }; now += 540_000; runBlocking { app.rearm() }; until("counted on the day it was finished") { it.candles(d + 1) == 1 && it.prefs.run == null }
+    }
+
     private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
 
     /** The same second twice draws the same; another second does not: the village moves by itself. */

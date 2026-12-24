@@ -50,13 +50,13 @@ fun Welcome(app: App, light: Light) {
             // with the keyboard open the words matter more than the view
             Box(Modifier.fillMaxWidth().height(if (short) top else h)) { if (!short) VillageScene(light, Modifier.fillMaxSize()) }
             Column(Modifier.weight(1f).offset(y = if (short) 0.dp else (-26).dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.background)) {
-                Row(Modifier.fillMaxWidth().padding(top = 18.dp).semantics { contentDescription = "الخطوة ${step + 1} من 5" }, Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) { repeat(5) { Box(Modifier.height(6.dp).width(if (it == step) 26.dp else 6.dp).clip(CircleShape).background(if (it <= step) c.tertiary else c.surfaceContainerHighest)) } }
+                Row(Modifier.fillMaxWidth().padding(top = 18.dp).semantics { contentDescription = "الخطوة ${step + 1} من 5" }, Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) { repeat(5) { Box(Modifier.height(6.dp).width(if (it == step) 26.dp else 6.dp).clip(CircleShape).background(if (it <= step) c.tertiary else c.outline.copy(alpha = .75f))) } }
                 AnimatedContent(step, Modifier.weight(1f), transitionSpec = { val d = if (targetState > initialState) -1 else 1; (fadeIn() + slideInHorizontally { it / 6 * d }) togetherWith (fadeOut() + slideOutHorizontally { -it / 6 * d }) }, label = "step") { s ->
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp, 14.dp), Arrangement.spacedBy(12.dp)) {
                         @Composable fun head(a: String, b: String) { Text(a, style = t.headlineMedium, color = c.secondary); Text(b, style = t.bodyLarge, color = c.onSurfaceVariant) }
                         when (s) {
                             0 -> { head("حيّاك في مسار", "قرية صغيرة تكبر معك: عاداتك تخضّر مدرجاتها، وتعلّمك يضوي شموعها."); Field(name, { name = it.take(24) }, "وش نناديك؟", "w_name") }
-                            1 -> { head("متى يبدأ يومك؟", "التحية تمشي على صحوتك، والعادات تتجدد مع بداية يومك."); Card(Modifier.fillMaxWidth()) { TimeRow("وقت صحوتك", null, wake, "w_wake", Icons.Sunrise) { wake = it }; TimeRow("بداية يومك الجديد", null, start, "w_start", Icons.Clock) { start = it } } }
+                            1 -> { head("متى يبدأ يومك؟", "التحية تمشي على صحوتك، والعادات تتجدد مع بداية يومك."); Card(Modifier.fillMaxWidth()) { TimeRow("وقت صحوتك", null, wake, "w_wake", Icons.Sunrise) { wake = it }; TimeRow("بداية يومك الجديد", "قبلها ينحسب على اليوم اللي قبله", start, "w_start", Icons.Clock) { start = it } } }
                             2 -> { head("وش العادات اللي تهمك؟", "اختر اللي تقدر عليه كل يوم. تقدر تغيّرها بعدين.")
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { suggestions.forEach { (n, i) -> Chip(n, n in picked, Modifier.testTag("w_habit_$n"), habitIcon(i)) { if (!picked.remove(n)) picked.add(n) } } }
                                 Field(own, { own = it.take(40) }, "أو اكتب عادتك", "w_own") }

@@ -1,7 +1,7 @@
 import re,sys,xml.etree.ElementTree as E
 D='/tmp/lucide/package/icons/'
 names=sys.argv[1:]
-mirror={'list','undo-2','list-checks'}
+mirror={'undo-2'}
 def g(e,k,d=0): return float(e.get(k,d))
 def f(x): return ('%.3f'%x).rstrip('0').rstrip('.')
 def path(e):
