@@ -38,6 +38,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import com.imjeex.masar.App
 import com.imjeex.masar.R
@@ -54,22 +56,33 @@ val stages = listOf(R.drawable.stage_0, R.drawable.stage_1, R.drawable.stage_2, 
 /** Everything a screen needs to know about the moment. */
 class Moment(val now: Long, val today: Long, val light: Light)
 
-/** The cards over the village: at the top of the page they can be drawn further down, [most] pixels, to see it whole. */
-private class Curtain(private val most: Float) : NestedScrollConnection {
+/** The cards over the village: from the top of the page they can be drawn further down, [most] pixels, to see it whole. */
+private class Curtain(private val most: Float, private val atTop: () -> Boolean, private val quick: Float) : NestedScrollConnection {
     var down by mutableFloatStateOf(0f); private set
     val open by derivedStateOf { down > most / 2 }
-    suspend fun settle(open: Boolean) = animate(down, if (open) most else 0f, animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { v, _ -> down = v }
+    private var settling: Job? = null
+    /** One touch, from finger down to finger up, does one thing: known at its first movement. */
+    private var began = true; private var wasOpen = false; private var fromTop = false
+    private fun touched() { if (!began) return; began = false; settling?.cancel(); wasOpen = down > 0f; fromTop = wasOpen || atTop() }
+
+    suspend fun settle(open: Boolean) = coroutineScope {
+        settling?.cancel(); val j = launch { animate(down, if (open) most else 0f, animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, .5f)) { v, _ -> down = v } }; settling = j; j.join()
+    }
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (available.y >= 0 || down <= 0f) return Offset.Zero
-        val used = maxOf(available.y, -down); down += used; return Offset(0f, used)
+        if (source != NestedScrollSource.UserInput) return Offset.Zero
+        touched(); if (available.y >= 0 || !wasOpen && down <= 0f) return Offset.Zero
+        val used = maxOf(available.y, -down); down += used
+        return Offset(0f, if (wasOpen) available.y else used)     // the touch that puts the cards back does not move the page as well
     }
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        if (available.y <= 0 || source != NestedScrollSource.UserInput) return Offset.Zero
+        if (available.y <= 0 || source != NestedScrollSource.UserInput || !fromTop) return Offset.Zero
         val used = minOf(available.y, most - down); down += used; return Offset(0f, used)
     }
     override suspend fun onPreFling(available: Velocity): Velocity {
-        if (down <= 0f || down >= most) return Velocity.Zero
-        settle(if (available.y > 400) true else if (available.y < -400) false else open); return available
+        val put = wasOpen; began = true; wasOpen = false
+        if (down <= 0f) return if (put) available else Velocity.Zero
+        if (down < most) settle(if (available.y > quick) true else if (available.y < -quick) false else open)
+        return available
     }
 }
 
@@ -78,14 +91,14 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize().testTag("today")) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val picture = maxWidth * .75f; val head = picture + top + 14.dp
-        val most = with(LocalDensity.current) { (maxHeight * .62f - head).coerceIn(90.dp, 190.dp).toPx() }; val curtain = remember(most) { Curtain(most) }; val scope = rememberCoroutineScope()
+        val screen = LocalDensity.current; val most = with(screen) { (maxHeight * .66f - head).coerceIn(110.dp, 200.dp).toPx() }; val curtain = remember(most) { Curtain(most, { scroll.value == 0 }, with(screen) { 300.dp.toPx() }) }; val scope = rememberCoroutineScope()
         BackHandler(curtain.open) { scope.launch { curtain.settle(false) } }
         Column(Modifier.fillMaxSize().nestedScroll(curtain).verticalScroll(scroll)) {
             // the village stays behind a little as the page goes up, and rests when it is out of sight
             Box(Modifier.fillMaxWidth().layout { inner, k -> val h = head.roundToPx() + curtain.down.toInt(); val p = inner.measure(k.copy(minHeight = h, maxHeight = h)); layout(p.width, h) { p.place(0, 0) } }.clipToBounds()) {
                 val n = all.habits.size
                 VillageScene(m.light, Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * .4f }.testTag("village").semantics { contentDescription = "قرية جبلية بمدرجات خضراء" }
-                    .clickable(null, null, onClickLabel = if (curtain.open) "رجّع البطاقات" else "شف القرية كاملة") { scope.launch { curtain.settle(!curtain.open) } }, if (n == 0) 0f else all.doneOn(m.today) / n.toFloat()) { curtain.down / most }
+                    .clickable(null, null, onClickLabel = if (curtain.open) "رجّع البطاقات" else "شف القرية كاملة") { if (!curtain.open) scope.launch { scroll.animateScrollTo(0) }; scope.launch { curtain.settle(!curtain.open) } }, if (n == 0) 0f else all.doneOn(m.today) / n.toFloat()) { curtain.down / most }
                 val dark = m.light.darkSky
                 Box(Modifier.fillMaxWidth().height(top + 112.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(if (dark) listOf(Color(0x99101828), Color(0x66101828), Color.Transparent) else listOf(Color(0x66FFF3DC), Color(0x4DFFF3DC), Color.Transparent))))
                 val ink = if (dark) Color(0xFFFFF6E6) else Color(0xFF3B2A1C)

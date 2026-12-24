@@ -152,7 +152,8 @@ class ScreensTest {
         val shut = top("streak"); rule.onNodeWithTag("today").performTouchInput { swipeDown(startY = height * .45f, endY = height * .75f) }; rule.waitForIdle(); val open = top("streak")
         assertTrue("the cards went down: $shut to $open", open > shut + 150); shot("71_open_night")
         (1..5L).forEach { h -> if (Done(h, d) !in app.all.value.done) tapDown("habit_$h") }; until("all") { it.doneOn(d) == 5 }; rule.onNodeWithTag("today").performTouchInput { swipeDown(startY = height * .4f, endY = height * .9f) }; rule.waitForIdle(); shot("72_open_all")
-        rule.onNodeWithTag("today").performTouchInput { swipeUp(startY = height * .8f, endY = height * .55f) }; rule.waitForIdle(); assertTrue("and up again", top("streak") <= shut + 1)
+        rule.onNodeWithTag("today").performTouchInput { swipeUp(startY = height * .9f, endY = height * .2f, durationMillis = 120) }; rule.waitForIdle(); assertEquals("a quick long swipe only puts the cards back", shut, top("streak"), 1f)
+        down("today", .3f); assertTrue(top("streak") < shut - 50); rule.onNodeWithTag("today").performTouchInput { swipeDown(startY = height * .3f, endY = height * .9f, durationMillis = 150) }; rule.waitForIdle(); assertEquals("coming back to the top opens nothing", shut, top("streak"), 1f)
         rule.onNodeWithTag("today").performTouchInput { swipeDown(startY = height * .4f, endY = height * .9f) }; rule.waitForIdle(); tap("village"); assertEquals(shut, top("streak"), 1f)
         app.write { dao.wipeDone() }; until("none") { it.doneOn(d) == 0 }; shot("73_none"); tap("village"); assertTrue(top("streak") > shut + 150); shot("74_open_none"); tap("tab_LEARN"); shot("75_learn"); app.startSession("إكسل", 600); see("going"); shot("76_candle")
     }

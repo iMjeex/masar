@@ -26,8 +26,10 @@ class Art private constructor(ctx: Context) {
     /** Half as big as painted, so they stay smooth when drawn small. Facing right: wings up, half, level, down, gliding, standing, pecking, looking back. */
     val birds = listOf(R.drawable.bird_up, R.drawable.bird_mid, R.drawable.bird_level, R.drawable.bird_down, R.drawable.bird_glide, R.drawable.bird_stand, R.drawable.bird_peck, R.drawable.bird_back).map { id -> open(id).let { Bitmap.createScaledBitmap(it, it.width / 2, it.height / 2, true) } }
     val birdsLeft = birds.map(::flip)
-    val candle = open(R.drawable.candle).apply { setHasMipMap(true) };     // large, and drawn small too
-    val flame = open(R.drawable.flame)
+    val candle = open(R.drawable.candle); val flame = open(R.drawable.flame)
+    /** The same, made small in halves: a large picture drawn small has rough edges. */
+    val candleSmall = half(half(candle)); val flameSmall = half(flame)
+    private fun half(b: Bitmap) = Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true)
     /** A soft round spot, tinted where it is used: shadows on the ground, light around a flame. */
     val spot: Bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).also { b ->
         Canvas(b).drawCircle(64f, 64f, 64f, Paint(Paint.ANTI_ALIAS_FLAG).apply {

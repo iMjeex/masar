@@ -132,18 +132,18 @@ fun Candle(lit: Boolean, modifier: Modifier = Modifier, seed: Float = 0f, flame:
     Canvas(modifier.then(life.modifier)) {
         val a = art ?: return@Canvas
         // the holder is as wide as its place, the flame has the space above; the wick is left of the middle, for the handle
-        val w = min(size.width, if (flame) size.height / .93f else size.height * a.candle.width / a.candle.height); val s = w / a.candle.width; val left = (size.width - w) / 2; val top = size.height - a.candle.height * s; val now = life.now() + seed
+        val w = min(size.width, if (flame) size.height / .93f else size.height * a.candle.width / a.candle.height); val small = w < 300; val body = if (small) a.candleSmall else a.candle; val fireArt = if (small) a.flameSmall else a.flame; val s = w / a.candle.width; val left = (size.width - w) / 2; val top = size.height - a.candle.height * s; val now = life.now() + seed
         drawIntoCanvas { cc ->
             val c = cc.nativeCanvas; val cx = left + w * .4145f; val wick = top + 22 * s
             val shake = 1 + .05f * sin(now * 7.3f) * sin(now * 3.1f) + .03f * sin(now * 13f)
             val h = w * .26f * fire * shake; val r = RectF()
             if (fire > .01f) { val q = w * .38f * (1 + .05f * sin(now * 5.1f)); glow.alpha = (150 * fire.coerceIn(0f, 1f)).toInt(); r.set(cx - q, wick - h * .45f - q, cx + q, wick - h * .45f + q); c.drawBitmap(a.spot, null, r, glow) }
-            paint.colorFilter = if (fire < .3f) off else null; r.set(left, top, left + w, size.height); c.drawBitmap(a.candle, null, r, paint); paint.colorFilter = null
+            paint.colorFilter = if (fire < .3f) off else null; r.set(left, top, left + w, size.height); c.drawBitmap(body, null, r, paint); paint.colorFilter = null
             if (fire > .01f) {
                 val fw = h * a.flame.width / a.flame.height; val lean = (.05f * sin(now * 1.9f) + .035f * sin(now * 4.7f + 1)) * h
                 val mesh = FloatArray(5 * 2 * 2); var i = 0
                 for (row in 0..4) { val u = 1 - row / 4f; mesh[i++] = cx - fw / 2 + lean * u * u * 2; mesh[i++] = wick - h * u; mesh[i++] = cx + fw / 2 + lean * u * u * 2; mesh[i++] = wick - h * u }
-                c.drawBitmapMesh(a.flame, 1, 4, mesh, 0, null, 0, paint)
+                c.drawBitmapMesh(fireArt, 1, 4, mesh, 0, null, 0, paint)
             }
         }
     }
