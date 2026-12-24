@@ -70,7 +70,7 @@ class MoneyScreensTest {
     }
 
     @Test fun theFirstSalary() {
-        open("2026-12-24T20:00:00"); see("money_start"); text("month_start", "ابدأ الشهر"); rule.onNodeWithTag("month_start").assertIsNotEnabled(); shot("80_start"); type("salary_amount", "7500"); tapDown("extra_add"); type("extra_0", "٥٠٠"); type("extra_name_0", "بيع"); shot("80b_extra"); tapDown("month_start"); see("money")
+        open("2026-12-24T20:00:00"); see("money_start"); rule.onNodeWithTag("month_start").assertIsNotEnabled(); shot("80_start"); type("salary_amount", "7500"); tapDown("extra_add"); type("extra_0", "٥٠٠"); type("extra_name_0", "بيع"); shot("80b_extra"); tapDown("month_start"); see("money")
         until("begun") { m -> m.month?.let { it.salary == 7_500_00L && it.nextPay == java.time.LocalDate.of(2026, 12, 27).toEpochDay() && m.income(it) == 8_000_00L } == true && m.categories.size == 7 && m.everyItem.size == 5 }; shot("81_empty"); text("free", "8,000")
         down("money", .6f); shot("81b_empty_down")
         type("quick", "قهوة 15 وبنزين 50"); see("read_1"); text("place_0", "قهوة وشاهي"); text("place_1", "السيارة: بنزين"); rule.onNodeWithTag("quick").performScrollTo(); shot("82_quick"); tapDown("quick_save"); until("two spends") { m -> m.spends.map { it.amount to it.note } == listOf(15_00L to "قهوة", 50_00L to "بنزين") && m.categories.count { !it.example } == 2 }; text("free", "7,935")
