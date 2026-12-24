@@ -2,11 +2,11 @@
 # "[phone]" in the message also runs it on an Android emulator.
 name: build
 on:
-  push: { branches: [ main ] }
+  push: { branches: [ check ] }
   workflow_dispatch:
 permissions:
   contents: write     # pictures and results go to branches of their own
-concurrency: { group: build, cancel-in-progress: true }
+concurrency: { group: check, cancel-in-progress: true }
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -38,8 +38,8 @@ jobs:
           cp $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/lib/apksigner.jar res/ || true
           cp -r app/schemas res/ 2>/dev/null || true
           echo "${{ github.sha }} run ${{ github.run_number }} ${{ job.status }}" > res/RUN.txt
-          cd res && git init -q && git checkout -q -b ci-results && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-results
+          cd res && git init -q && git checkout -q -b ci-check && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-check
       - name: Room for the emulator
         if: contains(github.event.head_commit.message, '[phone]')
         run: |
