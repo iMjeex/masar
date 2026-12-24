@@ -39,6 +39,7 @@ import com.imjeex.masar.data.candles
 import com.imjeex.masar.logic.Days
 import com.imjeex.masar.scene.Light
 import com.imjeex.masar.ui.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -46,7 +47,10 @@ enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليو
 
 class MainActivity : ComponentActivity() {
     /** Arabic with the digits 0 to 9 everywhere, whatever the phone's own language is. */
-    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag("ar-SA-u-nu-latn")) }))
+    override fun attachBaseContext(base: Context) {
+        val ar = Locale.forLanguageTag("ar-SA-u-nu-latn"); Locale.setDefault(ar)
+        super.attachBaseContext(base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(ar) }))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,9 +82,11 @@ class MainActivity : ComponentActivity() {
         // a session that ended while the app was away, or on another tab
         val run = all.prefs.run
         LaunchedEffect(run, m.now) { if (run != null && run.pausedLeft == null) { val wait = run.endAt - com.imjeex.masar.logic.Clock.now(); if (wait > 0) kotlinx.coroutines.delay(wait); app.finishIfDue() } }
-        // a new candle is told, wherever he is
-        val lit = all.candles(m.today); var known by rememberSaveable { mutableIntStateOf(lit) }; var knownDay by rememberSaveable { mutableLongStateOf(m.today) }
-        LaunchedEffect(lit, m.today) { if (m.today == knownDay && lit > known) { feel.performHapticFeedback(HapticFeedbackType.Confirm); say(if (lit == all.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضاءت شمعة جديدة", null) {} }; known = lit; knownDay = m.today }
+        val today by rememberUpdatedState(m.today)
+        LaunchedEffect(Unit) { app.candleLit.collect {
+            feel.performHapticFeedback(HapticFeedbackType.Confirm); val lit = app.all.first { it.prefs.run == null }.candles(today)
+            say(if (lit == app.all.value.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضاءت شمعة جديدة", null) {}
+        } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
             bottomBar = { Tabs(tab) { tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {

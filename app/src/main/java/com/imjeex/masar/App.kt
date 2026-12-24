@@ -15,6 +15,7 @@ import com.imjeex.masar.logic.Days
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -68,13 +69,16 @@ class App : Application() {
     suspend fun finishIfDue(): Run? = writing.withLock {
         val r = prefsNow().run ?: return null
         if (r.pausedLeft != null || Clock.now() < r.endAt) return null
-        end(r); r
+        end(r); if (Clock.now() - r.endAt < 600_000) tellDone(r)     // hours later it is no news
+        r
     }
     private suspend fun end(r: Run) {
         val left = r.left(Clock.now()); val spent = r.total - left
         if (spent >= 60 || left == 0) dao.putSessions(listOf(Session(r.startedAt, Days.of(r.startedAt, prefsNow().dayStart), r.field, spent, left == 0)))
-        prefs { it.copy(run = null) }; ring(null)
+        prefs { it.copy(run = null) }; ring(null); if (left == 0) candleLit.tryEmit(Unit)
     }
+    /** Said once for every candle, for the open screen. */
+    val candleLit = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     private fun ring(at: Long?) {
         val am = getSystemService(AlarmManager::class.java)
@@ -84,7 +88,7 @@ class App : Application() {
         try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
     }
 
-    fun tellDone(r: Run) {
+    private fun tellDone(r: Run) {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "نهاية جلسة التعلّم", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -103,6 +107,6 @@ class App : Application() {
 class SessionReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val wait = goAsync(); val app = ctx.app
-        app.scope.launch { try { app.finishIfDue()?.let { app.tellDone(it) } } finally { wait.finish() } }
+        app.scope.launch { try { app.finishIfDue() } finally { wait.finish() } }
     }
 }

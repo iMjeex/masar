@@ -17,6 +17,7 @@ import java.io.File
 
 /** On a phone, with everything moving: first opening, a day, and a session that ends while the app is away. */
 @RunWith(AndroidJUnit4::class)
+@org.junit.FixMethodOrder(org.junit.runners.MethodSorters.NAME_ASCENDING)
 class PhoneTest {
     private val ins = InstrumentationRegistry.getInstrumentation(); private val ui = UiDevice.getInstance(ins); private val ctx = ins.targetContext; private val app get() = ctx.app
     private fun find(text: String) = ui.wait(Until.findObject(By.text(text)), 20_000) ?: throw AssertionError("not on the screen: $text").also { shot("missing") }

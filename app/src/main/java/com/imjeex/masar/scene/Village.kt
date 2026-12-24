@@ -109,7 +109,7 @@ class Village(private val art: Art) {
         if (l.sunY < 420f) {
             spot(c, l.sunX, l.sunY, 330f, 0xFFFFE9B0.toInt(), .55f * day); put(c, art.sun, l.sunX, l.sunY, .56f, 1f)
         }
-        if (k > 0f) { val y = 150f - 60f * k; spot(c, 520f, y, 210f, 0xFFE9E2CF.toInt(), .34f * k); put(c, art.moon, 520f, y, .56f, k) }
+        if (k > 0f) { val y = 150f - 60f * k; spot(c, 455f, y, 210f, 0xFFE9E2CF.toInt(), .34f * k); put(c, art.moon, 455f, y, .56f, k) }
         val dim = 1 - .62f * k
         cloud(c, 1, 560f, -14f, .72f, 9f, t, dim); cloud(c, 0, 60f, -46f, .55f, 14f, t, dim); cloud(c, 2, 1130f, 62f, .55f, 11f, t, dim)
 
