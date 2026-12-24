@@ -61,7 +61,7 @@ private fun Breath() = Card(Modifier.fillMaxWidth(), pad = 20) {
     Box(Modifier.fillMaxWidth().height(232.dp), Alignment.Center) {
         val a = c.tertiary; val b = c.primary
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = "دائرة التنفس" }) {
-            val r = 52.dp.toPx() + 54.dp.toPx() * size.value
+            val r = 48.dp.toPx() + 30.dp.toPx() * size.value
             for (i in 3 downTo 1) drawCircle(a.copy(alpha = .10f), r * (1 + .16f * i * (.4f + .6f * size.value)))
             drawCircle(Brush.radialGradient(listOf(b.copy(alpha = .85f), a.copy(alpha = .75f)), center, r), r)
         }

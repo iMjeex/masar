@@ -37,7 +37,7 @@ import kotlin.math.sin
 val trees = listOf(R.drawable.tree_0, R.drawable.tree_1, R.drawable.tree_2, R.drawable.tree_3, R.drawable.tree_4, R.drawable.tree_5)
 private fun badgeIcon(k: String) = when (k) { "candle" -> Icons.Flame; "hours" -> Icons.Clock; "days" -> Icons.CalendarDays; "book" -> Icons.BookOpen; "good" -> Icons.Sparkles; "week" -> Icons.CircleCheck; "goal" -> Icons.Target; else -> Icons.Coins }
 /** How high each stands beside the grown one. */
-private val treeHeights = listOf(.34f, .44f, .54f, .68f, .84f, 1f)
+private val treeHeights = listOf(.32f, .50f, .64f, .76f, .88f, 1f)
 
 /** The year's juniper: it grows with the days on which something was done. The slider goes through the year; past today it is a guess. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,7 +50,7 @@ fun YearPage(all: All, m: Moment, back: () -> Unit) {
         Card(Modifier.fillMaxWidth()) {
             val grown by animateFloatAsState(treeHeights[stage], tween(700), label = "tree"); DisposableEffect(Unit) { live.watchers++; onDispose { live.watchers-- } }
             Box(Modifier.fillMaxWidth().height(280.dp), Alignment.BottomCenter) { Crossfade(stage, animationSpec = tween(500), label = "stage") { s -> Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
-                Image(painterResource(trees[s]), null, Modifier.fillMaxHeight(grown).graphicsLayer { transformOrigin = TransformOrigin(.5f, 1f); rotationZ = .5f * sin(live.seconds.floatValue * .8f) }.semantics { contentDescription = "شجرتك، المرحلة ${s + 1} من 6" })
+                Image(painterResource(trees[s]), null, Modifier.fillMaxWidth().fillMaxHeight(grown).graphicsLayer { transformOrigin = TransformOrigin(.5f, 1f); rotationZ = .5f * sin(live.seconds.floatValue * .8f) }.semantics { contentDescription = "شجرتك، المرحلة ${s + 1} من 6" }, Alignment.BottomCenter)
             } } }
             Text(if (day == today) "اليوم" else Days.dayDate(day), Modifier.fillMaxWidth().padding(top = 12.dp).testTag("year_day"), style = t.titleLarge, color = c.secondary, textAlign = TextAlign.Center)
             Slider(slide, { slide.value = it }, Modifier.testTag("year_slider").semantics { contentDescription = "يوم من السنة" }, thumb = { Box(Modifier.size(28.dp).shadow(3.dp, CircleShape).background(c.tertiary, CircleShape).padding(8.dp).background(c.surfaceContainer, CircleShape)) },
