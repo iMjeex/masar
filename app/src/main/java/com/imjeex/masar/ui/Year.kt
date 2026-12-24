@@ -43,7 +43,7 @@ private val treeHeights = listOf(.34f, .44f, .54f, .68f, .84f, 1f)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun YearPage(all: All, m: Moment, back: () -> Unit) {
-    val today = m.today; val date = LocalDate.ofEpochDay(today); val first = date.withDayOfYear(1).toEpochDay(); val length = date.lengthOfYear(); val slide = rememberSliderState((today - first).toFloat(), valueRange = 0f..(length - 1).toFloat())
+    val today = m.today; val date = LocalDate.ofEpochDay(today); val first = date.withDayOfYear(1).toEpochDay(); val length = date.lengthOfYear(); val slide = rememberSliderState((today - first).toFloat(), trackRange = 0f..(length - 1).toFloat())
     val day = first + slide.value.roundToInt(); val y = yearAt(all, day, today); val stage = treeStage(y.active); val live = LocalLive.current
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("year"), Arrangement.spacedBy(GAP)) {
         PageTitle("شجرة ${date.year}", if (length - date.dayOfYear < 21) "باقي ${days(length - date.dayOfYear + 1)} وتبدأ شجرة ${date.year + 1}" else null, back)
