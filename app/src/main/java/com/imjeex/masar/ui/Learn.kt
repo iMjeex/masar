@@ -42,7 +42,7 @@ fun LearnScreen(all: All, m: Moment, app: App, wish: MutableState<String>, lengt
         Card(Modifier.fillMaxWidth()) {
             val lit = all.candles(m.today)
             CardTitle("شموع اليوم"); Text(if (lit >= all.prefs.candleGoal) "كملت هدفك: ${candles(lit)}" else "ضوّيت $lit من ${all.prefs.candleGoal}", Modifier.testTag("lit"), style = t.bodyMedium, color = c.onSurfaceVariant)
-            FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(4.dp)) { repeat(maxOf(all.prefs.candleGoal, lit).coerceAtMost(12)) { Candle(it < lit, Modifier.size(44.dp, 60.dp), it * 1.7f) } }
+            FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(4.dp)) { repeat(maxOf(all.prefs.candleGoal, lit).coerceAtMost(12)) { Candle(it < lit, Modifier.size(58.dp, 54.dp), it * 1.7f) } }
         }
         val week = all.week(m.today)
         Card(Modifier.fillMaxWidth()) {
@@ -62,7 +62,7 @@ private fun Start(all: All, app: App, wish: MutableState<String>, length: Mutabl
     val fields = all.prefs.fields; var adding by rememberSaveable { mutableStateOf(false) }; val minutes = if (length.intValue > 0) length.intValue else all.prefs.sessionMinutes
     val field = wish.value.takeIf { it in fields } ?: all.sessions.lastOrNull()?.field?.takeIf { it in fields } ?: fields.firstOrNull().orEmpty()     // a new field is chosen before it has been stored
     val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    Candle(false, Modifier.fillMaxWidth().height(112.dp), flame = false)
+    Candle(false, Modifier.fillMaxWidth().height(112.dp).absoluteOffset(x = 14.dp), flame = false)
     Text("وش تبي تتعلم؟", Modifier.padding(top = 8.dp, bottom = 8.dp), style = t.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         fields.forEach { f -> Chip(f, f == field, Modifier.testTag("field_$f")) { wish.value = f } }
@@ -108,7 +108,7 @@ private fun Going(r: Run, app: App) = Card(Modifier.fillMaxWidth()) {
         Text(if (paused) "${r.field} · موقفة" else r.field, style = t.titleMedium, color = c.onSurfaceVariant)
         Box(Modifier.size(250.dp), Alignment.Center) {
             Canvas(Modifier.fillMaxSize().padding(8.dp)) { val w = 9.dp.toPx(); drawArc(track, 0f, 360f, false, style = Stroke(w)); if (share > 0) drawArc(ring, -90f, 360f * share, false, style = Stroke(w, cap = StrokeCap.Round)) }
-            Candle(!paused, Modifier.size(136.dp, 184.dp).offset(y = (-8).dp))
+            Candle(!paused, Modifier.size(176.dp, 164.dp).absoluteOffset(15.dp, (-8).dp))
         }
         Text("${left / 60}:${(left % 60).toString().padStart(2, '0')}", Modifier.testTag("left"), style = t.displayLarge, color = c.onSurface, textAlign = TextAlign.Center)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {

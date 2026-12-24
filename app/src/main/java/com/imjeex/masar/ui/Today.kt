@@ -1,5 +1,6 @@
 package com.imjeex.masar.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
@@ -18,15 +19,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.imjeex.masar.App
 import com.imjeex.masar.R
 import com.imjeex.masar.data.*
@@ -42,15 +54,38 @@ val stages = listOf(R.drawable.stage_0, R.drawable.stage_1, R.drawable.stage_2, 
 /** Everything a screen needs to know about the moment. */
 class Moment(val now: Long, val today: Long, val light: Light)
 
+/** The cards over the village: at the top of the page they can be drawn further down, [most] pixels, to see it whole. */
+private class Curtain(private val most: Float) : NestedScrollConnection {
+    var down by mutableFloatStateOf(0f); private set
+    val open by derivedStateOf { down > most / 2 }
+    suspend fun settle(open: Boolean) = animate(down, if (open) most else 0f, animationSpec = spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { v, _ -> down = v }
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (available.y >= 0 || down <= 0f) return Offset.Zero
+        val used = maxOf(available.y, -down); down += used; return Offset(0f, used)
+    }
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (available.y <= 0 || source != NestedScrollSource.UserInput) return Offset.Zero
+        val used = minOf(available.y, most - down); down += used; return Offset(0f, used)
+    }
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        if (down <= 0f || down >= most) return Velocity.Zero
+        settle(if (available.y > 400) true else if (available.y < -400) false else open); return available
+    }
+}
+
 @Composable
 fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Unit, onMe: () -> Unit, onCovered: (Boolean) -> Unit) {
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize().testTag("today")) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val picture = maxWidth * .75f; val head = picture + top + 14.dp
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        val most = with(LocalDensity.current) { (maxHeight * .62f - head).coerceIn(90.dp, 190.dp).toPx() }; val curtain = remember(most) { Curtain(most) }; val scope = rememberCoroutineScope()
+        BackHandler(curtain.open) { scope.launch { curtain.settle(false) } }
+        Column(Modifier.fillMaxSize().nestedScroll(curtain).verticalScroll(scroll)) {
             // the village stays behind a little as the page goes up, and rests when it is out of sight
-            Box(Modifier.fillMaxWidth().height(head).clipToBounds()) {
-                VillageScene(m.light, Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * .4f }.semantics { contentDescription = "قرية جبلية بمدرجات خضراء" })
+            Box(Modifier.fillMaxWidth().layout { inner, k -> val h = head.roundToPx() + curtain.down.toInt(); val p = inner.measure(k.copy(minHeight = h, maxHeight = h)); layout(p.width, h) { p.place(0, 0) } }.clipToBounds()) {
+                val n = all.habits.size
+                VillageScene(m.light, Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * .4f }.testTag("village").semantics { contentDescription = "قرية جبلية بمدرجات خضراء" }
+                    .clickable(null, null, onClickLabel = if (curtain.open) "رجّع البطاقات" else "شف القرية كاملة") { scope.launch { curtain.settle(!curtain.open) } }, if (n == 0) 0f else all.doneOn(m.today) / n.toFloat()) { curtain.down / most }
                 val dark = m.light.darkSky
                 Box(Modifier.fillMaxWidth().height(top + 112.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(if (dark) listOf(Color(0x99101828), Color(0x66101828), Color.Transparent) else listOf(Color(0x66FFF3DC), Color(0x4DFFF3DC), Color.Transparent))))
                 val ink = if (dark) Color(0xFFFFF6E6) else Color(0xFF3B2A1C)
@@ -59,7 +94,8 @@ fun Today(all: All, m: Moment, app: App, onHabits: () -> Unit, onLearn: () -> Un
                     Text(Days.date(m.now) + if (Days.of(m.now, 0) == m.today) "" else "، ويومك للحين ${Days.weekday(m.today)}", Modifier.testTag("date"), style = t.titleSmall, color = ink)
                 }
             }
-            Column(Modifier.offset(y = (-26).dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.background).padding(EDGE), Arrangement.spacedBy(GAP)) {
+            val handle = c.outline.copy(alpha = .6f)
+            Column(Modifier.offset(y = (-26).dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.background).drawBehind { val w = 36.dp.toPx(); val h = 4.dp.toPx(); drawRoundRect(handle, Offset((size.width - w) / 2, 6.dp.toPx()), Size(w, h), CornerRadius(h / 2)) }.padding(EDGE), Arrangement.spacedBy(GAP)) {
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
                     Card(Modifier.weight(1f).fillMaxHeight(), onMe, 12) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Image(painterResource(stages[all.stage.ordinal]), null, Modifier.size(44.dp)); Column { Text(all.stage.title, style = t.titleMedium); Text(points(all.points), style = t.bodySmall, color = c.onSurfaceVariant) }
@@ -122,8 +158,8 @@ private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.
     val lit = all.candles(m.today); val goal = all.prefs.candleGoal; val week = all.week(m.today).sumOf { it.second }
     Row(verticalAlignment = Alignment.CenterVertically) { CardTitle("جلسات التعلّم", Modifier.weight(1f)); if (all.prefs.run == null) Text(if (lit >= goal) "كملت هدفك" else "$lit من $goal", style = t.titleSmall, color = c.tertiary) }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).semantics(true) { contentDescription = "ضوّيت ${candles(lit)} من $goal" }, Arrangement.spacedBy(4.dp)) {
-        val shown = maxOf(goal, lit).coerceAtMost(12); val size = if (shown > 8) 34 else 44
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(shown) { Candle(it < lit, Modifier.size(size.dp, (size * 1.36f).dp), it * 2.3f) } }
+        val shown = maxOf(goal, lit).coerceAtMost(12); val size = if (shown > 8) 44 else 58
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(shown) { Candle(it < lit, Modifier.size(size.dp, (size * .93f).dp), it * 2.3f) } }
     }
     val run = all.prefs.run
     Text(when { run?.pausedLeft != null -> "جلسة ${run.field} موقفة"; run != null -> "جلسة ${run.field} شغالة"; week == 0 -> "كل جلسة تخلصها تضوي شمعة"; else -> "تعلمت آخر 7 أيام ${time(week)}" }, style = t.bodyMedium, color = c.onSurfaceVariant)

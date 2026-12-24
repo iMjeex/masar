@@ -146,6 +146,19 @@ class ScreensTest {
         until("the emoji is left off, the rest stays") { it.prefs.fields == listOf("إكسل", "الدبلوم", "إنجليزي", "ش".repeat(29)) }
     }
 
+    /** The village above flowers with the habits, and the cards can be drawn down to see all of it. */
+    @Test fun theVillageIsHisDay() {
+        day("24T19:50:00", "70_night"); val d = Days.of(now, 900); fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top
+        val shut = top("streak"); rule.onNodeWithTag("today").performTouchInput { swipeDown(startY = height * .45f, endY = height * .75f) }; rule.waitForIdle(); val open = top("streak")
+        assertTrue("the cards went down: $shut to $open", open > shut + 150); shot("71_open_night")
+        (1..5L).forEach { h -> if (Done(h, d) !in app.all.value.done) tapDown("habit_$h") }; until("all") { it.doneOn(d) == 5 }; rule.onNodeWithTag("today").performTouchInput { swipeDown(startY = height * .4f, endY = height * .9f) }; rule.waitForIdle(); shot("72_open_all")
+        rule.onNodeWithTag("today").performTouchInput { swipeUp(startY = height * .8f, endY = height * .55f) }; rule.waitForIdle(); assertTrue("and up again", top("streak") <= shut + 1)
+        rule.onNodeWithTag("today").performTouchInput { swipeDown(startY = height * .4f, endY = height * .9f) }; rule.waitForIdle(); tap("village"); assertEquals(shut, top("streak"), 1f)
+        app.write { dao.wipeDone() }; until("none") { it.doneOn(d) == 0 }; shot("73_none"); tap("village"); assertTrue(top("streak") > shut + 150); shot("74_open_none"); tap("tab_LEARN"); shot("75_learn"); app.startSession("إكسل", 600); see("going"); shot("76_candle")
+    }
+    @Test fun theVillageByDay() { day("24T16:20:00", "77_day"); tap("village"); shot("78_open_day") }
+    @Test @Config(sdk = [31]) fun theVillageOnAnOlderPhone() { day("24T21:20:00", "79_older_night"); tap("village"); shot("79b_open") }
+
     private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
 
     /** The same second twice draws the same; another second does not: the village moves by itself. */

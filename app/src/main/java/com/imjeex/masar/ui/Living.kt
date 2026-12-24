@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -79,16 +80,17 @@ fun rememberArt(): Art? {
     return produceState(Art.ready) { if (value == null) value = withContext(Dispatchers.Default) { Art.get(ctx) } }.value
 }
 
+/** [share] 0..1 of the day's habits: that much of its terraces flowers. [near]: how close it is seen. The cards cover 21 dp of its lower edge. */
 @Composable
-fun VillageScene(light: Light, modifier: Modifier = Modifier) {
+fun VillageScene(light: Light, modifier: Modifier = Modifier, share: Float = 1f, near: () -> Float = { 0f }) {
+    val grown by animateFloatAsState(share * growing.size, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessVeryLow), label = "village")
     val art = rememberArt(); val village = remember(art) { art?.let { Village(it) } }; val life = life()
     Canvas(modifier.then(life.modifier)) {
         val v = village
-        if (v == null) drawRect(androidx.compose.ui.graphics.Color(light.skyBottom)) else { val now = life.now(); drawIntoCanvas { v.draw(it.nativeCanvas, size.width, size.height, now, light) } }
+        if (v == null) drawRect(androidx.compose.ui.graphics.Color(light.skyBottom)) else { val now = life.now(); drawIntoCanvas { v.draw(it.nativeCanvas, size.width, size.height, now, light, grown, 21.dp.toPx(), near()) } }
     }
 }
 
-private class Seat(val p: Plant, val x: Float, val y: Float, val size: Float)
 /** Where each plant stands on the terraces, in the order they come up. The picture is 1000 wide. */
 private val seats = listOf(
     Seat(Plant.SHORT, 640f, 268f, .55f), Seat(Plant.DAISY, 300f, 300f, .58f), Seat(Plant.PINK, 780f, 250f, .55f), Seat(Plant.GRASS, 150f, 320f, .60f), Seat(Plant.PEACH, 500f, 316f, .66f),
@@ -129,13 +131,13 @@ fun Candle(lit: Boolean, modifier: Modifier = Modifier, seed: Float = 0f, flame:
     val fire by animateFloatAsState(if (lit) 1f else 0f, spring(.45f, Spring.StiffnessLow), label = "flame")
     Canvas(modifier.then(life.modifier)) {
         val a = art ?: return@Canvas
-        // the candle is as wide as its place, the flame has the upper third
-        val w = min(size.width, if (flame) size.height / 1.34f else size.height * a.candle.width / a.candle.height); val s = w / a.candle.width; val left = (size.width - w) / 2; val top = size.height - a.candle.height * s; val now = life.now() + seed
+        // the holder is as wide as its place, the flame has the space above; the wick is left of the middle, for the handle
+        val w = min(size.width, if (flame) size.height / .93f else size.height * a.candle.width / a.candle.height); val s = w / a.candle.width; val left = (size.width - w) / 2; val top = size.height - a.candle.height * s; val now = life.now() + seed
         drawIntoCanvas { cc ->
-            val c = cc.nativeCanvas; val cx = left + w / 2; val wick = top + 8 * s
+            val c = cc.nativeCanvas; val cx = left + w * .4145f; val wick = top + 22 * s
             val shake = 1 + .05f * sin(now * 7.3f) * sin(now * 3.1f) + .03f * sin(now * 13f)
-            val h = w * .43f * fire * shake; val r = RectF()
-            if (fire > .01f) { val q = w * .62f * (1 + .05f * sin(now * 5.1f)); glow.alpha = (150 * fire.coerceIn(0f, 1f)).toInt(); r.set(cx - q, wick - h * .45f - q, cx + q, wick - h * .45f + q); c.drawBitmap(a.spot, null, r, glow) }
+            val h = w * .26f * fire * shake; val r = RectF()
+            if (fire > .01f) { val q = w * .38f * (1 + .05f * sin(now * 5.1f)); glow.alpha = (150 * fire.coerceIn(0f, 1f)).toInt(); r.set(cx - q, wick - h * .45f - q, cx + q, wick - h * .45f + q); c.drawBitmap(a.spot, null, r, glow) }
             paint.colorFilter = if (fire < .3f) off else null; r.set(left, top, left + w, size.height); c.drawBitmap(a.candle, null, r, paint); paint.colorFilter = null
             if (fire > .01f) {
                 val fw = h * a.flame.width / a.flame.height; val lean = (.05f * sin(now * 1.9f) + .035f * sin(now * 4.7f + 1)) * h

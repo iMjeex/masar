@@ -29,8 +29,11 @@ fun wind(x: Float, t: Float): Float {
     return .30f + 2.3f * g * g + .5f * sin(t * 2.1f - x * .011f) * (.4f + g) + .28f * sin(t * 3.7f - x * .023f + 1f)
 }
 
-/** Draws painted plants that bend: the tip the most, the foot not at all. */
-class PlantBrush(private val art: Art) {
+/** Where a plant stands: [x], [y] is its foot. */
+class Seat(val p: Plant, val x: Float, val y: Float, val size: Float)
+
+/** Draws painted plants that bend: the tip the most, the foot not at all. [dark]: what the night leaves of its colours. */
+class PlantBrush(private val art: Art, private val dark: FloatArray = floatArrayOf(.30f, .44f, .55f)) {
     private val rows = 8
     private val mesh = FloatArray((rows + 1) * 2 * 2)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -42,7 +45,7 @@ class PlantBrush(private val art: Art) {
         if (l === lit) return; lit = l
         val k = l.night
         fun c(day: Float, night: Float) = ((day.coerceAtMost(1f) * (1 - k) + night * k) * 255).toInt().coerceIn(0, 255)
-        paint.colorFilter = LightingColorFilter((c(l.land[0], .30f) shl 16) or (c(l.land[1], .44f) shl 8) or c(l.land[2], .55f), 0)
+        paint.colorFilter = LightingColorFilter((c(l.land[0], dark[0]) shl 16) or (c(l.land[1], dark[1]) shl 8) or c(l.land[2], dark[2]), 0)
     }
 
     /** [x], [y]: its foot. [size]: 1 = as painted. [bend]: the wind on it. */
@@ -61,17 +64,21 @@ class PlantBrush(private val art: Art) {
     }
 }
 
+/** What comes up on the village's terraces, in this order, as the day's habits are done. */
+val growing = listOf(
+    Seat(Plant.PEACH, 800f, 862f, .58f), Seat(Plant.DAISY, 575f, 868f, .54f), Seat(Plant.LAVENDER, 985f, 842f, .54f), Seat(Plant.PINK, 1080f, 908f, .64f), Seat(Plant.DAISY, 890f, 790f, .40f), Seat(Plant.LAVENDER, 335f, 898f, .52f),
+    Seat(Plant.GRASS, 690f, 880f, .48f), Seat(Plant.PINK, 725f, 784f, .38f), Seat(Plant.WHEAT, 1045f, 790f, .40f), Seat(Plant.PEACH, 640f, 936f, .64f), Seat(Plant.PINK, 955f, 728f, .32f), Seat(Plant.DAISY, 915f, 922f, .62f),
+    Seat(Plant.LAVENDER, 765f, 944f, .62f), Seat(Plant.PINK, 470f, 928f, .58f), Seat(Plant.PEACH, 830f, 716f, .30f), Seat(Plant.GRASS, 1000f, 944f, .56f), Seat(Plant.WHEAT, 600f, 806f, .36f), Seat(Plant.DAISY, 905f, 676f, .24f),
+)
+
 /** The living village. The picture is 1280 by 960 of its own units, stands on the lower edge, and the sky goes on above it. */
 class Village(private val art: Art) {
-    private class Spot(val p: Plant, val x: Float, val y: Float, val size: Float)
-    private val garden = listOf(
-        Spot(Plant.SLIM, 1118f, 742f, .62f), Spot(Plant.SMALL, 1010f, 728f, .5f), Spot(Plant.SIDR, 1190f, 866f, 1.08f),
-        Spot(Plant.GRASS, 930f, 838f, .5f), Spot(Plant.SHORT, 1040f, 850f, .6f), Spot(Plant.PEACH, 866f, 846f, .5f), Spot(Plant.WHEAT, 770f, 872f, .55f),
-        Spot(Plant.PINK, 655f, 878f, .5f), Spot(Plant.DAISY, 560f, 902f, .52f), Spot(Plant.SHORT, 480f, 905f, .6f), Spot(Plant.SMALL, 86f, 858f, .72f),
-        Spot(Plant.ROUND, 190f, 930f, .72f), Spot(Plant.LAVENDER, 320f, 930f, .62f), Spot(Plant.GRASS, 404f, 948f, .62f), Spot(Plant.PINK, 1100f, 926f, .72f),
-        Spot(Plant.WHEAT, 985f, 944f, .7f), Spot(Plant.LAVENDER, 870f, 956f, .62f), Spot(Plant.DAISY, 740f, 962f, .66f), Spot(Plant.PEACH, 262f, 975f, .72f),
-        Spot(Plant.GRASS, 610f, 975f, .6f), Spot(Plant.FERN, 1262f, 968f, .7f), Spot(Plant.SHORT, 30f, 970f, .8f),
-    ).sortedBy { it.y }
+    /** [turn]: when it comes up as the day's habits are done; -1 = always there. */
+    private class Spot(val p: Plant, val x: Float, val y: Float, val size: Float, val turn: Int)
+    private val garden = (listOf(
+        Seat(Plant.SLIM, 1118f, 742f, .62f), Seat(Plant.SMALL, 1010f, 728f, .5f), Seat(Plant.SIDR, 1190f, 850f, 1f), Seat(Plant.SMALL, 86f, 858f, .72f),
+        Seat(Plant.ROUND, 190f, 930f, .72f), Seat(Plant.FERN, 1262f, 960f, .7f), Seat(Plant.SHORT, 30f, 958f, .7f), Seat(Plant.SHORT, 300f, 945f, .55f),
+    ).map { Spot(it.p, it.x, it.y, it.size, -1) } + growing.mapIndexed { i, q -> Spot(q.p, q.x, q.y, q.size, i) }).sortedBy { it.y }
 
     /** A flight: from [t0] for [len] seconds of a 40 second round, along a curve. */
     private class Flight(val t0: Float, val len: Float, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val x2: Float, val y2: Float, val size: Float, val ph: Float)
@@ -88,17 +95,17 @@ class Village(private val art: Art) {
     private val sprite = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val sky = Paint(); private val dot = Paint(Paint.ANTI_ALIAS_FLAG); private val halo = Paint(Paint.FILTER_BITMAP_FLAG)
     private val fade = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
-    private val m = Matrix(); private val r = RectF(); private val brush = PlantBrush(art)
+    private val m = Matrix(); private val r = RectF(); private val brush = PlantBrush(art, floatArrayOf(.36f, .50f, .58f)); private val flowers = PlantBrush(art, floatArrayOf(.55f, .64f, .78f))     // flowers are seen at night too
     private val land: Any? = if (Build.VERSION.SDK_INT >= 33) Land(art) else null
     private val stars = java.util.Random(7).let { q -> List(120) { floatArrayOf(q.nextFloat() * 1280, q.nextFloat().pow(1.3f), q.nextFloat() * 6.28f, .5f + q.nextFloat()) } }
     private var lit: Light? = null; private var skyH = -1f
 
-    /** [w], [h]: the size on the screen. [t]: seconds. */
-    fun draw(c: Canvas, w: Float, h: Float, t: Float, l: Light) {
-        val s = w / 1280f; val H = h / s; val top = H - 960f     // everything below is in picture units, 0 at the picture's own top
-        c.save(); c.scale(s, s); c.translate(0f, top)
+    /** [w], [h]: the size on the screen. [t]: seconds. [grown]: how many of the [growing] are up. [foot]: how much of the lower edge is covered. [near]: 0 = the whole village, 1 = closer, towards its terraces. */
+    fun draw(c: Canvas, w: Float, h: Float, t: Float, l: Light, grown: Float = growing.size.toFloat(), foot: Float = 0f, near: Float = 0f) {
+        val z = 1 + .25f * near; val s = w / 1280f * z; val H = h / s; val top = H - 960f - foot / s     // everything below is in picture units, 0 at the picture's own top
+        c.save(); c.translate(-w * (z - 1) * .85f, 0f); c.scale(s, s); c.translate(0f, top)
         if (l !== lit || H != skyH) {
-            lit = l; skyH = H; brush.light(l)
+            lit = l; skyH = H; brush.light(l); flowers.light(l)
             sky.shader = LinearGradient(0f, -top, 260f, 400f, l.skyTop, l.skyBottom, Shader.TileMode.CLAMP)
         }
         c.drawRect(0f, -top, 1280f, 480f, sky)
@@ -125,7 +132,7 @@ class Village(private val art: Art) {
 
         val u = t % 40f
         if (k < .55f) { homeBirds(c, u, t, l) }
-        for (p in garden) brush.draw(c, p.p, p.x, p.y, p.size, wind(p.x, t), t)
+        for (p in garden) if (p.turn < 0) brush.draw(c, p.p, p.x, p.y, p.size, wind(p.x, t), t) else { val g = (grown - p.turn).coerceIn(0f, 1f); if (g > 0) flowers.draw(c, p.p, p.x, p.y, p.size * (.25f + .75f * g), wind(p.x, t), t) }
         if (k < .55f) for (f in flights) fly(c, f, u, l)
         if (k > .5f) fireflies(c, t, (k - .5f) * 2)
         c.restore()
@@ -133,8 +140,12 @@ class Village(private val art: Art) {
     private val mistEdge = LinearGradient(700f, 0f, 920f, 0f, 0x00FFFFFF, 0xFFFFFFFF.toInt(), Shader.TileMode.CLAMP)
 
     private fun stillLand(c: Canvas, l: Light) {
-        r.set(0f, 0f, 1280f, 960f); sprite.alpha = 255; c.drawBitmap(art.landDay, null, r, sprite)
-        if (l.night > 0) { sprite.alpha = (l.night * 255).toInt(); c.drawBitmap(art.landNight, null, r, sprite); sprite.alpha = 255 }
+        r.set(0f, 0f, 1280f, 960f)
+        for (below in 0..1) {     // under its lower edge the picture goes on, turned over
+            c.save(); if (below == 1) { c.clipRect(0f, 959f, 1280f, 1100f); c.scale(1f, -1f, 0f, 959.5f) }
+            c.drawBitmap(art.landDay, null, r, sprite); if (l.night > 0) { sprite.alpha = (l.night * 255).toInt(); c.drawBitmap(art.landNight, null, r, sprite); sprite.alpha = 255 }
+            c.restore()
+        }
     }
     private val tints = HashMap<Int, PorterDuffColorFilter>(); private val nightCloud = LightingColorFilter(0xFF8FA3C4.toInt(), 0)
     private fun spot(c: Canvas, x: Float, y: Float, radius: Float, color: Int, a: Float) {
@@ -192,7 +203,7 @@ class Village(private val art: Art) {
 @RequiresApi(33)
 private class Land(art: Art) {
     private val shader = RuntimeShader(CODE).apply {
-        fun pic(name: String, b: Bitmap) = setInputShader(name, BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
+        fun pic(name: String, b: Bitmap) = setInputShader(name, BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.MIRROR).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
         pic("day", art.landDay); pic("night", art.landNight); pic("mask", art.mask)
         setFloatUniform("px", art.landDay.width / 1280f)
         setFloatUniform("mpx", art.mask.width / 1280f)
@@ -202,7 +213,7 @@ private class Land(art: Art) {
     fun draw(c: Canvas, t: Float, l: Light) {
         shader.setFloatUniform("t", t); shader.setFloatUniform("k", l.night); shader.setFloatUniform("warm", l.glow); shader.setFloatUniform("tint", l.land)
         paint.shader = shader      // a changed shader has to be handed over again
-        c.drawRect(0f, 0f, 1280f, 960f, paint)
+        c.drawRect(0f, 0f, 1280f, 1100f, paint)     // under its lower edge the picture goes on, turned over
     }
 
     companion object {
@@ -222,7 +233,7 @@ half4 main(float2 p) {
     float2 q = float2(p.x - bend, p.y);
     float leaf = float4(mask.eval(q * mpx)).b;
     float4 c = mix(land(p), land(q), leaf);
-    c.rgb *= mix(tint, float3(1.0), k);
+    c.rgb *= mix(tint, float3(1.0), k) * (1.0 + .45 * k * smoothstep(640.0, 780.0, p.y));     // the terraces stay clear at night
     float s = (sin(p.x * .0052 - t * .30) + sin(p.y * .009 + p.x * .0031 - t * .21 + 1.7) + sin(p.x * .0019 + p.y * .004 - t * .12)) / 3.0;
     c.rgb *= 1.0 - clamp(s, 0.0, 1.0) * .20 * (1.0 - .6 * k);
     float ph = p.x * .031 + p.y * .047;
