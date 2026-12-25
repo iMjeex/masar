@@ -76,5 +76,9 @@ class PhoneTest {
         open(); find("الفلوس").click(); find("كم نزل راتبك؟"); Thread.sleep(1500); shot("08_salary"); find("ابدأ الشهر").click(); find("آمن للصرف لين الراتب"); Thread.sleep(1500); shot("09_money")
         find("اكتب مثل: قهوة 15 وبنزين 50").click(); Thread.sleep(3000); ui.wait(Until.findObject(By.focused(true)), 5000).text = "قهوة 15 وبنزين 50"; find("سجّلها كلها"); Thread.sleep(1500); shot("10_quick"); find("سجّلها كلها").click()
         find("7,435"); assertEquals(2, runBlocking { app.dao.spendList() }.size); Thread.sleep(1500); shot("11_kept")
+        // the month as a file in the phone's own downloads; taken out again it is the same file, and not a second one
+        val x = runBlocking { app.dao.monthList() }.single(); repeat(2) { assertTrue("saved", runBlocking { app.exportMonths(listOf(x.id)) }) }; val all = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val files = ctx.contentResolver.query(all, arrayOf("_display_name", "relative_path", "_id"), null, null, null)!!.use { q -> generateSequence { if (q.moveToNext()) Triple(q.getString(0), q.getString(1), q.getLong(2)) else null }.toList() }
+        assertEquals("$files", listOf("${monthName(x)}.xlsx" to "Download/مسار/"), files.map { it.first to it.second }); val names = java.util.zip.ZipInputStream(ctx.contentResolver.openInputStream(android.content.ContentUris.withAppendedId(all, files.single().third))!!).use { z -> generateSequence { z.nextEntry?.name }.toList() }; assertTrue("$names", "xl/workbook.xml" in names)
     }
 }

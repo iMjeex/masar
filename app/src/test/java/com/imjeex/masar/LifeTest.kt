@@ -91,6 +91,18 @@ class LifeTest {
         val c = moved(d, sun + 5, sun + 5, 2); assertEquals(2, c.size); assertTrue(c[0].on(sun + 4) && !c[0].on(sun + 5) && c[1].on(sun + 5) && c[1].minute == 1200); val e = moved(m, day("2027-03-27"), day("2027-03-28"), 1); assertTrue(e[0].on(day("2027-02-27")) && !e[0].on(day("2027-03-27")) && e[1].on(day("2027-04-28")))
         assertEquals(listOf(true, true), changed(d, sun + 5, d.copy(day = sun + 5, every = Event.WEEK)).map { it.again }); assertFalse(stopped(d, sun + 5).on(sun + 5)); assertTrue(stopped(d, sun + 5).on(sun + 4))
     }
+    /** One activity on several weekdays: Sunday and Tuesday, and what may be done to it. */
+    @Test fun severalWeekdays() {
+        fun bits(vararg d: Int): Int { return d.sumOf { 1 shl it } }
+        fun on(l: List<Event>, days: Int = 14) = (0L until days).flatMap { d -> l.filter { it.on(sun + d) }.map { d.toInt() } }
+        val g = Event(1, "نادي", sun, 2, 1200, true, date = bits(0, 2)); assertEquals(listOf(0, 2, 7, 9), on(listOf(g))); assertEquals(sun + 2, g.after(sun)); assertEquals(listOf(1, 8), on(listOf(Event(2, "x", sun + 1, 0, again = true))))
+        assertEquals("a day more, from Tuesday on", listOf(0, 2, 4, 7, 9, 11), on(changed(g, sun + 2, g.copy(day = sun + 2, date = bits(0, 2, 4))))); assertEquals("one day less", listOf(0, 7), on(changed(g, sun + 2, g.copy(day = sun, date = 0))))
+        assertEquals("another hour from the second week", listOf(0, 2, 7, 9), on(changed(g, sun + 7, g.copy(day = sun + 7, minute = 600, part = 0)))); assertEquals("only its name", 1, changed(g, sun + 2, g.copy(day = sun + 2, title = "سباحة")).also { assertEquals(listOf(0, 2, 7, 9), on(it)) }.size)
+        // carried: the other day stays where it is
+        assertEquals(listOf(0, 4, 7, 11), on(moved(g, sun + 2, sun + 4, 2))); assertEquals("over the other one", listOf(2, 5, 9, 12), on(moved(g, sun, sun + 5, 2))); assertEquals("onto the other one", listOf(2, 9), on(moved(g, sun, sun + 2, 2)))
+        val s = Series(listOf(g), setOf(EventDone(1, sun), EventDone(1, sun + 2))); val w = s.changed(g, sun, g.copy(day = sun, minute = 600, part = 0), sun + 2); assertEquals("what he did stays done on its own day", setOf(sun, sun + 2), w.done.map { it.day }.toSet()); assertTrue(w.done.all { d -> w.events.first { it.id == d.event }.on(d.day) })
+        val b = BackupData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), Money(), Life(events = listOf(g))); assertEquals(listOf(g), Backup.read(Backup.write(b))!!.life.events)
+    }
     /** Made for the 31st and touched in February, it is for the 31st again in March. */
     @Test fun the31stIsNotLost() {
         val z = Event(1, "إيجار", day("2027-01-31"), 1, 960, true, every = Event.MONTH); val feb = day("2027-02-28"); val l = changed(z, feb, z.copy(day = feb, minute = 1200, part = 2)); assertEquals(2, l.size)

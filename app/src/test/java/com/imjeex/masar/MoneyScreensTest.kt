@@ -70,7 +70,7 @@ class MoneyScreensTest {
     }
 
     @Test fun theFirstSalary() {
-        open("2026-12-24T20:00:00"); see("money_start"); rule.onNodeWithTag("month_start").assertIsNotEnabled(); shot("80_start"); type("salary_amount", "7500"); tapDown("extra_add"); type("extra_0", "٥٠٠"); type("extra_name_0", "بيع"); shot("80b_extra"); tapDown("month_start"); see("money")
+        open("2026-12-24T20:00:00"); see("money_start"); rule.onNodeWithTag("month_start").assertIsNotEnabled(); shot("80_start"); type("salary_amount", "7500"); tapDown("extra_add"); type("extra_0", "٥٠٠"); tap("extra_name_0_2"); shot("80b_extra"); tapDown("month_start"); see("money")
         until("begun") { m -> m.month?.let { it.salary == 7_500_00L && it.nextPay == java.time.LocalDate.of(2026, 12, 27).toEpochDay() && m.income(it) == 8_000_00L } == true && m.categories.size == 21 && m.everyItem.size == 5 }; shot("81_empty"); text("free", "8,000")
         down("money", .6f); shot("81b_empty_down")
         type("quick", "قهوة 15 وبنزين 50"); see("read_1"); text("place_0", "قهوة وشاهي"); text("place_1", "السيارة: بنزين"); rule.onNodeWithTag("quick").performScrollTo(); shot("82_quick"); tapDown("quick_save"); until("two spends") { m -> m.spends.map { it.amount to it.note } == listOf(15_00L to "قهوة", 50_00L to "بنزين") && m.categories.count { !it.example } == 2 }; text("free", "7,935")
@@ -109,6 +109,17 @@ class MoneyScreensTest {
         back("put_sheet"); aside(); find("spends", "add_category"); tap("add_category"); type("category_name", "حيوانات"); type("item_new", "أكل"); tap("item_add"); see("item_name_0"); shot("a5_category"); tapDown("category_save"); gone("category_sheet"); until("a new one, last") { m -> m.categories.last().let { it.name == "حيوانات" && m.items(it).map { i -> i.name } == listOf("أكل") } }
         rule.onNodeWithTag("spends").performScrollToIndex(0); val first = app.all.value.money.categories.map { it.name }.take(2); rule.onNodeWithTag("drag_${first[0]}", true).performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(0f, 40f)); repeat(6) { moveBy(androidx.compose.ui.geometry.Offset(0f, 30f)) }; up() }; until("carried down") { it.categories.map { c -> c.name }.take(2) == first.reversed() }
         find("spends", "edit_مطاعم"); tap("edit_مطاعم"); tapDown("category_remove"); until("hidden, still counted") { m -> m.categories.none { it.name == "مطاعم" } && m.drains(m.month!!).any { it.name == "مطاعم" } }; shot("a6_removed"); aside(); find("spends", "bring_مطاعم"); shot("a7_lost"); tap("bring_مطاعم"); until("back") { m -> m.categories.any { it.name == "مطاعم" } }
+    }
+    /** An income beside the salary: from a ready source, or in his own words. */
+    @Test fun anotherIncome() {
+        lived(); open("2027-01-05T17:00:00"); val was = app.all.value.money.let { it.free(it.month!!) }; rule.onNodeWithTag("extra_income").performScrollTo(); shot("9a_income_door"); tapDown("extra_income"); see("extra_sheet"); type("income_amount", "30000"); tap("income_from_1"); shot("9b_income"); tapDown("income_save"); gone("extra_sheet")
+        until("the car") { m -> m.incomes.any { it.source == "بيع سيارة" && it.amount == 30_000_00L } && m.free(m.month!!) == was + 30_000_00 }; aside(); tapDown("go_incomes"); tap("add_income"); type("income_amount", "200"); tap("income_from_0"); type("income_from", "تصميم شعار"); tapDown("income_save"); gone("extra_sheet"); until("in his own words") { m -> m.incomes.any { it.source == "تصميم شعار" } }; aside(); shot("9c_incomes")
+    }
+    /** Every month is kept by itself, and he takes out the ones he wants. */
+    @Test fun monthsToExcel() {
+        lived(); open("2027-01-05T17:00:00"); tapDown("export"); see("export_sheet"); rule.onNodeWithTag("export_go").assertIsNotEnabled(); shot("9d_export"); tap("export_1"); rule.onNodeWithTag("export_go").assertIsEnabled(); tap("export_all"); shot("9e_export_all"); rule.onNodeWithText("صدّر شهرين").assertExists(); tap("export_all"); rule.onNodeWithTag("export_go").assertIsNotEnabled()
+        val m = app.all.value.money; m.months.forEach { x -> val p = monthPages(m, x).associateBy { it.name }; assertEquals("only its own", m.incomesOf(x).size + 1, p.getValue("الدخل").rows.size); assertEquals(m.spendsOf(x).size, p.getValue("المصاريف").rows.size); java.io.File("build/shots").mkdirs(); java.io.File("build/shots/${x.id}.xlsx").writeBytes(com.imjeex.masar.logic.Xlsx.write(monthPages(m, x))) }
+        assertEquals(listOf("راتب نوفمبر 2026", "راتب ديسمبر 2026"), m.months.map(::monthName))
     }
     /** An amount alone is something he wrote: leaving asks about it. */
     @Test fun anAmountIsNotLost() {

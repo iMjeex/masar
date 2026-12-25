@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -17,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -99,6 +97,18 @@ fun Blessings(w: Written) {
     if (j.goods.isNotEmpty()) KeptLine(w.kept, "انحفظت", "good_kept")
 }
 
+/** The day's name, and his mood on it beside. */
+@Composable
+private fun Head(day: Long, today: Long, mood: Mood?) =
+        Row(verticalAlignment = Alignment.CenterVertically) { CardTitle(dayName(day, today), Modifier.weight(1f)); if (mood != null) { Text(moodNames[mood.level - 1], style = t.titleSmall, color = c.onSurfaceVariant); Spacer(Modifier.width(8.dp)); Image(painterResource(faces[mood.level - 1]), null, Modifier.size(38.dp).testTag("past_mood")) } }
+/** The good of a day, to be read. */
+@Composable
+private fun Goods(title: String, goods: List<String>) =
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(MaterialTheme.shapes.medium).background(c.tertiaryContainer).padding(14.dp).testTag("past_goods"), Arrangement.spacedBy(8.dp)) {
+        Text(title, style = t.titleMedium, color = c.onTertiaryContainer)
+        goods.forEach { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Icon(Icons.Sparkles, null, Modifier.padding(top = 3.dp).size(18.dp), tint = c.onTertiaryContainer); Text(it, Modifier.weight(1f), style = t.bodyLarge, color = c.onTertiaryContainer) } }
+    }
+
 @Composable
 private fun DayCard(all: All, day: Long, m: Moment, app: App) = if (day == m.today) TodayCard(all, day, m, app) else PastCard(all, day, m)
 
@@ -106,13 +116,11 @@ private fun DayCard(all: All, day: Long, m: Moment, app: App) = if (day == m.tod
 private fun TodayCard(all: All, day: Long, m: Moment, app: App) {
     val w = rememberWritten(all, day, app); val mood = all.mood(day)
     Card(Modifier.fillMaxWidth()) {
-        CardTitle(dayName(day, m.today))
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) { faces.forEachIndexed { i, f -> val on = mood?.level == i + 1; Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(on, role = Role.RadioButton) { if (!on) app.moodLevel(day, i + 1) }.padding(vertical = 4.dp).testTag("face_$i"), horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(painterResource(f), null, Modifier.size(38.dp).graphicsLayer { alpha = if (on || mood == null) 1f else .5f; val s = if (on) 1.12f else 1f; scaleX = s; scaleY = s }); Text(moodNames[i], Modifier.padding(top = 4.dp), style = t.labelSmall, color = if (on) c.onSurface else c.onSurfaceVariant)
-        } } }
+        Head(day, m.today, mood); val j = w.now
+        if (j.goods.isNotEmpty()) Goods("نِعَم يومك", j.goods)
+        if (mood == null || j.goods.size < 3) Text(if (mood == null && j.goods.isEmpty()) "مزاجك ونِعَم يومك تسجّلها من الرئيسية، وتطلع لك هنا." else if (mood == null) "مزاجك تسجّله من الرئيسية، ويطلع لك هنا." else "نِعَم يومك تسجّلها من الرئيسية، وتطلع لك هنا.", Modifier.padding(top = 10.dp).testTag("from_today"), style = t.bodyMedium, color = c.onSurfaceVariant)
         if (!mood?.note.isNullOrBlank()) Text("«${mood?.note}»", Modifier.padding(top = 8.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
     }
-    Card(Modifier.fillMaxWidth()) { Blessings(w) }
     Card(Modifier.fillMaxWidth()) {
         CardTitle("اكتب اللي تبي"); Spacer(Modifier.height(4.dp)); Field(w.now.text, { w.set(w.now.copy(text = it.cutText(6000))) }, "عن يومك، لك بس", "diary_text", lines = 6)
         if (w.now.text.isBlank()) Text("ينحفظ لحاله وأنت تكتب، ويبقى على جوالك.", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant) else KeptLine(w.kept, "انحفظ", "text_kept")
@@ -125,11 +133,8 @@ private fun TodayCard(all: All, day: Long, m: Moment, app: App) {
 private fun PastCard(all: All, day: Long, m: Moment) {
     val j = all.life.journalOn(day); val mood = all.mood(day)
     Card(Modifier.fillMaxWidth().testTag("past_day")) {
-        Row(verticalAlignment = Alignment.CenterVertically) { CardTitle(dayName(day, m.today), Modifier.weight(1f)); if (mood != null) { Text(moodNames[mood.level - 1], style = t.titleSmall, color = c.onSurfaceVariant); Spacer(Modifier.width(8.dp)); Image(painterResource(faces[mood.level - 1]), null, Modifier.size(38.dp).testTag("past_mood")) } }
-        if (j != null && j.goods.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(MaterialTheme.shapes.medium).background(c.tertiaryContainer).padding(14.dp).testTag("past_goods"), Arrangement.spacedBy(8.dp)) {
-            Text("نِعَم هاليوم", style = t.titleMedium, color = c.onTertiaryContainer)
-            j.goods.forEach { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Icon(Icons.Sparkles, null, Modifier.padding(top = 3.dp).size(18.dp), tint = c.onTertiaryContainer); Text(it, Modifier.weight(1f), style = t.bodyLarge, color = c.onTertiaryContainer) } }
-        }
+        Head(day, m.today, mood)
+        if (j != null && j.goods.isNotEmpty()) Goods("نِعَم هاليوم", j.goods)
         if (j != null && j.text.isNotBlank()) Text(j.text, Modifier.padding(top = 12.dp).testTag("past_text"), style = t.bodyLarge)
         if (!mood?.note.isNullOrBlank()) Text("«${mood?.note}»", Modifier.padding(top = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
         if (j == null && mood == null) Text("ما كتبت شي في هاليوم.", Modifier.padding(top = 6.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
