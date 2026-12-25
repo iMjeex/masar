@@ -66,6 +66,8 @@ class BookScreensTest {
         val b = Bitmap.createBitmap(360, 520, Bitmap.Config.ARGB_8888); Canvas(b).apply { drawRect(0f, 0f, 360f, 520f, Paint().apply { shader = LinearGradient(0f, 0f, 200f, 520f, z.toInt(), a.toInt(), Shader.TileMode.CLAMP) }); drawCircle(180f, 210f, 80f, Paint(1).apply { color = 0x55FFFFFF }) }
         app.library.folder(id).mkdirs(); // the large one too: this machine cannot draw from a PDF
         listOf(app.library.cover(id), java.io.File(app.library.folder(id), "cover-big.png")).forEach { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; app.library.pdf(id).writeText("x")
+        // nor look for chapters in one: they are found already
+        java.io.File(app.library.folder(id), "chapters.json").writeText("""{"v":1,"for":"${id == 1L}:ar","chapters":[["الفصل الأول",0],["الفصل الثاني",8],["الفصل الثالث",16],["الفصل الرابع",24],["الفصل الخامس",32]]}""")
     }
     private fun open(night: Boolean = false, full: Boolean = true) {
         now = LocalDateTime.parse(if (night) "2027-01-05T22:00:00" else "2027-01-05T15:00:00").atZone(Clock.zone).toInstant().toEpochMilli(); val t = LocalDate.parse("2027-01-05").toEpochDay(); val hour = 3_600_000L; val lib = app.library
@@ -154,7 +156,7 @@ class BookScreensTest {
     /** A book of pictures, one that waits for its file, and one that goes. */
     @Test fun otherBooks() {
         open(); down("shelf_none"); tap("book_كتاب كتبته بيدي"); see("choose_file"); Thread.sleep(900); shot("b60_waits"); back(); rule.onNodeWithTag("books").performScrollToIndex(0); down("shelf_تطوير الذات"); tap("book_عادات صغيرة تكبر مع الأيام والسنين"); see("pictures"); Thread.sleep(900); shot("b61_pictures"); assertEquals(38, book(2).percent)
-        tapDown("set_${Book.DONE}"); until("done") { it.library.book(2)!!.state == Book.DONE }; tapDown("done_day"); shot("b62_day"); back(); tapDown("delete_book"); shot("b63_delete"); tap("yes"); until("gone") { it.library.book(2) == null }; see("books"); assertTrue("its days stay", app.all.value.life.readings.any { it.book == 2L })
+        tapDown("set_${Book.DONE}"); until("done") { it.library.book(2)!!.state == Book.DONE }; tapDown("done_day"); shot("b62_day"); scene.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle(); tapDown("delete_book"); shot("b63_delete"); tap("yes"); until("gone") { it.library.book(2) == null }; see("books"); assertTrue("its days stay", app.all.value.life.readings.any { it.book == 2L })
     }
 
     @Test fun nothingYet() { open(full = false); shot("b70_empty") }

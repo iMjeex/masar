@@ -70,12 +70,12 @@ import kotlinx.coroutines.delay
  * counts as read when it was looked at for a moment, not when it was flicked past.
  */
 class ReadingClock(private val app: App, private val bookId: Long, private val now: () -> Long = System::currentTimeMillis) {
-    private var page = -1; private var since = 0L; private var seconds = 0L
+    private var page = -1; private var since = 0L; private var read = 0L
     private val seen = HashSet<Int>(); private var fresh = 0
     private fun close() {
         if (since == 0L) return
         val ms = now() - since
-        seconds += minOf(ms, MAX_PAGE) / 1000
+        read += minOf(ms, MAX_PAGE)
         if (ms >= LOOKED && page >= 0 && seen.add(page)) fresh++
         since = 0L
     }
@@ -83,7 +83,7 @@ class ReadingClock(private val app: App, private val bookId: Long, private val n
     fun resume() { if (since == 0L) since = now() }
     fun pause() {
         close()
-        val s = seconds; val n = fresh; seconds = 0; fresh = 0
+        val s = read / 1000; val n = fresh; read %= 1000; fresh = 0
         if (s > 0 || n > 0) app.write { library.addReading(bookId, s, n, today()) }
     }
     companion object { const val MAX_PAGE = 5 * 60_000L; const val LOOKED = 2_000L }

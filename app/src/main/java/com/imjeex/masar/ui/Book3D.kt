@@ -250,14 +250,14 @@ fun Book3D(b: Book, skin: BookSkin?, onOpen: () -> Unit, modifier: Modifier = Mo
                 val x = hw * dir; val dark = shade(dir, 0f, 0f)
                 // corners run from the near end to the far end on the right side, the other way on the left
                 fun strip(h: Float, z1: Float, z2: Float, bmp: Bitmap?, more: Float) = side(listOf(p(x, -h, z1 * dir), p(x, -h, z2 * dir), p(x, h, z2 * dir), p(x, h, z1 * dir)), bmp, cloth, dark + more)
-                if (dir == spineAt) strip(hh, hd, -hd, s.spine, 0f) else { strip(hh, hd, -hd, null, .18f); strip(hh * .975f, hd - board, -hd + board, s.edge, 0f); strip(hh, hd, hd - board, null, 0f); strip(hh, -hd + board, -hd, null, 0f) }
+                if (dir == spineAt) strip(hh, hd, -hd, s.spine, 0f) else { strip(hh, hd, -hd, null, .18f); strip(hh * .975f, hd - board, -hd + board, s.edge, -dark * .55f); strip(hh, hd, hd - board, null, 0f); strip(hh, -hd + board, -hd, null, 0f) }
             }
             // its head and its foot: the boards, and the pages between them up to the spine
             val a = -hw * spineAt * .97f; val z = hw * spineAt * .95f; val x1 = min(a, z); val x2 = maxOf(a, z)
             for (dir in listOf(-1f, 1f)) {
                 val y = hh * dir; val dark = shade(0f, dir, 0f); val near = -hd * dir
                 fun flatSide(l: Float, r: Float, n: Float, f: Float, bmp: Bitmap?, more: Float) = side(listOf(p(l, y, n), p(l, y, f), p(r, y, f), p(r, y, n)), bmp, cloth, dark + more)
-                if (flatSide(-hw, hw, near, -near, null, 0f)) flatSide(x1, x2, near + board * dir, -near - board * dir, s.edge, .04f)
+                if (flatSide(-hw, hw, near, -near, null, 0f)) flatSide(x1, x2, near + board * dir, -near - board * dir, s.edge, -dark * .4f)
             }
             // the hinge beside the spine, and a soft light across the cover
             if (front) {
