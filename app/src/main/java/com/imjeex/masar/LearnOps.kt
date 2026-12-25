@@ -1,35 +1,46 @@
 package com.imjeex.masar
 
 import com.imjeex.masar.data.*
+import com.imjeex.masar.logic.Clock
+import com.imjeex.masar.logic.Days
 
 /** Brings over what an older version left: its fields become courses, the day begins at midnight, and the medals he already has are not announced again. */
 suspend fun App.settle() {
-    val p = prefsNow(); val today = com.imjeex.masar.logic.Days.of(com.imjeex.masar.logic.Clock.now(), if (p.ver < 4 && p.dayStart == 900) 0 else p.dayStart)
-    if (p.fields.isNotEmpty()) {
-        val known = dao.courseList().filter { it.open }.map { it.name }; val sessions = dao.sessionList()
-        dao.putCourses(p.fields.distinct().filter { it !in known }.map { f -> val from = sessions.filter { it.field == f }.minOfOrNull { it.day } ?: today; Course(Ids.next(), f, "study", 0, from, from) })
+    val p = prefsNow(); val now = Clock.now()
+    if (p.ver < 4) {
+        // his day began at three in the afternoon. The new rule takes over when both give the same day, so nothing of an evening is cut off or done twice
+        val turn = if (p.dayStart != OLD_START) now else if (p.turn > 0) p.turn else if (Clock.minuteOfDay(now) >= OLD_START) now else eventMs(Days.of(now, 0), OLD_START)
+        prefs { if (now >= turn) it.copy(ver = 4, turn = 0, dayStart = if (it.dayStart == OLD_START) 0 else it.dayStart) else it.copy(turn = turn) }
     }
-    if (p.fields.isNotEmpty() || p.ver < 4) prefs { it.copy(fields = emptyList(), ver = 4, dayStart = if (it.ver < 4 && it.dayStart == 900) 0 else it.dayStart) }
-    if (p.medals == null) { val now = All(true, prefsNow(), dao.habitList(), dao.doneList().toSet(), dao.sessionList(), dao.moodList(), moneyNow(), lifeNow(), dao.courseList()); prefs { it.copy(medals = earned(now).toSet()) } }
+    if (p.fields.isNotEmpty()) {
+        val today = today(); val known = dao.courseList().filter { it.open }.map { it.name }; val sessions = dao.sessionList()
+        dao.putCourses(p.fields.distinct().filter { it !in known }.map { f -> val from = sessions.filter { it.field == f }.minOfOrNull { it.day } ?: today; Course(Ids.next(), f, "study", 0, from, from) }); prefs { it.copy(fields = emptyList()) }
+    }
+    if (p.medals == null) { val all = All(true, prefsNow(), dao.habitList(), dao.doneList().toSet(), dao.sessionList(), dao.moodList(), moneyNow(), lifeNow(), dao.courseList()); prefs { it.copy(medals = earned(all).toSet()) } }
 }
+private const val OLD_START = 15 * 60
 
-/** A new one, or [old] with another name, icon or length. Its sessions follow its name. */
+/** A day on which he has already learned is not made smaller by what he adds to his list: that counts from the next one. */
+private suspend fun App.begin(d: Long) = if (dao.sessionList().any { it.day == d && it.candle }) d + 1 else d
+
+/** A new one, or [old] with another name, icon or length. Its own sessions follow its name. */
 fun App.saveCourse(old: Course?, name: String, icon: String, length: Int) = write {
     val l = dao.courseList(); if (l.any { it.open && it.name == name && it.id != old?.id }) return@write
-    if (old == null) { val d = today(); dao.putCourses(listOf(Course(Ids.next(), name, icon, length, d, d))) }
+    if (old == null) { val d = today(); dao.putCourses(listOf(Course(Ids.next(), name, icon, length, begin(d), d))) }
     else {
-        if (old.name != name) { dao.renameField(old.name, name); prefs { p -> p.copy(run = p.run?.let { if (it.field == old.name) it.copy(field = name) else it }) }; dao.putCourses(l.filter { it.name == old.name && it.id != old.id }.map { it.copy(name = name) }) }
+        if (old.name != name) { dao.renameField(old.name, name, old.since, Long.MAX_VALUE); prefs { p -> p.copy(run = p.run?.let { if (it.field == old.name) it.copy(field = name) else it }) }; dao.putCourses(l.filter { it.name == old.name && it.since == old.since && it.id != old.id }.map { it.copy(name = name) }) }
         dao.putCourses(listOf((l.firstOrNull { it.id == old.id } ?: old).copy(name = name, icon = icon, length = length)))
     }
 }
 fun App.finishCourse(x: Course) = write { dao.putCourses(listOf(x.copy(doneDay = today()))) }
-/** Back on the list. The days in between were not his to learn it: it counts for the day again from today. */
+/** Back on the list. On the day it was finished that is taken back whole; later, what finishing it gave the tree stays, and it counts for the day's learning again from now on. */
 fun App.reopenCourse(x: Course) = write {
-    val d = today(); prefs { it.copy(medals = it.medals?.minus("of:${x.id}")) }
-    if (x.doneDay == d) dao.putCourses(listOf(x.copy(doneDay = 0))) else dao.putCourses(listOf(x.copy(doneDay = 0, goneDay = x.doneDay + 1), x.copy(id = Ids.next(), day = d, doneDay = 0)))
+    if (dao.courseList().any { it.open && it.name == x.name }) return@write
+    val d = today(); if (x.doneDay == d) dao.putCourses(listOf(x.copy(doneDay = 0))) else dao.putCourses(listOf(x.copy(goneDay = x.doneDay + 1), x.copy(id = Ids.next(), day = begin(d), doneDay = 0)))
+    prefs { it.copy(medals = it.medals?.minus("of:${x.id}")) }
 }
-/** Off the list; the time learned stays. */
-fun App.dropCourse(x: Course) = write { dao.putCourses(listOf(x.copy(goneDay = today()))) }
-fun App.putCourse(x: Course) = write { dao.putCourses(listOf(x)) }
+/** Off the list; the time learned stays, and so does today when he has learned it today. */
+fun App.dropCourse(x: Course) = write { val d = today(); dao.putCourses(listOf(x.copy(goneDay = if (dao.sessionList().any { it.day == d && it.candle && x.has(it) }) d + 1 else d))) }
+fun App.putCourse(x: Course) = write { if (dao.courseList().none { it.open && it.name == x.name && it.id != x.id }) dao.putCourses(listOf(x)) }
 /** He has seen that he earned it. */
 fun App.seenMedal(key: String) = write { prefs { it.copy(medals = it.medals.orEmpty() + key) } }

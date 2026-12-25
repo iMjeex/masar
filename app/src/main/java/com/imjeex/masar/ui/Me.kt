@@ -93,7 +93,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
                 Image(painterResource(trees[g.shape]), null, Modifier.size(96.dp))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
                     Text("شجرتك" + if (g.done.isEmpty()) "" else "، واكتملت لك ${treesCount(g.done.size)}", style = t.labelMedium, color = c.onSurfaceVariant); CardTitle(shapeNames[g.shape]); Text(treeSays(g), Modifier.testTag("tree_line"), style = t.bodyMedium, color = c.onSurfaceVariant)
-                    Bar(g.way); Text("نقاطك ${all.points}", style = t.labelMedium, color = c.onSurfaceVariant)
+                    Bar(g.way); Text("ونقاطك من كل شي: ${all.points}", style = t.labelMedium, color = c.onSurfaceVariant)
                 }
             }
         }
@@ -108,7 +108,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("النوم والتنفس", if (all.prefs.asleepAt > 0) "نايم الحين" else l.sleeps.maxByOrNull { it.start }?.let { "نمت ${hours(it.minutes)}" } ?: "خذ لك نفس", R.drawable.thing_sleep, "go_care", Modifier.weight(1f)) { go("care") }
-            Door("الميداليات", (badges(all).count { it.got } + all.courses.count { it.doneDay > 0 }).let { if (it == 0) "أولها قريب" else "أخذت ${medalsCount(it)}" }, R.drawable.medal, "go_medals", Modifier.weight(1f)) { go("medals") }
+            Door("الميداليات", (badges(all).count { it.got } + all.courses.count { it.finished }).let { if (it == 0) "أولها قريب" else "أخذت ${medalsCount(it)}" }, R.drawable.medal, "go_medals", Modifier.weight(1f)) { go("medals") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }
@@ -140,7 +140,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         "name" -> Sheet(close, "name_sheet", "اسمك") { var n by rememberSaveable { mutableStateOf(p.name) }; Field(n, { n = it.cut(24) }, "وش نناديك؟", "name_field"); MainButton("احفظ", Modifier.fillMaxWidth().testTag("name_save")) { set { it.copy(name = n.trim()) }; close() } }
         "learn" -> Sheet(close, "learn_sheet", "مدة جلسة التعلّم") { Card(Modifier.fillMaxWidth()) { LearnGoals(p) { set(it) } }; Text("تطلع لك جاهزة مع كل جلسة، وتقدر تغيّرها وقتها. ومجالاتك وكورساتك تعدلها من شاشة التعلّم.", style = t.bodyMedium, color = c.onSurfaceVariant) }
         "quiet" -> Sheet(close, "quiet_sheet", "ساعات الهدوء") {
-            fun put(f: (Prefs) -> Prefs) { app.write { prefs(f); remind(); ringEvents() } }
+            fun put(f: (Prefs) -> Prefs) { app.write { prefs { f(it).copy(summed = Clock.now()) }; remind(); ringEvents() } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("مقفلة", !p.quiet, Modifier.testTag("quiet_off")) { put { it.copy(quiet = false) } }; Chip("شغالة", p.quiet, Modifier.testTag("quiet_on")) { put { it.copy(quiet = true) } } }
             if (p.quiet) Card(Modifier.fillMaxWidth()) { TimeRow("من", null, p.quietFrom, "quiet_from", Icons.Moon) { v -> put { it.copy(quietFrom = v) } }; TimeRow("إلى", null, p.quietTo, "quiet_to", Icons.Sunrise) { v -> put { it.copy(quietTo = v) } } }
             if (p.quiet && p.quietFrom == p.quietTo) Text("البداية والنهاية نفس الوقت، فما فيه هدوء.", style = t.bodyMedium, color = c.error)

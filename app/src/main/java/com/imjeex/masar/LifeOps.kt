@@ -30,20 +30,25 @@ private fun begins(e: Event, seen: Long) = if (e.every == Event.WEEK) weekOf(see
 fun stopped(e: Event, from: Long) = e.copy(until = begins(e, from) - 1)
 fun App.toggleEvent(e: Event, day: Long) = write { if (dao.undoEvent(e.id, day) == 0) dao.putEventsDone(listOf(EventDone(e.id, day))); hush(e); ringEvents() }
 
+/** Which day of the month it is for, when it is not the day it now begins on: that is kept as long as he leaves the day alone. */
+fun dateOf(e: Event?, seen: Long, day: Long, every: Int): Int = if (e != null && e.again && e.every == Event.MONTH && every == Event.MONTH && day == seen) e.anchor else 0
 /** What is to be written when [e] is carried to another day or part. One that has come back before keeps that: it ends there, and goes on from its new place. What comes every day has no other day to go to. */
 fun moved(e: Event, seen: Long, day: Long, part: Int): List<Event> {
     val minute = if (e.minute < 0 || partOf(e.minute) == part) e.minute else partHour[part] * 60
-    val new = e.copy(day = if (e.again && e.every == Event.DAY) seen else day, part = part, minute = minute)
+    val new = e.copy(day = if (e.again && e.every == Event.DAY) seen else day, part = part, minute = minute, date = dateOf(e, seen, day, e.every))
     return if (e.again && e.day < begins(e, seen)) listOf(stopped(e, seen), new.copy(id = Ids.next())) else listOf(new)
 }
 /** What is to be written when one that comes back, opened on [seen], is given another time or day: what was before stays as it was. */
 fun changed(e: Event, seen: Long, new: Event): List<Event> {
     val same = new.again && new.every == e.every && new.day == seen && new.minute == e.minute && new.part == e.part
-    val on = new.copy(until = if (!new.again || e.until < new.day) 0 else e.until)
-    return if (!e.again) listOf(new.copy(until = 0)) else if (same) listOf(on.copy(day = e.day, until = e.until)) else if (e.day < begins(e, seen)) listOf(stopped(e, seen), on.copy(id = Ids.next())) else listOf(on)
+    val on = new.copy(until = if (!new.again || e.until < new.day) 0 else e.until, date = if (new.again) dateOf(e, seen, new.day, new.every) else 0)
+    return if (!e.again) listOf(new.copy(until = 0, date = 0)) else if (same) listOf(on.copy(day = e.day, until = e.until, date = e.date)) else if (e.day < begins(e, seen)) listOf(stopped(e, seen), on.copy(id = Ids.next())) else listOf(on)
 }
-fun App.putBack(old: Event, written: List<Event>) = write { written.filter { it.id != old.id }.forEach { dao.dropEvent(it.id) }; dao.putEvents(listOf(old)); ringEvents() }
-fun App.putEvents(l: List<Event>) = write { dao.putEvents(l); l.forEach { hush(it) }; ringEvents() }
+/** Writes what [moved] or [changed] gave for [old], opened on [seen]. When it goes on as another one, what he has ticked since goes with it. */
+fun App.putEvents(l: List<Event>, old: Event? = null, seen: Long = 0) = write { dao.putEvents(l); split(l, old)?.let { dao.carryTicks(old!!.id, it.id, if (it.again) begins(old, seen) else seen, if (it.again) Long.MAX_VALUE else seen, by(it, seen)) }; l.forEach { hush(it) }; ringEvents() }
+fun App.putBack(old: Event, written: List<Event>, seen: Long) = write { split(written, old)?.let { dao.carryTicks(it.id, old.id, Long.MIN_VALUE, Long.MAX_VALUE, -by(it, seen)); dao.dropEvent(it.id) }; dao.putEvents(listOf(old)); ringEvents() }
+private fun split(l: List<Event>, old: Event?) = if (old == null) null else l.firstOrNull { it.id != old.id }
+private fun by(new: Event, seen: Long) = if (new.again && new.every == Event.DAY) 0 else new.day - seen
 
 fun App.saveFocus(f: Focus) = write { dao.putFocus(listOf(f)) }
 /** Three a day, and none twice. */
@@ -96,26 +101,34 @@ private fun times(l: Life, now: Long): List<Time> {
     val today = Days.of(now, 0); val list = l.events.filter { it.minute >= 0 }
     return list.flatMap { e -> ((today - 1..today + 8).filter { e.on(it) } + listOfNotNull(e.after(today + 8))).filter { !l.isDone(e, it) }.map { Time(e, it, eventMs(it, e.minute)) } }
 }
-/** Every reminder that is to come: when, for what, and when that begins. In the quiet hours only what he marked is heard. */
-fun reminders(l: Life, now: Long, q: Quiet = Quiet()): List<Triple<Long, Event, Long>> =
-    times(l, now).flatMap { x -> LEADS.map { Triple(x.at - it * 60_000L, x.e, x.at) } }.filter { it.first > now && (it.second.loud || !q.has(it.first)) }.sortedBy { it.first }
-/** What began in the quiet hours and was not announced at all, by the end of those hours. */
+/** Every reminder that is to come: when, for what, and when that begins. In the quiet hours only what he marked is heard. When he asked to be reminded [later], that comes, and what would have rung before it does not. */
+fun reminders(l: Life, now: Long, q: Quiet = Quiet(), later: List<Later> = emptyList()): List<Triple<Long, Event, Long>> = times(l, now).flatMap { x ->
+    val asked = later.lastOrNull { it.event == x.e.id && it.start == x.at }?.at
+    (LEADS.map { x.at - it * 60_000L }.filter { (x.e.loud || !q.has(it)) && (asked == null || it > asked + 120_000L) } + listOfNotNull(asked)).map { Triple(it, x.e, x.at) }
+}.filter { it.first > now }.sortedBy { it.first }
+/** What began in the quiet hours, or just at their end, so that its last reminder was not heard: it is told when they end. */
 fun missed(l: Life, now: Long, q: Quiet): Map<Long, List<Event>> =
-    times(l, now).filter { x -> !x.e.loud && q.has(x.at) && LEADS.all { q.has(x.at - it * 60_000L) } }.sortedBy { it.at }.groupBy({ q.end(it.at) }, { it.e })
+    times(l, now).filter { x -> !x.e.loud && q.has(x.at - 60_000L) }.sortedBy { it.at }.groupBy({ q.end(it.at - 60_000L) }, { it.e })
 
 private fun App.eventWait(at: Long) = PendingIntent.getBroadcast(this, 5, Intent(this, EventReceiver::class.java).putExtra("at", at), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 private fun App.wakeAt(ms: Long, what: PendingIntent) { val am = getSystemService(AlarmManager::class.java); try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, what) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, what) } }
 /** Sets the next reminder, or the end of the quiet hours when there is something to tell then, or none. */
 suspend fun App.ringEvents() {
-    val now = Clock.now(); val l = lifeNow(); val q = prefsNow().hush
-    val next = listOfNotNull(reminders(l, now, q).firstOrNull()?.first, missed(l, now, q).keys.filter { it > now }.minOrNull()).minOrNull()
+    val now = Clock.now(); val l = lifeNow(); val p = prefsNow(); val q = p.hush
+    val next = listOfNotNull(reminders(l, now, q, p.later).firstOrNull()?.first, missed(l, now, q).keys.filter { it > now }.minOrNull()).minOrNull()
     if (next == null) getSystemService(AlarmManager::class.java).cancel(eventWait(0)) else wakeAt(next, eventWait(next))
 }
 /** Says what was due at [at]. Each appointment has one notice, and the next one takes its place. */
 suspend fun App.sayEvents(at: Long) {
-    val now = Clock.now(); val l = lifeNow(); val q = prefsNow().hush
-    reminders(l, at - 1, q).filter { it.first == at && it.third > now }.forEach { (_, e, start) -> tell(e, start) }
-    missed(l, at - 1, q)[at]?.let { tellMissed(it) }
+    val now = Clock.now(); val l = lifeNow(); val p = prefsNow(); val q = p.hush
+    reminders(l, at - 1, q, p.later).filter { it.first == at && (it.third > now || p.later.any { x -> x.at == at && x.event == it.second.id }) }.forEach { (_, e, start) -> tell(e, start) }
+    if (at > p.summed) missed(l, at - 1, q)[at]?.let { tellMissed(it); prefs { x -> x.copy(summed = at) } }
+}
+/** The quiet hours ended while the phone was off: what he missed in them is told now. */
+suspend fun App.sayLate() {
+    val now = Clock.now(); val p = prefsNow(); if (!p.quiet) return
+    missed(lifeNow(), now, p.hush).filterKeys { it > p.summed && it <= now && now - it < 12 * 3_600_000L }.values.flatten().let { if (it.isNotEmpty()) tellMissed(it) }
+    prefs { it.copy(summed = now) }
 }
 private fun App.week(code: Int) = PendingIntent.getActivity(this, code, Intent(this, MainActivity::class.java).putExtra("tab", "WEEK"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 /** A channel's tone cannot be changed once it is there, so every tone he picks has a channel of its own. */
@@ -141,20 +154,17 @@ private fun App.tellMissed(l: List<Event>) {
 }
 private const val DONE = "done"
 private const val LATER = "later"
-private const val AGAIN = "again"
-/** What he pressed under a notice, or the time he asked for has come. */
-suspend fun App.answer(what: String, id: Long, start: Long) {
-    val l = lifeNow(); val e = l.events.firstOrNull { it.id == id } ?: return; val day = Days.of(start, 0)
-    when (what) {
-        DONE -> { write { dao.putEventsDone(listOf(EventDone(id, day))); hush(e); ringEvents() }.join() }
-        LATER -> { hush(e); wakeAt(Clock.now() + SOON * 60_000L, act(e, start, AGAIN)) }
-        // unless it was done, moved or stopped meanwhile
-        AGAIN -> if (!l.isDone(e, day) && e.on(day) && e.minute >= 0 && eventMs(day, e.minute) == start) tell(e, start)
-    }
+/** What he pressed under a notice. */
+fun App.answer(what: String, id: Long, start: Long) = write {
+    val e = dao.eventList().firstOrNull { it.id == id } ?: return@write; hush(e)
+    if (what == DONE) dao.putEventsDone(listOf(EventDone(id, Days.of(start, 0))))
+    else { val now = Clock.now(); prefs { p -> p.copy(later = p.later.filter { it.at > now - 3_600_000L && !(it.event == id && it.start == start) } + Later(id, start, now + SOON * 60_000L)) } }
+    ringEvents()
 }
 class EventReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val wait = goAsync(); val app = ctx.app; val what = intent.action
-        app.scope.launch { try { if (what != null) app.answer(what, intent.getLongExtra("event", 0), intent.getLongExtra("start", 0)) else { app.sayEvents(intent.getLongExtra("at", 0)); app.ringEvents() } } finally { wait.finish() } }
+        val told = if (what != null) app.answer(what, intent.getLongExtra("event", 0), intent.getLongExtra("start", 0)) else app.write { sayEvents(intent.getLongExtra("at", 0)); ringEvents() }
+        app.scope.launch { try { told.join() } finally { wait.finish() } }
     }
 }

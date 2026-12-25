@@ -9,16 +9,18 @@ import com.imjeex.masar.logic.Days
 import java.time.LocalDate
 
 /** Something in his week. [day]: the calendar's day. [minute]: when it begins, or -1 when it only belongs to a [part] of the day.
- *  [again]: it comes back, until [until] when that is not 0; how, says [every]. [sound]: the address of its tone, "" for the phone's own. [loud]: it is heard in the quiet hours too. */
+ *  [again]: it comes back, until [until] when that is not 0; how, says [every]. [sound]: the address of its tone, "" for the phone's own. [loud]: it is heard in the quiet hours too.
+ *  [date]: the day of the month it was made for, when [day] is another one: what belongs to the 31st and was changed in February is still for the 31st. */
 @Entity(tableName = "event")
 data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val part: Int, val minute: Int = -1, @ColumnInfo(name = "weekly") val again: Boolean = false, val color: Int = 0, val until: Long = 0,
-    @ColumnInfo(defaultValue = "0") val every: Int = WEEK, @ColumnInfo(defaultValue = "") val sound: String = "", @ColumnInfo(defaultValue = "0") val loud: Boolean = false) {
+    @ColumnInfo(defaultValue = "0") val every: Int = WEEK, @ColumnInfo(defaultValue = "") val sound: String = "", @ColumnInfo(defaultValue = "0") val loud: Boolean = false, @ColumnInfo(defaultValue = "0") val date: Int = 0) {
     fun on(d: Long): Boolean = if (!again) d == day else d >= day && (until == 0L || d <= until) && when (every) {
         DAY -> true
         // the 31st falls on the last day of a shorter month
-        MONTH -> LocalDate.ofEpochDay(d).let { it.dayOfMonth == minOf(LocalDate.ofEpochDay(day).dayOfMonth, it.lengthOfMonth()) }
+        MONTH -> LocalDate.ofEpochDay(d).let { it.dayOfMonth == minOf(anchor, it.lengthOfMonth()) }
         else -> (d - day) % 7 == 0L
     }
+    val anchor get() = if (date > 0) date else LocalDate.ofEpochDay(day).dayOfMonth
     /** The first time it comes after [d]. */
     fun after(d: Long): Long? = maxOf(d + 1, day).let { from -> (from..from + 31).firstOrNull { on(it) } }
     /** For putting a day in order: what has no time stands at the head of its part. */

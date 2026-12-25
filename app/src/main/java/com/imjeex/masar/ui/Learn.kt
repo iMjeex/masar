@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -28,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -49,16 +52,19 @@ import com.imjeex.masar.*
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun LearnScreen(all: All, m: Moment, app: App, wish: MutableState<String>, length: MutableIntState, say: Say) {
     val run = all.prefs.run; var adding by rememberSaveable { mutableStateOf(false) }; val times = all.times(m.today)
-    val now = all.learning.firstOrNull { it.name == wish.value } ?: all.learning.firstOrNull { it.name !in times } ?: all.learning.firstOrNull()     // the next thing not learned today
+    // what he touched; or what has come to its end and waits for his word; or the next thing not learned today
+    val now = all.learning.firstOrNull { it.name == wish.value } ?: all.learning.firstOrNull { it.length in 1..learnedDays(it, all.sessions) } ?: all.learning.firstOrNull { it.name !in times } ?: all.learning.firstOrNull()
+    val card = remember { BringIntoViewRequester() }; val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("learn"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("التعلّم", if (all.learning.isEmpty()) "أضف كورس أو مجال، وكل جلسة تخلصها تضوي شمعته" else null)
         AnimatedContent(run != null, label = "session") { going -> if (going) run?.let { Going(it, app) } ?: Box(Modifier.fillMaxWidth()) }
-        Fields(all, m, run, times, now) { if (it == null) adding = true else wish.value = it.name }
-        AnimatedContent(run == null && now != null, label = "start") { free -> if (free) now?.let { Start(it, all, app, length, say) } ?: Box(Modifier.fillMaxWidth()) }
+        Fields(all, m, run, times, now) { if (it == null) adding = true else { wish.value = it.name; scope.launch { delay(60); card.bringIntoView() } } }
+        AnimatedContent(run == null && now != null, Modifier.bringIntoViewRequester(card), label = "start") { free -> if (free) now?.let { Start(it, all, app, length, wish, say) } ?: Box(Modifier.fillMaxWidth()) }
         val week = all.week(m.today)
         Card(Modifier.fillMaxWidth()) {
             CardTitle("آخر 7 أيام")
@@ -68,14 +74,14 @@ fun LearnScreen(all: All, m: Moment, app: App, wish: MutableState<String>, lengt
                 week.forEach { (f, s) -> Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) { Text(f, Modifier.weight(1f), style = t.titleSmall); Text(time(s), style = t.titleSmall, color = c.onSurfaceVariant) }; Bar(s / most) }
             }
         }
-        val done = all.courses.filter { it.doneDay > 0 }.sortedByDescending { it.doneDay }; var back by remember { mutableStateOf<Course?>(null) }
+        val done = all.courses.filter { it.finished }.sortedByDescending { it.doneDay }; var back by remember { mutableStateOf<Course?>(null) }
         if (done.isNotEmpty()) Card(Modifier.fillMaxWidth().testTag("finished")) {
             CardTitle("كورسات خلصتها")
             done.forEach { x -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = "رجّعه") { back = x }.padding(vertical = 10.dp).testTag("finished_${x.name}"), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Medal(habitIcon(x.icon), 1f, x.id, Modifier.height(56.dp)); Column(Modifier.weight(1f)) { Text(x.name, style = t.titleMedium); Text(record(x, all), style = t.bodySmall, color = c.onSurfaceVariant) }
+                Medal(habitIcon(x.icon), 1f, ribbon(x, all), Modifier.height(56.dp)); Column(Modifier.weight(1f)) { Text(x.name, style = t.titleMedium); Text(record(x, all), style = t.bodySmall, color = c.onSurfaceVariant) }; Text("رجّعه", Modifier.padding(horizontal = 8.dp), style = t.titleSmall, color = c.tertiary)
             } }
         }
-        back?.let { x -> Ask("ترجّع «${x.name}» لمجالاتك؟", "يرجع ينحسب من تعلّمك كل يوم، وترجع ميداليته رمادية لين تخلصه.", "رجّعه", { back = null }, loses = false) { app.reopenCourse(x) } }
+        back?.let { x -> if (all.learning.any { it.name == x.name }) { LaunchedEffect(x) { back = null; say("عندك مجال بهالاسم الحين. غيّر اسمه أول وبعدها رجّع هذا", null) {} } } else Ask("ترجّع «${x.name}» لمجالاتك؟", "يرجع ينحسب من تعلّمك كل يوم، وترجع ميداليته على التقدّم اللي وصلته لين تخلصه مرة ثانية.", "رجّعه", { back = null }, loses = false) { app.reopenCourse(x) } }
     }
     if (adding) CourseSheet(null, all, app, say, { adding = false }) { wish.value = it }
 }
@@ -89,7 +95,7 @@ private fun Fields(all: All, m: Moment, run: Run?, times: Map<String, Int>, now:
     Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { CardTitle("مجالاتك اليوم", Modifier.weight(1f)); if (l.isNotEmpty()) Text(if (done == l.size) "خلصتها كلها" else "خلصت $done من ${l.size}", Modifier.testTag("lit"), style = t.titleSmall, color = c.tertiary) }
     (l + null).chunked(wide).forEach { row -> Row(Modifier.padding(top = 8.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
         row.forEach { x -> val place = Modifier.weight(1f).fillMaxHeight()
-            if (x == null) Column(place.heightIn(min = 104.dp).clip(MaterialTheme.shapes.medium).border(1.dp, c.outline.copy(alpha = .5f), MaterialTheme.shapes.medium).clickable(role = Role.Button) { onPick(null) }.padding(8.dp).testTag("new_field"), Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Icon(Icons.Plus, null, Modifier.size(24.dp), tint = c.tertiary); Text(if (l.isEmpty()) "أضف أول مجال" else "مجال جديد", style = t.titleSmall, color = c.tertiary, textAlign = TextAlign.Center) }
+            if (x == null) Column(place.heightIn(min = 104.dp).clip(MaterialTheme.shapes.medium).border(1.dp, c.outline.copy(alpha = .5f), MaterialTheme.shapes.medium).clickable(role = Role.Button) { onPick(null) }.padding(8.dp).testTag("new_field"), Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Icon(Icons.Plus, null, Modifier.size(24.dp), tint = c.tertiary); Text(if (l.isEmpty()) "أضف أول كورس أو مجال" else "كورس أو مجال", style = t.titleSmall, color = c.tertiary, textAlign = TextAlign.Center) }
             else FieldTile(x, times[x.name] ?: 0, run?.takeIf { it.field == x.name }?.let { 1 - it.left(m.now) / it.total.toFloat() }, run == null && x.id == now?.id, place) { onPick(x) }
         }
         repeat(wide - row.size) { Spacer(Modifier.weight(1f)) }
@@ -98,7 +104,7 @@ private fun Fields(all: All, m: Moment, run: Run?, times: Map<String, Int>, now:
 
 @Composable
 private fun FieldTile(x: Course, times: Int, going: Float?, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val done = times > 0; val bg by animateColorAsState(if (going != null) c.primary.copy(alpha = .28f) else if (done) c.tertiaryContainer else c.surfaceContainerHigh, tween(400), label = "field"); val gold = c.primary; val ink = if (going == null && done) c.onTertiaryContainer else c.onSurface
+    val done = times > 0; val bg by animateColorAsState(if (going != null) c.primary.copy(alpha = .28f) else if (done) c.tertiaryContainer else if (dark) Color(0xFF3A414D) else Color(0xFFE2E1DE), tween(400), label = "field"); val gold = c.primary; val ink = if (going == null && done) c.onTertiaryContainer else c.onSurface
     Box(modifier.heightIn(min = 104.dp).clip(MaterialTheme.shapes.medium).background(bg).then(if (going != null) Modifier.drawBehind { val w = size.width * going; drawRect(gold.copy(alpha = .55f), Offset(size.width - w, 0f), Size(w, size.height)) } else Modifier)
         .then(if (picked) Modifier.border(2.dp, c.tertiary, MaterialTheme.shapes.medium) else Modifier).selectable(picked, role = Role.RadioButton, onClick = onClick).semantics { stateDescription = if (going != null) "شغال الحين" else if (done) "خلصته اليوم" + if (times > 1) " ${times(times)}" else "" else "ما سويته اليوم" }.testTag("field_${x.name}")) {
         Column(Modifier.fillMaxWidth().align(Alignment.Center).padding(6.dp, 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
@@ -112,17 +118,18 @@ private fun FieldTile(x: Course, times: Int, going: Float?, picked: Boolean, mod
 
 /** The chosen field: how far it is, and a session of it. */
 @Composable
-private fun Start(x: Course, all: All, app: App, length: MutableIntState, say: Say) = Card(Modifier.fillMaxWidth()) {
-    val minutes = if (length.intValue > 0) length.intValue else all.prefs.sessionMinutes; var edit by remember { mutableStateOf(false) }; var ending by remember { mutableStateOf(false) }
-    val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}; val been = learnedDays(x, all.sessions); val full = x.length in 1..been
+private fun Start(x: Course, all: All, app: App, length: MutableIntState, wish: MutableState<String>, say: Say) = Card(Modifier.fillMaxWidth()) {
+    val minutes = if (length.intValue > 0) length.intValue else all.prefs.sessionMinutes; var edit by remember { mutableStateOf<Course?>(null) }; var ending by remember { mutableStateOf<Course?>(null) }; var more by remember(x.id) { mutableStateOf(false) }
+    val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}; val been = learnedDays(x, all.sessions); val spent = all.sessions.filter { x.has(it) }.sumOf { it.seconds }; val full = x.length in 1..been
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Medal(habitIcon(x.icon), courseShare(x, all), x.id, Modifier.height(72.dp))
-        Column(Modifier.weight(1f)) { Text(x.name, Modifier.testTag("chosen"), style = t.titleLarge, color = c.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(if (x.length > 0) "$been من ${days(x.length)}" else if (been == 0) "ما بديت فيه للحين" else "تعلمته ${days(been)}", Modifier.testTag("been"), style = t.bodyMedium, color = c.onSurfaceVariant) }
-        IconButton({ edit = true }, Modifier.testTag("edit_field")) { Icon(Icons.Pencil, "عدّل ${x.name}", Modifier.size(20.dp), tint = c.onSurfaceVariant) }
+        Medal(habitIcon(x.icon), courseShare(x, all), ribbon(x, all), Modifier.height(72.dp))
+        Column(Modifier.weight(1f)) { Text(x.name, Modifier.testTag("chosen"), style = t.titleLarge, color = c.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(if (x.length > 0) "$been من ${days(x.length)}" else if (been > 0) "تعلمته ${days(been)}" else if (spent >= 60) "تعلمت فيه ${time(spent)}، وباقي تكمل جلسة لآخرها" else "ما بديت فيه للحين", Modifier.testTag("been"), style = t.bodyMedium, color = c.onSurfaceVariant) }
+        IconButton({ edit = x }, Modifier.testTag("edit_field")) { Icon(Icons.Pencil, "عدّل ${x.name}", Modifier.size(20.dp), tint = c.onSurfaceVariant) }
     }
     if (full) {
-        Text("كملت ${days(x.length)} اللي حددتها. خلصت الكورس؟", Modifier.padding(top = 10.dp).testTag("course_full"), style = t.titleSmall)
-        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { MainButton("إيه، خلصته", Modifier.weight(1f).testTag("course_yes"), Icons.Check) { app.finishCourse(x) }; QuietButton("مدّد المدة", Modifier.weight(1f).testTag("course_more")) { edit = true } }
+        Text("كملت المدة اللي حددتها (${days(x.length)}). خلصت الكورس؟", Modifier.padding(top = 10.dp).testTag("course_full"), style = t.titleSmall)
+        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { MainButton("إيه، خلصته", Modifier.weight(1f).testTag("course_yes"), Icons.Check) { app.finishCourse(x) }; QuietButton("مدّد المدة", Modifier.weight(1f).testTag("course_more")) { more = !more } }
+        if (more) Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { listOf(7 to "أسبوع", 15 to "15 يوم", 30 to "30 يوم").forEach { (n, text) -> Chip("زد $text", false, Modifier.testTag("more_$n")) { app.saveCourse(x, x.name, x.icon, maxOf(x.length, been) + n) } } }
     }
     Stepper("مدة الجلسة", minutes, minutes(minutes), 5..180, 5, "minutes") { length.intValue = it }
     if (all.sessions.isNotEmpty()) Unheard()     // before the first session he has not been asked yet
@@ -130,12 +137,14 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, say: S
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
         app.startSession(x.name, minutes * 60)
     }
-    if (!full && been > 0) TextButton({ ending = true }, Modifier.fillMaxWidth().testTag("course_done")) { Icon(Icons.Trophy, null, Modifier.size(18.dp), tint = c.tertiary); Spacer(Modifier.width(8.dp)); Text("خلصت الكورس", style = t.titleSmall, color = c.tertiary) }
-    if (edit) CourseSheet(x, all, app, say, { edit = false }) {}
-    if (ending) reward(x, all.sessions).let { gift -> Ask("خلصت «${x.name}»؟", "تصير ميداليته ذهبية، وتكبر شجرتك ${fullDays(gift)}، ويطلع من مجالاتك اليومية. وتقدر ترجّعه بعدين.", "إيه، خلصته", { ending = false }, "باقي لي", false) { app.finishCourse(x) } }
+    if (!full && (been > 0 || x.length > 0)) TextButton({ ending = x }, Modifier.fillMaxWidth().testTag("course_done")) { Icon(Icons.Trophy, null, Modifier.size(18.dp), tint = c.tertiary); Spacer(Modifier.width(8.dp)); Text("خلصت الكورس", style = t.titleSmall, color = c.tertiary) }
+    edit?.let { e -> CourseSheet(e, all, app, say, { edit = null }) { wish.value = it } }
+    ending?.let { x -> val gift = reward(x, all.sessions); Ask("خلصت «${x.name}»؟", "تصير ميداليته ذهبية، ${if (gift > 0) "وينضاف لشجرتك ${fullDays(gift)}، " else ""}ويطلع من مجالاتك اليومية. وتقدر ترجّعه بعدين.", "إيه، خلصته", { ending = null }, "باقي لي", false) { app.finishCourse(x) } }
 }
-/** How much of a course's medal has its colour. */
-fun courseShare(x: Course, all: All): Float = if (x.doneDay > 0) 1f else if (x.length > 0) (learnedDays(x, all.sessions) / x.length.toFloat()).coerceAtMost(1f) else 0f
+/** How much of a course's medal has its colour: all of it only when he has said that it is finished. */
+fun courseShare(x: Course, all: All): Float = if (x.doneDay > 0) 1f else if (x.length > 0) (learnedDays(x, all.sessions) / x.length.toFloat()).coerceAtMost(.999f) else 0f
+/** The colour of its ribbon: they are given out in turn, and a course keeps its own when it is taken up again. */
+fun ribbon(x: Course, all: All): Long = all.courses.map { it.name to it.since }.distinct().indexOf(x.name to x.since).coerceAtLeast(0) % 5 + 1L
 
 /** One line when the phone would keep the end of a session to itself. */
 @Composable
@@ -152,12 +161,14 @@ fun Unheard(why: String = "الإشعارات مقفلة، فما راح تسم�
 private fun CourseSheet(x: Course?, all: All, app: App, say: Say, close: () -> Unit, onSaved: (String) -> Unit) = Sheet(close, "field_sheet", if (x == null) "مجال أو كورس جديد" else "عدّل «${x.name}»") {
     var name by rememberSaveable { mutableStateOf(x?.name.orEmpty()) }; var length by rememberSaveable { mutableStateOf(x?.length?.takeIf { it > 0 }?.toString().orEmpty()) }; var icon by rememberSaveable { mutableStateOf(x?.icon ?: "study") }; var saved by remember { mutableStateOf(false) }; var sure by remember { mutableStateOf(false) }
     val n = name.trim(); val twice = all.learning.any { it.name == n && it.id != x?.id }
-    Field(name, { name = it.cut(30) }, "مثل: كورس إكسل، إنجليزي", "field_name"); if (twice) Text("عندك مجال بهالاسم.", style = t.bodySmall, color = c.error)
+    // two that have the same name have the same hours: they could not be told apart again
+    val used = !twice && x != null && n != x.name && (all.courses.any { it.name == n } || all.sessions.any { it.field == n })
+    Field(name, { name = it.cut(30) }, "مثل: كورس إكسل، إنجليزي", "field_name"); if (twice || used) Text(if (twice) "عندك مجال بهالاسم." else "هالاسم لمجال قديم له وقته، ولو أخذته تختلط الأوقات. اختر اسم ثاني.", Modifier.testTag("field_taken"), style = t.bodySmall, color = c.error)
     Field(length, { length = digits(it).take(3) }, "كم يوم مدته؟ (اختياري)", "course_days", number = true)
     Text("بالمدة تتلون ميداليته يوم بيوم، ولما تكمل يسألك إذا خلصته. واللي ماله نهاية خلّه فاضي.", style = t.bodySmall, color = c.onSurfaceVariant)
     Text("رمزه على الميدالية", style = t.titleSmall, color = c.onSurfaceVariant)
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(6.dp), maxItemsInEachRow = 6) { habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }; repeat((6 - habitIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) } }
-    MainButton(if (x == null) "أضفه" else "احفظ", Modifier.fillMaxWidth().testTag("field_save"), enabled = n.isNotEmpty() && !twice) { if (!saved) { saved = true; app.saveCourse(x, n, icon, length.toIntOrNull() ?: 0); onSaved(n); close() } }
+    MainButton(if (x == null) "أضفه" else "احفظ", Modifier.fillMaxWidth().testTag("field_save"), enabled = n.isNotEmpty() && !twice && !used) { if (!saved) { saved = true; app.saveCourse(x, n, icon, length.toIntOrNull() ?: 0); onSaved(n); close() } }
     if (x != null) { val going = all.prefs.run?.field == x.name
         TextButton({ sure = true }, Modifier.fillMaxWidth().testTag("field_remove"), enabled = !going) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = if (going) c.outline else c.error); Spacer(Modifier.width(8.dp)); Text("شيله من مجالاتي", style = t.labelLarge, color = if (going) c.outline else c.error) }
         if (sure) Ask("تشيل «${x.name}»؟", "الوقت اللي تعلمته فيه يبقى محسوب لك.", "شيله", { sure = false }) { close(); app.dropCourse(x); say("انشال «${x.name}»", "تراجع") { app.putCourse(x) } } }

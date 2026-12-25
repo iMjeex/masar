@@ -86,7 +86,9 @@ class App : Application() {
     /** Closes a session whose time is up, however the app came to notice; once begun it is not left half done. */
     suspend fun finishIfDue() = withContext(NonCancellable) { writing.withLock { prefsNow().run?.let { if (it.pausedLeft == null && Clock.now() >= it.endAt) close(it) } } }
     /** After a restart of the phone the alarm is gone: finish what is due, or set it again. */
-    suspend fun rearm() { finishIfDue(); writing.withLock { prefsNow().run?.let { if (it.pausedLeft == null) ring(it.endAt) }; settle(); freshen(); remind(); ringEvents() } }
+    suspend fun rearm() { finishIfDue(); writing.withLock { prefsNow().run?.let { if (it.pausedLeft == null) ring(it.endAt) }; settle(); freshen(); remind(); sayLate(); ringEvents() } }
+    /** He is back in the app. */
+    fun back() = write { settle(); sayLate(); ringEvents() }
     private suspend fun close(r: Run) { end(r); if (Clock.now() - r.endAt < 600_000) tellDone(r) }     // hours later it is no news
     private suspend fun end(r: Run) {
         val left = r.left(Clock.now()); val spent = r.total - left
@@ -117,7 +119,7 @@ class App : Application() {
 
     // ---------------------------------------------------------------- backup
     suspend fun backup(): String = writing.withLock { Backup.write(BackupData(dao.habitList(), dao.doneList(), dao.sessionList(), dao.moodList(), dao.settingList(), moneyNow(), lifeNow(), dao.courseList())) }
-    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0).rows())); ring(null); settle(); freshen(); remind(); ringEvents() }
+    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0, summed = Clock.now(), later = emptyList(), turn = 0).rows())); ring(null); settle(); freshen(); remind(); ringEvents() }
 
     companion object { private const val CHANNEL = "session" }
 }

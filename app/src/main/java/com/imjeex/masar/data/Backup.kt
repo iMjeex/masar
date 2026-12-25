@@ -24,7 +24,7 @@ object Backup {
             .put("items", rows(everyItem) { listOf(it.id, it.category, it.name, it.hidden) })
             .put("spends", rows(spends) { listOf(it.id, it.month, it.category, it.item, it.amount, it.at, it.note) }) })
         .put("life", b.life.run { JSONObject()
-            .put("events", rows(events) { listOf(it.id, it.title, it.day, it.part, it.minute, it.again, it.color, it.until, it.every, it.sound, it.loud) })
+            .put("events", rows(events) { listOf(it.id, it.title, it.day, it.part, it.minute, it.again, it.color, it.until, it.every, it.sound, it.loud, it.date) })
             .put("eventsDone", rows(eventsDone.toList()) { listOf(it.event, it.day) })
             .put("focus", rows(focus) { listOf(it.id, it.day, it.text, it.done) })
             .put("reviews", rows(reviews) { listOf(it.week, it.good, it.later, it.next) })
@@ -66,7 +66,7 @@ object Backup {
             o.optJSONObject("life")?.let { p ->
                 fun <T> all(k: String, f: (JSONArray) -> T): List<T> = p.getJSONArray(k).let { a -> List(a.length()) { f(a.getJSONArray(it)) } }
                 Life(
-                    all("events") { Event(it.getLong(0), it.getString(1), it.getLong(2), it.getInt(3).coerceIn(0, 2), it.getInt(4).coerceIn(-1, 1439), it.getBoolean(5), it.getInt(6), it.getLong(7), it.optInt(8, 0), it.optString(9, ""), it.optBoolean(10, false)) },
+                    all("events") { Event(it.getLong(0), it.getString(1), it.getLong(2), it.getInt(3).coerceIn(0, 2), it.getInt(4).coerceIn(-1, 1439), it.getBoolean(5), it.getInt(6), it.getLong(7), it.optInt(8, 0), it.optString(9, ""), it.optBoolean(10, false), it.optInt(11, 0).coerceIn(0, 31)) },
                     all("eventsDone") { EventDone(it.getLong(0), it.getLong(1)) }.toSet(),
                     all("focus") { Focus(it.getLong(0), it.getLong(1), it.getString(2), it.getBoolean(3)) },
                     all("reviews") { Review(it.getLong(0), it.getString(1), it.getString(2), it.getString(3)) },

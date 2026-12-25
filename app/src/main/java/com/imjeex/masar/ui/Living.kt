@@ -127,7 +127,7 @@ fun Terraces(share: Float, light: Light, modifier: Modifier = Modifier) {
 fun Candle(lit: Boolean, modifier: Modifier = Modifier, seed: Float = 0f, flame: Boolean = true) {
     val art = rememberArt(); val life = life(lit); val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
     val glow = remember { Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(0xFFFFB93D.toInt(), PorterDuff.Mode.SRC_IN) } }
-    val off = remember { LightingColorFilter(0xFFD9D4CC.toInt(), 0) }
+    val off = remember { android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(.12f) }) }
     val fire by animateFloatAsState(if (lit) 1f else 0f, spring(.45f, Spring.StiffnessLow), label = "flame")
     Canvas(modifier.then(life.modifier)) {
         val a = art ?: return@Canvas

@@ -104,7 +104,7 @@ interface MasarDao {
     @Query("SELECT * FROM course ORDER BY id") suspend fun courseList(): List<Course>
     @Upsert suspend fun putCourses(l: List<Course>)
     @Query("DELETE FROM course") suspend fun wipeCourses()
-    @Query("UPDATE session SET field = :new WHERE field = :old") suspend fun renameField(old: String, new: String)
+    @Query("UPDATE session SET field = :new WHERE field = :old AND day BETWEEN :from AND :to") suspend fun renameField(old: String, new: String, from: Long, to: Long)
 
     // ---- the third stage
     @Query("SELECT * FROM event ORDER BY id") fun events(): Flow<List<Event>>
@@ -149,6 +149,8 @@ interface MasarDao {
     @Query("DELETE FROM sleep") suspend fun wipeSleeps()
     @Query("DELETE FROM event WHERE id = :id") suspend fun dropEvent(id: Long)
     @Query("DELETE FROM event_done WHERE event = :event AND day = :day") suspend fun undoEvent(event: Long, day: Long): Int
+    /** What was ticked goes with its event to a new place. */
+    @Query("UPDATE OR REPLACE event_done SET event = :new, day = day + :by WHERE event = :old AND day BETWEEN :from AND :to") suspend fun carryTicks(old: Long, new: Long, from: Long, to: Long, by: Long)
     @Query("DELETE FROM focus WHERE id = :id") suspend fun dropFocus(id: Long)
     @Query("DELETE FROM book WHERE id = :id") suspend fun dropBook(id: Long)
     @Query("DELETE FROM reading WHERE id = :id") suspend fun dropReading(id: Long)
