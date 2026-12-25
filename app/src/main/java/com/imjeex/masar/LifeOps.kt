@@ -25,52 +25,9 @@ private fun App.hush(e: Event) = getSystemService(NotificationManager::class.jav
 private fun noticeId(e: Event) = (e.id % 1_000_000_007).toInt()
 fun App.saveEvent(e: Event) = write { dao.putEvents(listOf(e)); hush(e); ringEvents() }
 fun App.dropEvent(e: Event) = write { dao.dropEvent(e.id); hush(e); ringEvents() }
-/** From where a change made on [seen] holds: a weekly one changes with its whole week, the others from that day. */
-private fun begins(e: Event, seen: Long) = if (e.every == Event.WEEK) weekOf(seen) else seen
-/** Ends what comes back, from [from] on; what was before stays. */
-fun stopped(e: Event, from: Long) = ended(e, begins(e, from) - 1)
-private fun ended(e: Event, last: Long) = e.copy(until = if (e.until > 0) minOf(last, e.until) else last)
-/** What [e] goes on as, when that is still to come. */
-fun Life.next(e: Event, today: Long): Event? = if (!e.again || e.until == 0L) null else events.firstOrNull { it.link == e.id && it.day > maxOf(today, e.until) }
-/** All of it goes, also what it was to go on as. */
-fun App.dropEvents(l: List<Event>) = write { l.forEach { dao.dropEvent(it.id); hush(it) }; ringEvents() }
-fun App.stopEvent(e: Event, from: Long, next: Event?) = write { dao.putEvents(listOf(stopped(e, from))); next?.let { dao.dropEvent(it.id) }; hush(e); ringEvents() }
+/** What he has made of an activity takes the place of what it was; the other way round it is taken back. */
+fun App.swap(old: Series, new: Series) = write { db.swap(old, new); old.events.forEach { hush(it) }; ringEvents() }
 fun App.toggleEvent(e: Event, day: Long) = write { if (dao.undoEvent(e.id, day) == 0) dao.putEventsDone(listOf(EventDone(e.id, day))); hush(e); ringEvents() }
-
-/** Which day of the month it is for, when it is not the day it now begins on: that is kept as long as he leaves the day alone. */
-fun dateOf(e: Event?, seen: Long, day: Long, every: Int): Int = if (e != null && e.again && e.every == Event.MONTH && every == Event.MONTH && day == seen) e.anchor else 0
-/** What is to be written when [e] is carried to another day or part. One that has come back before keeps that: it ends there, and goes on from its new place. What comes every day has no other day to go to. */
-fun moved(e: Event, seen: Long, day: Long, part: Int): List<Event> {
-    val minute = if (e.minute < 0 || partOf(e.minute) == part) e.minute else partHour[part] * 60
-    val new = e.copy(day = if (e.again && e.every == Event.DAY) seen else day, part = part, minute = minute, date = dateOf(e, seen, day, e.every))
-    val cut = if (e.every == Event.DAY) seen else minOf(seen, day)
-    return if (e.again && e.day < begins(e, cut)) listOf(stopped(e, cut), new.copy(id = Ids.next(), link = e.id)) else listOf(new)
-}
-/** What is to be written when one that comes back, opened on [seen], is given another time or day: what was before stays as it was. Given a later week, month or day, it goes on as it is until then. */
-fun changed(e: Event, seen: Long, new: Event, next: Event? = null): List<Event> {
-    val same = new.again && new.every == e.every && new.day == seen && new.minute == e.minute && new.part == e.part; val kind = new.again && new.every == e.every
-    val on = new.copy(until = if (!new.again || e.until < new.day) 0 else e.until, date = if (new.again) dateOf(e, seen, new.day, new.every) else 0)
-    if (!e.again) return listOf(new.copy(until = 0, date = 0)); if (same) return listOf(on.copy(day = e.day, until = e.until, date = e.date))
-    // it ends by itself, and what it goes on as is what he means
-    if (next != null && new.day > e.until) return listOf(e, on.copy(id = next.id, link = e.id, until = next.until))
-    val later = LocalDate.ofEpochDay(new.day).withDayOfMonth(1) > LocalDate.ofEpochDay(seen).withDayOfMonth(1)
-    val cut = if (!new.again || kind && e.every == Event.MONTH && !later) minOf(seen, new.day) else new.day; val last = if (kind) begins(e, cut) - 1 else cut - 1
-    return if (e.day <= last) listOf(ended(e, last), on.copy(id = Ids.next(), link = e.id)) else listOf(on)
-}
-/** Writes what [moved] or [changed] gave for [old], opened on [seen]. What he has ticked goes along with it: to the one it goes on as, or to its new day in the same week. */
-fun App.putEvents(l: List<Event>, old: Event? = null, seen: Long = 0) = write { dao.putEvents(l); ticks(l, old, seen)?.let { (to, from, till, by) -> dao.carryTicks(old!!.id, to, from, till, by) }; l.forEach { hush(it) }; ringEvents() }
-fun App.putBack(old: Event, written: List<Event>, seen: Long, next: Event? = null) = write {
-    ticks(written, old, seen)?.let { (to, from, till, by) -> dao.carryTicks(to, old.id, if (to == old.id) from + by else Long.MIN_VALUE, if (to == old.id && till != Long.MAX_VALUE) till + by else Long.MAX_VALUE, -by) }
-    written.filter { it.id != old.id }.forEach { dao.dropEvent(it.id) }; dao.putEvents(listOfNotNull(old, next)); ringEvents()
-}
-private data class Ticks(val to: Long, val from: Long, val till: Long, val by: Long)
-private fun ticks(l: List<Event>, old: Event?, seen: Long): Ticks? {
-    if (old == null || !old.again || l.first() == old) return null; val new = l.last(); val cut = l.first().until + 1; val kind = new.again && new.every == old.every
-    fun inWeek(d: Long) = d - weekOf(d)
-    val by = if (!kind || old.every == Event.DAY) 0 else if (old.every == Event.WEEK) inWeek(new.day) - inWeek(seen) else new.day - seen
-    return if (l.size > 1) { if (kind && old.every == Event.MONTH && cut > seen) null else if (!new.again) (if (new.day == seen) Ticks(new.id, seen, seen, 0) else null) else Ticks(new.id, cut, Long.MAX_VALUE, by) }
-    else if (kind && new.day != old.day && weekOf(new.day) == weekOf(old.day)) Ticks(old.id, old.day, Long.MAX_VALUE, by) else null
-}
 
 fun App.saveFocus(f: Focus) = write { dao.putFocus(listOf(f)) }
 /** Three a day, and none twice. */

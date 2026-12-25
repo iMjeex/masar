@@ -150,7 +150,7 @@ interface MasarDao {
     @Query("DELETE FROM event WHERE id = :id") suspend fun dropEvent(id: Long)
     @Query("DELETE FROM event_done WHERE event = :event AND day = :day") suspend fun undoEvent(event: Long, day: Long): Int
     /** What was ticked goes with its event to a new place. */
-    @Query("UPDATE OR REPLACE event_done SET event = :new, day = day + :by WHERE event = :old AND day BETWEEN :from AND :to") suspend fun carryTicks(old: Long, new: Long, from: Long, to: Long, by: Long)
+    @Query("DELETE FROM event_done WHERE event = :id") suspend fun dropTicks(id: Long)
     @Query("DELETE FROM focus WHERE id = :id") suspend fun dropFocus(id: Long)
     @Query("DELETE FROM book WHERE id = :id") suspend fun dropBook(id: Long)
     @Query("DELETE FROM reading WHERE id = :id") suspend fun dropReading(id: Long)
@@ -177,6 +177,7 @@ abstract class MasarDb : RoomDatabase() {
             b.life.run { putEvents(events); putEventsDone(eventsDone.toList()); putFocus(focus); putReviews(reviews); putBooks(books); putReadings(readings); putJournal(journal); putAims(aims); putSteps(steps); putSleeps(sleeps) }
         }
     }
+    suspend fun swap(old: Series, new: Series) = withWriteTransaction { dao().run { old.events.forEach { dropEvent(it.id); dropTicks(it.id) }; putEvents(new.events); putEventsDone(new.done.toList()) } }
     companion object {
         fun open(ctx: Context): MasarDb = Room.databaseBuilder<MasarDb>(ctx, "masar.db")
             .setDriver(AndroidSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()

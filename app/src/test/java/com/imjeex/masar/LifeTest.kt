@@ -23,6 +23,11 @@ class LifeTest {
     private val sun = day("2027-01-03")
 
     @Test fun aWeekBeginsOnSunday() { (0L..6L).forEach { assertEquals(sun, weekOf(sun + it)) }; assertEquals(sun + 7, weekOf(sun + 7)); assertEquals(day("1969-12-28"), weekOf(day("1969-12-31"))) }
+    // one activity that has not been changed before: what it was, if anything of that stays, and what it goes on as
+    private fun moved(e: Event, seen: Long, day: Long, part: Int) = Series(listOf(e)).moved(e, seen, day, part, seen).events
+    private fun changed(e: Event, seen: Long, new: Event) = Series(listOf(e)).changed(e, seen, new, seen).events
+    private fun stopped(e: Event, from: Long) = Series(listOf(e)).stopped(from).events.single()
+    private fun Series.days(r: LongRange) = r.flatMap { d -> events.filter { it.on(d) }.map { d } }
     @Test fun whatComesBackEveryWeek() {
         val gym = Event(1, "نادي", sun + 1, 2, 20 * 60, again = true); val once = Event(2, "أسنان", sun + 1, 0, 9 * 60); val free = Event(3, "تنظيف", sun + 1, 2); val l = Life(listOf(gym, once, free))
         assertEquals("by the hour, what has none first in its part", listOf("أسنان", "تنظيف", "نادي"), l.on(sun + 1).map { it.title }); assertEquals(listOf("نادي"), l.on(sun + 8).map { it.title }); assertTrue(l.on(sun - 6).isEmpty()); assertTrue(l.on(sun + 2).isEmpty())
@@ -101,13 +106,45 @@ class LifeTest {
         val m = Event(1, "فواتير", day("2026-12-27"), 1, 960, true, every = Event.MONTH); val next = changed(m, day("2027-01-27"), m.copy(day = day("2027-02-25"))); assertTrue(next[0].on(day("2027-01-27")) && !next[0].on(day("2027-02-27")) && next[1].on(day("2027-02-25")) && next[1].on(day("2027-03-25")))
         val same = changed(m, day("2027-01-27"), m.copy(day = day("2027-01-25"))); assertTrue("in its own month it is carried", !same[0].on(day("2027-01-27")) && same[1].on(day("2027-01-25")))
     }
-    /** What it is to go on as can be put right from the one that is still there, and does not come twice. */
+    /** What it is to go on as can be put right from the one that is still there: it does not come twice, and what he stops does not go on. */
     @Test fun theOneItGoesOnAs() {
-        val m = Event(1, "فواتير", day("2026-12-27"), 1, 960, true, every = Event.MONTH); val seen = day("2027-01-27"); val l = changed(m, seen, m.copy(day = day("2027-02-25"))); val life = Life(l); assertEquals(l[1], life.next(l[0], seen)); assertNull("begun already", life.next(l[0], day("2027-02-25"))); assertNull(life.next(l[1], seen))
-        val again = changed(l[0], seen, l[0].copy(day = day("2027-02-26")), life.next(l[0], seen)); assertEquals(l[0], again[0]); assertEquals(l[1].id, again[1].id); assertTrue(again[1].on(day("2027-02-26")) && !again[1].on(day("2027-02-25")) && again[1].on(day("2027-03-26")))
-        assertEquals("its end is not pushed on", l[0].until, stopped(l[0], day("2027-03-10")).until)
+        val m = Event(1, "فواتير", day("2026-12-27"), 1, 960, true, every = Event.MONTH); val seen = day("2027-01-27"); val r = seen - 40..seen + 90; val a = Series(listOf(m)).changed(m, seen, m.copy(day = day("2027-02-25")), seen); fun days(vararg x: String) = x.map(::day)
+        assertEquals(days("2026-12-27", "2027-01-27", "2027-02-25", "2027-03-25", "2027-04-25"), a.days(r)); val b = a.changed(a.events[0], seen, a.events[0].copy(day = day("2027-02-26")), seen); assertEquals(days("2026-12-27", "2027-01-27", "2027-02-26", "2027-03-26", "2027-04-26"), b.days(r))
+        assertEquals(days("2026-12-27"), b.stopped(seen).days(r)); val c = a.moved(a.events[0], seen, seen + 1, 1, seen); assertEquals(days("2026-12-27", "2027-01-28", "2027-02-25", "2027-03-25", "2027-04-25"), c.days(r)); assertEquals("dragged, and then taken off", days("2026-12-27"), c.without(c.now!!).days(r)); assertEquals(days("2026-12-27", "2027-01-28", "2027-02-26", "2027-03-26", "2027-04-26"), c.changed(c.now!!, seen + 1, c.now!!.copy(day = day("2027-02-26")), seen).days(r))
+        assertEquals("its end is not pushed on", a.events[0].until, a.stopped(day("2027-03-10")).events[0].until); val n = a.changed(a.events[0], seen, a.events[0].copy(title = "كهرب", day = seen), seen); assertEquals("a name is one for all of it", setOf("كهرب"), n.events.map { it.title }.toSet()); assertEquals(n.events, Life(n.events + Event(9, "x", sun, 0)).series(n.events[1]).events)
+        // every day at nine, at ten from tomorrow, and then from today already
+        val d = Event(1, "دواء", sun, 0, 540, true, every = Event.DAY); val e = Series(listOf(d)).changed(d, sun + 9, d.copy(day = sun + 10, minute = 600), sun + 9); val f = e.changed(e.now!!, sun + 10, e.now!!.copy(day = sun + 9), sun + 9); assertEquals((sun..sun + 30).toList(), f.days(sun - 5..sun + 30)); assertEquals(600, f.events.first { it.on(sun + 9) }.minute)
+        assertEquals("the one of yesterday, when the new one has begun", (sun..sun + 8).toList(), e.stopped(sun + 9).days(sun - 5..sun + 30))
         // another way of coming back: what he did stays where it was
-        val w = changed(Event(1, "x", sun + 2, 0, 600, true, every = Event.MONTH), sun + 2, Event(1, "x", sun + 17, 0, 600, true, every = Event.WEEK)); assertTrue(w[0].on(sun + 2) && w[0].until == sun + 16 && w[1].on(sun + 17) && w[1].on(sun + 24)); val d = changed(Event(1, "x", sun + 3, 0, 600, true), sun + 3, Event(1, "x", sun + 5, 0, 600, true, every = Event.DAY)); assertTrue(d[0].on(sun + 3) && !d[0].on(sun + 10) && d[1].on(sun + 5) && d[1].on(sun + 6))
+        val w = changed(Event(1, "x", sun + 2, 0, 600, true, every = Event.MONTH), sun + 2, Event(1, "x", sun + 17, 0, 600, true, every = Event.WEEK)); assertTrue(w[0].on(sun + 2) && w[0].until == sun + 16 && w[1].on(sun + 17) && w[1].on(sun + 24)); val g = changed(Event(1, "x", sun + 3, 0, 600, true), sun + 3, Event(1, "x", sun + 5, 0, 600, true, every = Event.DAY)); assertTrue(g[0].on(sun + 3) && !g[0].on(sun + 10) && g[1].on(sun + 5) && g[1].on(sun + 6))
+    }
+    /** What he has done stays done, and nothing that is to come is done already. */
+    @Test fun whatHeHasTicked() {
+        fun ticked(e: Event, d: Long) = Series(listOf(e), setOf(EventDone(e.id, d))); fun Series.at() = done.map { it.day }.toSet()
+        val bill = Event(1, "إيجار", day("2027-01-27"), 1, 960, true, every = Event.MONTH); assertEquals("paid, and from now on for the last day", setOf(day("2027-01-31")), ticked(bill, bill.day).changed(bill, bill.day, bill.copy(day = day("2027-01-31")), bill.day).at())
+        val gym = Event(1, "نادي", sun + 1, 2, 1200, true); val a = ticked(gym, sun + 1).changed(gym, sun + 8, gym.copy(day = sun + 6), sun + 1); assertEquals("next week's comes this Saturday", listOf(1L, 6, 13, 20), a.days(sun..sun + 21).map { it - sun }); assertEquals(setOf(sun + 1), a.at())
+        val b = ticked(gym, sun + 1).changed(gym, sun + 1, gym.copy(day = sun + 9, again = false), sun + 1); assertEquals("once, on a later day", listOf(1L, 9), b.days(sun..sun + 40).map { it - sun }); assertEquals(setOf(sun + 1), b.at())
+        val c = ticked(gym, sun + 1).changed(gym, sun + 1, gym.copy(day = sun + 9), sun + 1).let { it.stopped(sun + 9) }; assertEquals("done, then stopped", listOf(sun + 1), c.days(sun..sun + 40)); assertEquals(setOf(sun + 1), c.at())
+        val d = Event(1, "دواء", sun, 0, 540, true, every = Event.DAY); assertEquals("the one of yesterday gets another hour from today", setOf(sun + 5), ticked(d, sun + 5).changed(d, sun + 4, d.copy(day = sun + 5, minute = 600), sun + 5).at())
+    }
+    /** Twenty thousand lives of one activity: changed, dragged, ticked and stopped in any order. */
+    @Test fun anyOrder() = repeat(20_000) { run ->
+        val r = kotlin.random.Random(run); var today = sun + r.nextLong(0, 40); val kind = r.nextInt(3); var s = Series(listOf(Event(1, "a", today - r.nextLong(0, 50), 0, 540, true, every = kind))); val log = StringBuilder("$run, today ${today - sun}: $s"); val win = sun - 60..sun + 160
+        for (step in 0..r.nextInt(5)) {
+            val od = win.flatMap { d -> s.events.filter { it.on(d) }.map { d to it } }.filter { it.first in today - 20..today + 40 }; if (od.isEmpty()) break; val (d, e) = od.random(r); val was = s
+            when (r.nextInt(9)) {
+                0, 1 -> if (d <= today) s = s.copy(done = s.done + EventDone(e.id, d))
+                2 -> today += r.nextLong(1, 12)
+                3 -> { val from = s.done.filter { it.day >= d }.maxOfOrNull { it.day + 1 } ?: d; s = s.stopped(from); log.append("\nstop $from $s"); assertTrue("$log", s.days(from..win.last).isEmpty() && s.done == was.done && s.days(win.first until from) == was.days(win.first until from)) }
+                else -> {
+                    val drag = r.nextInt(4) == 0; val to = if (drag) weekOf(d) + r.nextInt(7) else if (r.nextInt(3) == 0) d else maxOf(today - 5, d + r.nextLong(-15, 40)); val again = r.nextInt(6) != 0; val min = listOf(540, 600, 720).random(r)
+                    s = if (drag) s.moved(e, d, to, r.nextInt(3), today) else s.changed(e, d, e.copy(day = to, again = again, every = if (r.nextInt(3) == 0) r.nextInt(3) else e.every, minute = min, part = partOf(min)), today); log.append("\n${if (drag) "drag" else "change"} ${e.id} ${d - sun} to ${to - sun}: $s")
+                    assertTrue("on its day $log", s.now!!.on(if (drag && e.again && e.every == Event.DAY) d else to)); assertTrue("ticks $log", s.done.size <= was.done.size && s.done.all { t -> s.events.first { it.id == t.event }.let { !it.again || it.on(t.day) } }); assertEquals("$log", s.events.size, s.events.map { it.id }.toSet().size)
+                    if (e.again && was.events.all { it.again }) assertTrue("twice $log", s.days(win).let { it.size == it.toSet().size } || was.days(win).let { it.size != it.toSet().size } || was.events.any { it.on(to) && it.day > e.day })
+                }
+            }
+            assertTrue("two go on $log", s.events.count { it.again && it.until == 0L } <= 1)
+        }
     }
     @Test fun whatTheQuietHoldsBack() {
         val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int) = Event(h.toLong(), "م$h", sun, 1, h * 60)

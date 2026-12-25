@@ -74,8 +74,8 @@ fun WeekPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
     fun put(e: Event, seen: Long, to: Pair<Long, Int>) {
         if (seen == to.first && e.part == to.second) return
         if (e.again && e.every == Event.DAY && e.part == to.second) { say("«${e.title}» يجي كل يوم، فما ينتقل ليوم واحد", null) {}; return }
-        val l2 = moved(e, seen, to.first, to.second); app.putEvents(l2, e, seen); val now = l2.last()
-        say("انتقل إلى ${partNames[to.second]} ${Days.weekday(now.day)}" + (if (now.minute >= 0) "، ${Days.clock(now.minute)}" else "") + (if (e.again) "، هو وكل اللي بعده" else ""), "تراجع") { app.putBack(e, l2, seen) }
+        val was = l.series(e); val new = was.moved(e, seen, to.first, to.second, today); app.swap(was, new); val now = new.now!!
+        say("انتقل إلى ${partNames[to.second]} ${Days.weekday(now.day)}" + (if (now.minute >= 0) "، ${Days.clock(now.minute)}" else "") + (if (e.again) "، هو وكل اللي بعده" else ""), "تراجع") { app.swap(new, was) }
     }
     val side = 52.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
     Box(Modifier.fillMaxSize().statusBarsPadding().onGloballyPositioned { root = it.positionInRoot() }) {
@@ -194,7 +194,7 @@ private fun pickedTone(i: Intent?): String = i?.let { IntentCompat.getParcelable
 @Composable
 fun EventSheet(e: Event?, day0: Long, part0: Int, today: Long, l: Life, app: App, say: Say, another: (() -> Unit)? = null, shown: LongRange = weekOf(day0)..weekOf(day0) + 6, close: () -> Unit) = Sheet(close, "event_sheet", if (e == null) "نشاط أو موعد" else "عدّل «${e.title}»") {
     var title by rememberSaveable { mutableStateOf(e?.title.orEmpty()) }; var day by rememberSaveable { mutableLongStateOf(day0) }; var part by rememberSaveable { mutableIntStateOf(e?.part ?: part0) }; var minute by rememberSaveable { mutableIntStateOf(e?.minute ?: -1) }; var every by rememberSaveable { mutableIntStateOf(if (e?.again == true) e.every else ONCE) }; var sound by rememberSaveable { mutableStateOf(e?.sound.orEmpty()) }; var loud by rememberSaveable { mutableStateOf(e?.loud ?: false) }; var color by rememberSaveable { mutableIntStateOf(e?.color ?: 1) }
-    var picking by remember { mutableStateOf(false) }; var timing by remember { mutableStateOf(false) }; var saved by remember { mutableStateOf(false) }; val ask = askNotices(); val now = Clock.now(); val again = every != ONCE; val next = e?.let { l.next(it, today) }; val quiet = app.all.collectAsState().value.prefs.hush
+    var picking by remember { mutableStateOf(false) }; var timing by remember { mutableStateOf(false) }; var saved by remember { mutableStateOf(false) }; val ask = askNotices(); val now = Clock.now(); val again = every != ONCE; val quiet = app.all.collectAsState().value.prefs.hush
     if (e != null && (day0 <= today || another != null)) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (day0 <= today) { val done = l.isDone(e, day0); Chip(if (done) "تم" else "تم؟", done, Modifier.testTag("event_done")) { app.toggleEvent(e, day0) } }
         // his place in the week is full of this one: another goes beside it from here
@@ -228,18 +228,22 @@ fun EventSheet(e: Event?, day0: Long, part0: Int, today: Long, l: Life, app: App
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("event_save"), enabled = title.isNotBlank()) {
         if (!saved) {
             saved = true; val p = if (minute >= 0) partOf(minute) else part; val base = e ?: Event(Ids.next(), "", day, p)
-            val new = base.copy(title = title.trim(), day = day, part = p, minute = minute, again = again, color = color, every = maxOf(every, 0), sound = sound, loud = loud); val l2 = if (e == null) listOf(new) else changed(e, day0, new, next)
-            app.putEvents(l2, e, day0); if (minute >= 0) ask(); close()
-            if (e != null && l2.size > 1) say("تغيّر من ${dayName(day, today)}، واللي قبله على حاله", "تراجع") { app.putBack(e, l2, day0, next) }
-            // where he looks nothing would be seen of it
-            else if (day !in shown && (e == null || day != day0)) say("${if (e == null) "انحفظ" else "انتقل إلى"} ${dayName(day, today)}", "تراجع") { if (e == null) app.dropEvent(new) else app.putBack(e, l2, day0, next) }
+            val new = base.copy(title = title.trim(), day = day, part = p, minute = minute, again = again, color = color, every = maxOf(every, 0), sound = sound, loud = loud)
+            if (e == null) { app.saveEvent(new); if (day !in shown) say("انحفظ ${dayName(day, today)}", "تراجع") { app.dropEvent(new) } }
+            else {
+                val was = l.series(e); val w = was.changed(e, day0, new, today); app.swap(was, w)
+                if (w.now!!.id != e.id) say("تغيّر من ${dayName(day, today)}، واللي قبله على حاله", "تراجع") { app.swap(w, was) }
+                // where he looks nothing would be seen of it
+                else if (day !in shown && day != day0) say("انتقل إلى ${dayName(day, today)}", "تراجع") { app.swap(w, was) }
+            }
+            if (minute >= 0) ask(); close()
         }
     }
     if (e != null) {
         // what he has done stays: then it ends before its next time
-        val from = if (l.isDone(e, day0)) e.after(day0) ?: (day0 + 1) else day0
-        if (e.again && e.day < from) TextButton({ close(); app.stopEvent(e, from, next); say("«${e.title}» وقف من ${dayName(from, today)}", "تراجع") { app.putEvents(listOfNotNull(e, next)) } }, Modifier.fillMaxWidth().testTag("event_stop")) { Text("وقّفه من ${dayName(from, today)}", style = t.labelLarge, color = c.error) }
-        if (!e.again || e.day >= day0) TextButton({ close(); app.dropEvents(listOfNotNull(e, next)); say("انحذف «${e.title}»", "تراجع") { app.putEvents(listOfNotNull(e, next)) } }, Modifier.fillMaxWidth().testTag("event_remove")) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text("احذفه", style = t.labelLarge, color = c.error) }
+        val was = l.series(e); val did = was.done.filter { it.day >= day0 }.maxOfOrNull { it.day }; val from = if (did == null) day0 else was.events.mapNotNull { it.after(did) }.minOrNull() ?: (did + 1)
+        if (e.again && e.day < from && was.events.any { it.on(from) }) TextButton({ close(); val w = was.stopped(from); app.swap(was, w); say("«${e.title}» وقف من ${dayName(from, today)}", "تراجع") { app.swap(w, was) } }, Modifier.fillMaxWidth().testTag("event_stop")) { Text("وقّفه من ${dayName(from, today)}", style = t.labelLarge, color = c.error) }
+        if (!e.again || e.day >= day0) TextButton({ close(); val w = was.without(e); app.swap(was, w); say("انحذف «${e.title}»", "تراجع") { app.swap(w, was) } }, Modifier.fillMaxWidth().testTag("event_remove")) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text("احذفه", style = t.labelLarge, color = c.error) }
     }
     if (timing) TimeDialog("متى يبدأ؟", if (minute >= 0) minute else partHour[part] * 60, { timing = false }) { minute = it; part = partOf(it) }
     if (picking) DayDialog(day, { picking = false }) { day = it }
