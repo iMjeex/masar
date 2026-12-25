@@ -180,7 +180,8 @@ class LifeScreensTest {
     }
     /** Taken up again and then taken off, a finished course is the finished one again; and one finished today is not halved by the next. */
     @Test fun aFinishedCourseStaysHis() {
-        lived(); open("2027-01-05T18:00:00"); val t = day("2027-01-05"); fun a() = app.all.value; runBlocking { app.dao.putCourses(listOf(Course(9, "قديم", "book", 0, t - 40, t - 40, doneDay = t - 30))); app.dao.putSessions((0L..3L).map { Session(70 + it, t - 35 + it, "قديم", 1500, true) }); app.reopenCourse(a().courses.first { it.id == 9L }.copy()).join() }
+        lived(); open("2027-01-05T18:00:00"); val t = day("2027-01-05"); fun a() = app.all.value
+        runBlocking { app.dao.putCourses(listOf(Course(9, "قديم", "book", 0, t - 40, t - 40, doneDay = t - 30))); app.dao.putSessions((0L..3L).map { Session(70 + it, t - 35 + it, "قديم", 1500, true) }); app.reopenCourse(a().courses.first { it.id == 9L }.copy()).join() }
         rule.waitUntil(5000) { a().learning.any { it.name == "قديم" } }; assertTrue("first course", badges(a()).first { it.key == "course:1" }.got); val up = a().learning.first { it.name == "قديم" }; runBlocking { app.dropCourse(up).join() }; rule.waitUntil(5000) { a().courses.any { it.id == 9L && it.finished } }; assertTrue("of:9" in a().prefs.medals!!); runBlocking { app.putCourse(up).join() }; rule.waitUntil(5000) { a().courses.first { it.id == 9L }.let { !it.finished } && a().learning.any { it.name == "قديم" } }
         runBlocking { app.finishCourse(a().learning.first { it.name == "إنجليزي" }).join(); val was = app.all.first { x -> x.courses.any { it.name == "إنجليزي" && it.finished } }.grove.grown; app.saveCourse(null, "تالي", "book", 0).join(); val now = app.all.first { x -> x.learning.any { it.name == "تالي" } }.grove.grown; assertTrue("$was to $now", now >= was - 1e-9) }
     }

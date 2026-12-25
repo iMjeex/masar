@@ -102,12 +102,13 @@ class LifeTest {
         val same = changed(m, day("2027-01-27"), m.copy(day = day("2027-01-25"))); assertTrue("in its own month it is carried", !same[0].on(day("2027-01-27")) && same[1].on(day("2027-01-25")))
     }
     @Test fun whatTheQuietHoldsBack() {
-        val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int) = Event(h.toLong(), "م$h", sun, 1, h * 60); val l = Life(listOf(ev(7), ev(9), ev(11), ev(14), ev(16))); assertEquals(listOf(9L, 11), held(l, at("2027-01-03T13:30:00"), q).map { it.id }); assertTrue(held(l, at("2027-01-03T15:30:00"), q).isEmpty() || !q.has(at("2027-01-03T15:30:00")))
+        val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int) = Event(h.toLong(), "م$h", sun, 1, h * 60)
+        val l = Life(listOf(ev(7), ev(9), ev(11), ev(14), ev(16))); assertEquals(listOf(9L, 11), held(l, at("2027-01-03T13:30:00"), q).map { it.id }); assertTrue(held(l, at("2027-01-03T15:30:00"), q).isEmpty() || !q.has(at("2027-01-03T15:30:00")))
         val e = Event(5, "x", sun, 0, 8 * 60 + 5); assertTrue("he heard it when he had asked for it", missed(Life(listOf(e)), at("2027-01-03T06:00:00"), q, listOf(Later(5, at("2027-01-03T08:05:00"), at("2027-01-03T08:04:30")))).isEmpty())
     }
     @Test fun wordsAndNumbers() {
         assertEquals(listOf("يوم كامل", "يومين كاملين", "3 أيام كاملة", "11 يوم كامل"), listOf(1, 2, 3, 11).map { fullDays(it) }); assertEquals("103 ساعات", time(103 * 3600)); assertEquals("100 ساعة و5 د", time(100 * 3600 + 300)); assertEquals("ساعتين", time(7200))
-        assertEquals(listOf("هدف واحد قدامك", "تحقق هدفك"), listOf(0L, sun).map { com.imjeex.masar.ui.reached(listOf(Aim(1, "a", "", 0, 0, doneDay = it))) })
+        assertEquals(listOf("هدف واحد قدامك", "تحقق هدفك"), listOf(0L, sun).map { com.imjeex.masar.ui.reached(listOf(Aim(1, "a", "", 0, doneDay = it))) })
     }
     /** What he adds, takes off or takes up again does not make the tree smaller. */
     @Test fun theTreeOnlyGrows() {
