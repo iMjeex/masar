@@ -120,8 +120,8 @@ class MoneyScreensTest {
     }
     /** An income beside the salary: from a ready source, or in his own words. */
     @Test fun anotherIncome() {
-        lived(); open("2027-01-05T17:00:00"); val was = app.all.value.money.let { it.free(it.month!!) }; rule.onNodeWithTag("extra_income").performScrollTo(); shot("9a_income_door"); tapDown("extra_income"); see("extra_sheet"); type("income_amount", "30000"); tap("income_from_1"); shot("9b_income"); tapDown("income_save"); gone("extra_sheet")
-        until("the car") { m -> m.incomes.any { it.source == "بيع سيارة" && it.amount == 30_000_00L } && m.free(m.month!!) == was + 30_000_00 }; aside(); tapDown("go_incomes"); tap("add_income"); type("income_amount", "200"); tap("income_from_0"); type("income_from", "تصميم شعار"); tapDown("income_save"); gone("extra_sheet"); until("in his own words") { m -> m.incomes.any { it.source == "تصميم شعار" } }; aside(); shot("9c_incomes")
+        lived(); open("2027-01-05T17:00:00"); val was = app.all.value.money.let { it.free(it.month!!) }; rule.onNodeWithTag("extra_income").performScrollTo(); shot("9a_income_door"); tapDown("extra_income"); see("extra_sheet"); type("income_amount", "30000"); type("income_from", "بيع سيارة"); shot("9b_income"); tapDown("income_save"); gone("extra_sheet")
+        until("the car") { m -> m.incomes.any { it.source == "بيع سيارة" && it.amount == 30_000_00L } && m.free(m.month!!) == was + 30_000_00 }; aside(); tapDown("go_incomes"); tap("add_income"); type("income_amount", "200"); type("income_from", "تصميم شعار"); tapDown("income_save"); gone("extra_sheet"); until("in his own words") { m -> m.incomes.any { it.source == "تصميم شعار" } }; aside(); shot("9c_incomes")
     }
     /** Every month is kept by itself, and he takes out the ones he wants. */
     @Test fun monthsToExcel() {
