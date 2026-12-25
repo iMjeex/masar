@@ -44,7 +44,7 @@ data class ReadPrefs(
 }
 
 /** The reader's buttons, each of which he can put away. */
-val READER_TOOLS = listOf("pin" to "المسمار", "marker" to "قلم التظليل", "listen" to "الاستماع", "sounds" to "أصوات الخلفية", "chapters" to "الفصول", "font" to "الخط والألوان", "mode" to "التبديل بين النص والصفحة الأصلية", "jump" to "الانتقال لصفحة", "search" to "البحث والتصحيح", "highlights" to "تظليلات الكتاب")
+val READER_TOOLS = listOf("pin" to "المسمار", "marker" to "قلم التظليل", "listen" to "الاستماع", "sounds" to "أصوات الخلفية", "chapters" to "الفصول", "font" to "الخط والألوان", "mode" to "التبديل بين النص والصفحة الأصلية", "jump" to "الانتقال لصفحة", "search" to "البحث والتصحيح", "highlights" to "محفوظات الكتاب")
 
 /** The one colour of highlighting: fluorescent yellow. */
 const val MARKER = 0xFFF2FF3D.toInt()

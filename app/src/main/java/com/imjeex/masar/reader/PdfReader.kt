@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.imjeex.masar.app
+import com.imjeex.masar.audio.Ambient
 import com.imjeex.masar.data.Book
 import com.imjeex.masar.data.Nail
 import com.imjeex.masar.data.Shelves
@@ -59,7 +60,7 @@ private val TINTS = linkedMapOf(
 
 /** The original pages of the book. */
 @Composable
-fun PdfReader(s: Screen.Pdf, all: Shelves, nav: Nav, today: Long, say: (String) -> Unit) {
+fun PdfReader(s: Screen.Pdf, all: Shelves, nav: Nav, today: Long, tell: Say) {
     val app = LocalContext.current.app
     val pages by produceState<Result<PdfPages>?>(null, s.id) { value = withContext(Dispatchers.IO) { runCatching { PdfPages(app.library.pdf(s.id)) } } }
     DisposableEffect(pages) { val mine = pages?.getOrNull(); onDispose { mine?.close() } }
@@ -67,14 +68,15 @@ fun PdfReader(s: Screen.Pdf, all: Shelves, nav: Nav, today: Long, say: (String) 
     val pdf = got.getOrNull()
     if (pdf == null || pdf.count == 0) return Column(Modifier.fillMaxSize().background(c.background)) {
         TopBar("", { nav.back() })
-        Empty(Icons.FileText, "ملف الكتاب مو موجود", "النسخة الاحتياطية ما فيها ملفات الكتب. أضف نفس الملف من جديد ويرجع لك كل شي عليه.")
+        Empty(Icons.FileText, "ملف الكتاب مو موجود", "النسخة الاحتياطية ما فيها ملفات الكتب. أضف نفس الملف من صفحة الكتاب، ويرجع لك كل شي عليه.")
     }
-    PdfPagesView(s, pdf, all, nav, today, say)
+    PdfPagesView(s, pdf, all, nav, today, tell)
 }
 
 @Composable
-private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, today: Long, say: (String) -> Unit) {
+private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, today: Long, tell: Say) {
     val app = LocalContext.current.app
+    fun say(text: String) = tell(text, null) {}
     val scope = rememberCoroutineScope()
     val book = all.book(s.id)
     if (book == null) { if (all.ready) LaunchedEffect(Unit) { nav.back() }; return }
@@ -91,6 +93,8 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
     var more by remember { mutableStateOf(false) }
     var tools by remember { mutableStateOf(false) }
     var list by remember { mutableStateOf(false) }
+    var sounds by remember { mutableStateOf(false) }
+    val sound by Ambient.playing.collectAsState()
     var slide by remember { mutableStateOf<Int?>(null) }
     var zoomed by remember { mutableStateOf(false) }
     val cur = slide ?: pager.currentPage
@@ -101,16 +105,19 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
 
     LaunchedEffect(Unit) { val i = nav.stack.indexOf(s); if (i >= 0 && s.page >= 0) nav.stack[i] = s.copy(page = -1) }
     KeepScreenOn(pager.currentPage)
+    ReaderAudio(s.id)
+    // opened to look at one page: the place he had read to stays his place until he turns a page here
+    var moved by remember { mutableStateOf(s.page < 0 || !book.started) }
     var place by remember { mutableIntStateOf(start) }
     val latest by rememberUpdatedState(book)
     // looking at the page in its original form must not lose the word the text reader stopped at
-    fun save() { val b = latest; app.shelve { if (b.lastPage == place) dao.setPlace(s.id, com.imjeex.masar.logic.Clock.now(), place, b.lastOffset, b.lastSnippet) else dao.setPlace(s.id, com.imjeex.masar.logic.Clock.now(), place, 0, "") } }
-    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { clock.onPage(it); place = it; zoomed = false } }
+    fun save() { if (!moved) return; val b = latest; app.shelve { if (b.lastPage == place) dao.setPlace(s.id, com.imjeex.masar.logic.Clock.now(), place, b.lastOffset, b.lastSnippet) else dao.setPlace(s.id, com.imjeex.masar.logic.Clock.now(), place, 0, "") } }
+    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { clock.onPage(it); if (it != place) moved = true; place = it; zoomed = false } }
     LaunchedEffect(place) { delay(400); save() }
     DisposableEffect(Unit) { onDispose { save() } }
 
-    fun setNail(page: Int, at: Float) { nailing = false; app.shelve { setNail(s.id, Nail(page, false, 0, at, "صفحة ${page + 1}", com.imjeex.masar.logic.Clock.now())) }; say("ثبّت المسمار هنا") }
-    fun pullNail() { app.shelve { setNail(s.id, null) }; say("شلت المسمار") }
+    fun setNail(page: Int, at: Float) { nailing = false; val was = latest.nail; app.shelve { setNail(s.id, Nail(page, false, 0, at, "صفحة ${page + 1}", com.imjeex.masar.logic.Clock.now())) }; if (was == null) say("ثبّت المسمار هنا") else tell("نقلت المسمار هنا", "تراجع") { app.shelve { setNail(s.id, was) } } }
+    fun pullNail() { val was = latest.nail; app.shelve { setNail(s.id, null) }; tell("شلت المسمار", "تراجع") { app.shelve { setNail(s.id, was) } } }
     fun toText(page: Int, offset: Int) {
         // the text reader this screen was opened from is right under it: go back to it instead of stacking another
         val under = nav.stack.getOrNull(nav.stack.lastIndex - 1)
@@ -143,16 +150,19 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
             ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { more = true }
         }
         ReaderBottom(quiet, cur, pdf.count, cur, pdf.count, !ltr, { slide = it }, { slide?.let { i -> scope.launch { pager.scrollToPage(i); slide = null } } }, above = {
-            if (cur >= pdf.count - 1) FinishedIt(book, today, say)
+            if (book.text == Book.NOT_LOOKED || book.text == Book.TAKING) Text("أطلّع نص الكتاب. أول ما يجهز يطلع زر النص فوق، وفيه التظليل وتكبير الخط والاستماع.", Modifier.padding(bottom = 8.dp).testTag("text_coming"), style = t.bodySmall, color = c.onSurfaceVariant)
+            if (cur >= pdf.count - 1) FinishedIt(book, today, ::say)
         }) {
             if ("chapters" !in hidden) Tool(Icons.List, "الفصول", "tool_btn_chapters") { list = true }
-            Tool(Icons.Moon, "العرض", "pdf_look") { look = true }
+            Tool(Icons.Palette, "العرض", "pdf_look") { look = true }
+            if ("sounds" !in hidden) Tool(Icons.AudioLines, "أصوات", "tool_btn_sounds", sound != null) { sounds = true }
             if ("jump" !in hidden) Tool(Icons.Hash, "صفحة", "jump_btn") { jump = true }
         }
         ModeHint(if (nailing) "المس المكان اللي وقفت عنده" else null, "إلغاء", "nail_cancel") { nailing = false }
     }
 
     if (list) ChaptersSheet(book, chapters, cur, Int.MAX_VALUE, { list = false }) { ch -> list = false; scope.launch { pager.scrollToPage(ch.page.coerceIn(0, pdf.count - 1)) } }
+    if (sounds) SoundsSheet(p) { sounds = false }
     if (jump) JumpDialog(pdf.count, { jump = false }) { page -> jump = false; scope.launch { pager.scrollToPage(page) } }
     if (look) Sheet({ look = false }, "pdf_look_sheet", "عرض الصفحة") {
         Segments(TINTS.map { it.key to it.value.name }, p.pdfTheme, "pdf_theme", Modifier.fillMaxWidth()) { v -> app.shelve { prefs { it.copy(pdfTheme = v) } } }
@@ -167,7 +177,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
             }
             ActionRow(Icons.PinOff, "شيل المسمار", Modifier.testTag("remove_pin")) { more = false; pullNail() }
         }
-        if ("highlights" !in hidden && book.hasText) ActionRow(Icons.Highlighter, "التظليلات والملاحظات", Modifier.testTag("to_marks")) { more = false; nav.go(Screen.Kept(s.id)) }
+        if ("highlights" !in hidden && book.hasText) ActionRow(Icons.Highlighter, "محفوظات الكتاب", Modifier.testTag("to_marks")) { more = false; nav.go(Screen.Kept(s.id)) }
         ActionRow(Icons.BookOpen, "صفحة الكتاب", Modifier.testTag("to_book")) { more = false; nav.go(Screen.BookPage(s.id)) }
         ActionRow(Icons.Settings, "رتّب أزرار القارئ", Modifier.testTag("to_tools")) { more = false; tools = true }
     } }

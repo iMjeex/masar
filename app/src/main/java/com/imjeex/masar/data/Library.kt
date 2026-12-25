@@ -6,6 +6,7 @@ import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.pdf.TextLayer
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import org.json.JSONArray
 import java.io.File
 import kotlin.math.abs
 
@@ -23,12 +24,12 @@ class Library(private val db: MasarDb, val filesDir: File) {
 
     /** Removes the book with its text, marks and words. The days it was read stay in the year's count. */
     suspend fun deleteBook(id: Long) {
-        db.withWriteTransaction { dao.dropBook(id); dao.dropPages(id); dao.dropHighlights(id); dao.dropWords(id) }
+        db.withWriteTransaction { dao.dropBook(id); dao.dropPages(id); dao.dropHighlights(id); dao.dropWords(id); dao.dropFixes("$FIXES$id") }
         folder(id).deleteRecursively()
     }
 
     /** He opened it: from now on it is a book he is reading. */
-    suspend fun opened(id: Long, day: Long) = updateBook(id) { if (it.state == Book.WANT) it.copy(state = Book.READING, startedDay = if (it.startedDay == 0L) day else it.startedDay) else it }
+    suspend fun opened(id: Long, day: Long) = updateBook(id) { val b = it.copy(lastOpenedAt = Clock.now()); if (b.state == Book.WANT) b.copy(state = Book.READING, startedDay = if (b.startedDay == 0L) day else b.startedDay) else b }
     suspend fun setState(id: Long, state: Int, day: Long) = updateBook(id) { b -> if (b.state == state) b else b.copy(state = state, startedDay = if (state != Book.WANT && b.startedDay == 0L) day else b.startedDay, doneDay = if (state == Book.DONE) day else 0) }
 
     // ---------- shelves
@@ -86,6 +87,19 @@ class Library(private val db: MasarDb, val filesDir: File) {
     /** Replaces [word], where it stands as a whole word, on every page. Returns how many places changed. */
     suspend fun replaceWord(bookId: Long, word: String, with: String): Int = db.withWriteTransaction {
         dao.pagesWith(bookId, word).sumOf { p -> val edits = TextEdits.ofWord(p.text, word, with); if (edits.count > 0) edit(p, edits); edits.count }
+            .also { n -> if (n > 0) db.dao().putSettings(listOf(Setting("$FIXES$bookId", (fixes(bookId) + (word to with)).fold(JSONArray()) { a, (x, y) -> a.put(JSONArray(listOf(x, y))) }.toString()))) }
+    }
+    /** The words he corrected, in the order he did: the text is taken out of the file again after a backup, and they are corrected in it again. */
+    private suspend fun fixes(bookId: Long): List<Pair<String, String>> = db.dao().settingList().firstOrNull { it.name == "$FIXES$bookId" }?.let { s -> runCatching { JSONArray(s.value).let { a -> List(a.length()) { i -> a.getJSONArray(i).let { it.getString(0) to it.getString(1) } } } }.getOrNull() }.orEmpty()
+
+    /** Puts marks, nail and place back on their words, where the page under them is not the one they were made on. */
+    suspend fun anchor(bookId: Long) = db.withWriteTransaction {
+        val b = dao.book(bookId) ?: return@withWriteTransaction; val pages = dao.pages(bookId).associate { it.page to it.text }; if (pages.isEmpty()) return@withWriteTransaction
+        dao.putHighlights(dao.highlightList().filter { it.bookId == bookId && it.text.isNotEmpty() }.mapNotNull { h -> val t = pages[h.page] ?: return@mapNotNull null; place(t, h.text, h.start).takeIf { it >= 0 && (it != h.start || h.end - h.start != h.text.length) }?.let { h.copy(start = it, end = it + h.text.length) } })
+        val nail = b.nail?.let { n -> val t = pages[n.page]; if (!n.inText || t == null || n.snippet.isEmpty()) n else place(t, n.snippet, n.offset).let { if (it >= 0) n.copy(offset = it) else n } }
+        // the snippet is kept on one line: spaces stand where the page has line ends
+        val at = pages[b.lastPage]?.let { t -> if (b.lastSnippet.isBlank()) -1 else place(t.replace('\n', ' '), b.lastSnippet.replace('\n', ' '), b.lastOffset) } ?: -1
+        val now = b.copy(nail = nail, lastOffset = if (at >= 0) at else b.lastOffset); if (now != b) dao.putBook(now)
     }
 
     /** Text, highlights, nail and the place he is at move together. */
@@ -105,18 +119,23 @@ class Library(private val db: MasarDb, val filesDir: File) {
     /** Takes the words out of the book's own file, all its pages at once. A book of pictures keeps its pages as they are. */
     suspend fun takeText(ctx: Context, id: Long) {
         val file = pdf(id); if (!file.exists()) return
-        // the reader of files is not ours, and could bring the app down with it: a file that did so twice is left as pictures
-        val tries = File(folder(id), "tries"); val before = runCatching { tries.readText().toInt() }.getOrDefault(0)
-        if (before >= 2) { tries.delete(); return updateBook(id) { it.copy(text = Book.PICTURES) } }
+        // the reader of files is not ours, and could bring the app down with it: a file that did so twice is left as pictures. An app that he closed did not fall
+        val tries = File(folder(id), "tries"); val before = runCatching { tries.readText().toInt() }.getOrDefault(0).let { if (it > 0 && !fell(ctx)) it - 1 else it }
+        if (before >= 2) { tries.delete(); gaveUp(id).createNewFile(); return updateBook(id) { it.copy(text = Book.PICTURES) } }
         tries.writeText("${before + 1}")
-        val texts = try { if (!TextLayer.bookHasText(ctx, file)) null else { updateBook(id) { it.copy(text = Book.TAKING) }; TextLayer(ctx, file).use { words(it) } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("masar", "no text", e); null }
+        val texts = try { if (!TextLayer.bookHasText(ctx, file)) null else { updateBook(id) { it.copy(text = Book.TAKING) }; TextLayer(ctx, file).use { words(it) } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("masar", "no text", e); gaveUp(id).createNewFile(); null }
         tries.delete()
         db.withWriteTransaction {
             val b = dao.book(id) ?: return@withWriteTransaction          // deleted meanwhile
-            dao.dropPages(id); if (texts != null) dao.putPages(texts.mapIndexed { p, t -> PageText(id, p, t) })
-            dao.putBook(b.copy(text = if (texts == null) Book.PICTURES else Book.TEXT))
+            val fixes = fixes(id); dao.dropPages(id); if (texts != null) dao.putPages(texts.mapIndexed { p, t -> PageText(id, p, fixes.fold(t) { x, (word, with) -> TextEdits.ofWord(x, word, with).apply(x) }) })
+            dao.putBook(b.copy(text = if (texts == null) Book.PICTURES else Book.TEXT)); anchor(id)
         }
     }
+    /** There when the words of a file were given up, though it may have some: he can ask for them again. */
+    fun gaveUp(id: Long) = File(folder(id), "gave-up")
+    suspend fun tryAgain(id: Long) { gaveUp(id).delete(); updateBook(id) { it.copy(text = Book.NOT_LOOKED) } }
+    /** Did the app itself fall the last time it was open? A phone before Android 11 does not tell. */
+    private fun fell(ctx: Context) = android.os.Build.VERSION.SDK_INT < 30 || runCatching { ctx.getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull()?.reason }.getOrNull().let { it == android.app.ApplicationExitInfo.REASON_CRASH || it == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE }
 
     private suspend fun words(layer: TextLayer): List<String> {
         val job = currentCoroutineContext()
@@ -137,5 +156,9 @@ class Library(private val db: MasarDb, val filesDir: File) {
         if (should != b.text) updateBook(b.id) { it.copy(text = should) }
     }
 
-    companion object { const val NAIL_WORDS = 60 }
+    companion object {
+        const val NAIL_WORDS = 60
+        /** The settings that hold the words he corrected begin so. */
+        const val FIXES = "fixes_"
+    }
 }

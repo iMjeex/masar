@@ -74,7 +74,7 @@ fun quoteCard(ctx: Context, quote: String, title: String, author: String, style:
     while (body.height > room && size > 30f) { size -= 2f; body = lay(q, size, fg) }
     // the opening mark, the quote in the middle of what is left, a short rule, and where it is from
     val mark = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; textSize = 170f; color = dim; textAlign = Paint.Align.CENTER }
-    c.drawText("«", w / 2f, pad + 110f, mark)
+    c.drawText(if (q.any { it in '\u0600'..'\u06FF' }) "»" else "«", w / 2f, pad + 110f, mark)
     c.save(); c.translate(pad.toFloat(), pad + 140f + (room - body.height) / 2f); body.draw(c); c.restore()
     val footTop = (h - pad - footH).toFloat()
     c.drawRect(w / 2f - 45f, footTop - 34f, w / 2f + 45f, footTop - 31f, Paint().apply { color = dim })

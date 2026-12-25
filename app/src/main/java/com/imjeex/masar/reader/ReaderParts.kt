@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,6 +63,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.imjeex.masar.App
 import com.imjeex.masar.app
 import com.imjeex.masar.data.percent
+import com.imjeex.masar.logic.Days
 import com.imjeex.masar.ui.*
 import kotlinx.coroutines.delay
 
@@ -71,12 +73,12 @@ import kotlinx.coroutines.delay
  */
 class ReadingClock(private val app: App, private val bookId: Long, private val now: () -> Long = System::currentTimeMillis) {
     private var page = -1; private var since = 0L; private var read = 0L
-    private val seen = HashSet<Int>(); private var fresh = 0
+    private var fresh = 0
     private fun close() {
         if (since == 0L) return
         val ms = now() - since
         read += minOf(ms, MAX_PAGE)
-        if (ms >= LOOKED && page >= 0 && seen.add(page)) fresh++
+        if (ms >= LOOKED && page >= 0 && app.seenPages.add(Triple(bookId, Days.of(now(), app.all.value.prefs.dayStart), page))) fresh++
         since = 0L
     }
     fun onPage(p: Int) { if (p == page && since != 0L) return; val running = since != 0L; close(); page = p; if (running) since = now() }
@@ -102,11 +104,11 @@ fun rememberReadingClock(bookId: Long): ReadingClock {
     return clock
 }
 
-/** The screen stays on while pages are being turned; ten minutes on one page and the phone may sleep as usual. */
+/** The screen stays on while pages are being turned; ten minutes on one page and the phone may sleep as usual. [on]: false while a voice reads, for whoever listens in bed. */
 @Composable
-fun KeepScreenOn(page: Int) {
+fun KeepScreenOn(page: Int, on: Boolean = true) {
     val window = LocalContext.current.activity()?.window ?: return
-    LaunchedEffect(page) { window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); delay(10 * 60_000L); window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    LaunchedEffect(page, on) { if (!on) return@LaunchedEffect window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); delay(10 * 60_000L); window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     // from one reader to the other both are there for a moment: the last one to leave lets the screen go
     DisposableEffect(Unit) { readers++; onDispose { if (--readers == 0) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } }
 }
@@ -156,11 +158,11 @@ private var lit = 0
 @Composable
 fun BoxScope.ReaderTop(show: Boolean, title: String, sub: String?, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit) =
     AnimatedVisibility(show, Modifier.align(Alignment.TopCenter), enter = fadeIn() + slideInVertically { -it / 3 }, exit = fadeOut() + slideOutVertically { -it / 3 }) {
-        Row(Modifier.fillMaxWidth().background(c.background).statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(c.background).statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBtn(Icons.ArrowRight, "رجوع", Modifier.testTag("back"), c.secondary, onBack)
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                Text(title, style = t.titleSmall, color = c.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (sub != null) Text(sub, style = t.labelSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                OneLine(title, t.titleSmall, c.secondary)
+                if (sub != null) OneLine(sub, t.labelSmall, c.onSurfaceVariant)
             }
             actions()
         }
@@ -207,7 +209,7 @@ fun BoxScope.ModeHint(text: String?, done: String, tag: String, onDone: () -> Un
     AnimatedVisibility(text != null, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
         var last by remember { mutableStateOf("") }
         if (text != null) last = text
-        Row(Modifier.navigationBarsPadding().padding(16.dp).clip(CircleShape).background(c.surfaceContainerHigh).padding(start = 20.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.navigationBarsPadding().padding(16.dp).shadow(4.dp, CircleShape).background(c.surfaceContainerHigh).padding(start = 20.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(last, Modifier.weight(1f, fill = false), style = t.bodyMedium, color = c.onSurface)
             Box(Modifier.padding(start = 12.dp).heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onDone).padding(horizontal = 16.dp).testTag(tag), contentAlignment = Alignment.Center) {
                 Text(done, style = t.titleSmall, color = c.secondary)

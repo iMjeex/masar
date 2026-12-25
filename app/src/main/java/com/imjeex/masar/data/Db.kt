@@ -196,6 +196,7 @@ interface BooksDao {
     @Query("DELETE FROM word WHERE id = :id") suspend fun deleteWord(id: Long)
     @Query("DELETE FROM shelf WHERE id = :id") suspend fun deleteShelf(id: Long)
     @Query("UPDATE book SET shelfId = 0 WHERE shelfId = :id") suspend fun offShelf(id: Long)
+    @Query("DELETE FROM setting WHERE name = :name") suspend fun dropFixes(name: String)
     @Query("DELETE FROM shelf") suspend fun wipeShelves()
     @Query("DELETE FROM highlight") suspend fun wipeHighlights()
     @Query("DELETE FROM word") suspend fun wipeWords()

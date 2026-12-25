@@ -36,6 +36,12 @@ class BooksTest {
         val hs = lib.dao.highlightsOn(1, 0).associateBy { it.id }; assertEquals("يقرأ في النور الخافت", hs.getValue(1).text); hs.values.forEach { assertEquals(it.text, new.substring(it.start, it.end)) }
         val b = lib.dao.book(1)!!; assertTrue(new.startsWith("الرجل", b.nail!!.offset)); assertTrue(b.nail!!.snippet.startsWith("الرجل")); assertTrue(new.startsWith("كل", b.lastOffset)); assertEquals("صفحة بدون الكلمة المطلوبة", lib.dao.pageText(1, 1))
     }
+    /** A backup brings marks that were made on a page as it was then: they go back to their own words. */
+    @Test fun marksFindTheirWordsAgain() = runBlocking {
+        val m = mark(7, text.split(' ')[3]); lib.dao.putHighlights(listOf(m.copy(start = m.start + 5, end = m.end + 5))); val at = text.indexOf(text.split(' ')[4])
+        lib.updateBook(1) { it.copy(page = 1, lastOffset = 0, lastSnippet = text.drop(at).take(30), nail = Nail(0, true, 0, 0f, text.drop(at).take(20), 1)) }; lib.anchor(1)
+        assertEquals(m, lib.dao.highlight(7)); lib.dao.book(1)!!.let { assertEquals(at, it.lastOffset); assertEquals(at, it.nail!!.offset) }
+    }
     @Test fun aHighlightThatLostItsPlaceKeepsItsWords() = runBlocking {
         lib.dao.putHighlights(listOf(Highlight(1, 1, 0, 4, 9, "كلام قديم"), Highlight(2, 1, 0, 900, 950, "كلام بعد آخر الصفحة"))); lib.replaceWord(1, "الرجل", "الشيخ")
         val hs = lib.dao.highlightsOn(1, 0).associateBy { it.id }; assertEquals("كلام قديم", hs.getValue(1).text); assertEquals("كلام بعد آخر الصفحة", hs.getValue(2).text); assertTrue(hs.getValue(2).end <= lib.dao.pageText(1, 0)!!.length)

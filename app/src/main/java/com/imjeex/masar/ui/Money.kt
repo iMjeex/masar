@@ -167,7 +167,7 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
             Tile("دخلك", if (more == 0L) if (b.carried(mo) > 0) "معه فائض ${money(b.carried(mo))}" else "الراتب، وأي مبلغ غيره" else "جاك زيادة\u00A0${money(more)}", null, Modifier.weight(1f).testTag("go_incomes")) { go("incomes") }
         }
         Card(Modifier.fillMaxWidth(), pad = 0) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) { CardTitle("المصاريف", Modifier.weight(1f)); TextButton({ go("spends") }, Modifier.testTag("go_spends")) { Text("كلها", style = t.titleSmall, color = c.tertiary) } }
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) { CardTitle("المصاريف", Modifier.weight(1f)); TextButton({ go("spends") }, Modifier.defaultMinSize(minWidth = 1.dp).testTag("go_spends")) { Text("كلها", style = t.titleSmall, color = c.tertiary) } }
             b.categories.sortedByDescending { b.total(mo, it) }.take(4).forEach { x -> CategoryLine(b, mo, x, Modifier.clickable(role = Role.Button) { if (b.items(x).isEmpty()) open(MoneySheet.Put(x.id, 0)) else go("spends") }.padding(horizontal = 16.dp)) }
             Spacer(Modifier.height(10.dp))
         }
@@ -219,7 +219,7 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
 }
 @Composable
 private fun Line(label: String, h: Long, to: String?, go: (String) -> Unit, tag: String = "line_$to") = Row(Modifier.fillMaxWidth().heightIn(min = if (to == null) 40.dp else 48.dp).then(if (to == null) Modifier else Modifier.clickable(role = Role.Button) { go(to) }.testTag(tag)), verticalAlignment = Alignment.CenterVertically) {
-    Text(label, Modifier.weight(1f), style = if (to == null) t.titleMedium else t.bodyLarge); Text(money(h), style = t.titleMedium, color = c.onSurface); if (to != null) { Spacer(Modifier.width(6.dp)); Icon(Icons.ChevronLeft, null, Modifier.size(16.dp), tint = c.outline) }
+    Text(label, Modifier.weight(1f), style = if (to == null) t.titleMedium else t.bodyLarge); Text(money(h), style = t.titleMedium, color = c.onSurface); if (to != null) { Spacer(Modifier.width(6.dp)); Icon(Icons.ChevronLeft, null, Modifier.offset(x = 5.dp).size(16.dp), tint = c.outline) }
 }
 
 /** "قهوة 15": written as he says it, shown as understood, kept with one tap. */

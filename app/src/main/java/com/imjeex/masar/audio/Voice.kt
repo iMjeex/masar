@@ -33,7 +33,7 @@ import java.util.Locale
 data class Speaking(val bookId: Long, val page: Int, val start: Int, val end: Int, val playing: Boolean, val voice: String = "")
 
 /** The sleep timer: the voice stops at [at] (the phone's time since it was started), or, when that is 0, where the chapter being read ends: at [page], [offset]. */
-data class Sleep(val at: Long, val page: Int = Int.MAX_VALUE, val offset: Int = 0)
+data class Sleep(val at: Long, val page: Int = Int.MAX_VALUE, val offset: Int = 0, val minutes: Int = 0)
 
 /** The pieces of a book from one place on. */
 class Pieces(private val texts: List<String>, private var page: Int, private var at: Int) {
@@ -211,7 +211,7 @@ object Voice {
     }
 
     /** The sleep timer: after some [minutes]. */
-    fun sleepAfter(minutes: Int) { wakeUp(); sleep.value = Sleep(SystemClock.elapsedRealtime() + minutes * 60_000L); main.postDelayed(asleep, minutes * 60_000L) }
+    fun sleepAfter(minutes: Int) { wakeUp(); sleep.value = Sleep(SystemClock.elapsedRealtime() + minutes * 60_000L, minutes = minutes); main.postDelayed(asleep, minutes * 60_000L) }
     /** The sleep timer: where the next chapter begins; null when this is the last one. */
     fun sleepBefore(next: com.imjeex.masar.pdf.Chapter?) { wakeUp(); sleep.value = if (next == null) Sleep(0) else Sleep(0, next.page, next.offset) }
     fun wakeUp() { main.removeCallbacks(asleep); sleep.value = null }

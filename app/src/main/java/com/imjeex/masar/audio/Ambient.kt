@@ -13,7 +13,7 @@ import kotlin.math.sin
 /** Quiet sounds behind reading. Two players hand over to each other with a fade, so the loop has no seam. */
 object Ambient {
     val sounds = listOf(
-        Triple("rain", "مطر", R.raw.rain), Triple("fireplace", "مدفأة", R.raw.fireplace), Triple("waves", "بحر", R.raw.waves),
+        Triple("rain", "مطر", R.raw.rain), Triple("fireplace", "نار حطب", R.raw.fireplace), Triple("waves", "بحر", R.raw.waves),
         Triple("birds", "عصافير", R.raw.birds), Triple("night", "ليل", R.raw.summer_night), Triple("wind", "ريح", R.raw.wind),
     )
     /** The sound chosen now, or null. */
@@ -30,11 +30,16 @@ object Ambient {
         cur = open(id) ?: return
         playing.value = id
         cur?.start(); main.post(tick)
+        if (!plugged) { plugged = true; androidx.core.content.ContextCompat.registerReceiver(app!!, unplugged, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
     }
+    /** Headphones pulled out: the rain does not go on from the speaker. */
+    private val unplugged = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: android.content.Intent) = stop() }
+    private var plugged = false
     fun stop() {
         main.removeCallbacks(tick)
         listOf(cur, next).forEach { p -> runCatching { p?.release() } }
         cur = null; next = null; playing.value = null
+        if (plugged) { plugged = false; runCatching { app?.unregisterReceiver(unplugged) } }
     }
     /** The reader left the screen: silent, and back when it returns. */
     fun hold() { if (cur != null && !held) { held = true; main.removeCallbacks(tick); listOf(cur, next).forEach { p -> runCatching { p?.pause() } } } }

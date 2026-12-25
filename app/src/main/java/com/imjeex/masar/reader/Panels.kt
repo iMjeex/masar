@@ -69,7 +69,7 @@ val PAPERS = listOf(
     "رمادي" to (0xFF3A3A3C.toInt() to 0xFFE4E4E4.toInt()), "ليلي" to (0xFF16130F.toInt() to 0xFFCFC4B1.toInt()), "أسود" to (0xFF000000.toInt() to 0xFFB8B8B8.toInt()),
 )
 private val INKS = listOf("أسود" to 0xFF1A1A1A.toInt(), "حبر" to 0xFF2B2118.toInt(), "بني" to 0xFF3B2C1C.toInt(), "أزرق" to 0xFF14365A.toInt(), "أخضر" to 0xFF1F3D2B.toInt(), "رملي" to 0xFFCFC4B1.toInt(), "فاتح" to 0xFFE4E4E4.toInt())
-val FONT_NAMES = mapOf("Amiri" to "أميري", "Scheherazade" to "شهرزاد", "Vazirmatn" to "وزير", "Literata" to "Literata", "Serif" to "سيرف", "النظام" to "خط الجوال")
+val FONT_NAMES = mapOf("Amiri" to "أميري", "Scheherazade" to "شهرزاد", "Vazirmatn" to "وزير", "Literata" to "(Literata)", "Serif" to "نسخ", "النظام" to "خط الجوال")
 
 @Composable
 private fun Label(text: String, value: String? = null) = Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
@@ -90,7 +90,7 @@ private fun SliderRow(name: String, value: Float, says: String, range: ClosedFlo
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(name, Modifier.width(64.dp), style = t.titleSmall)
         Box(Modifier.weight(1f)) { Bar(value, range, tag, onDone, onChange) }
-        Text(says, Modifier.width(36.dp), style = t.titleSmall, color = c.secondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(says, Modifier.width(36.dp), style = t.titleSmall, color = c.secondary, textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 
 /**
@@ -111,13 +111,14 @@ fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = n
         if (!live) Sample(p, size, spacing)
         Row(Modifier.fillMaxWidth().padding(top = if (live) 0.dp else 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Segments(LookTab.entries.map { it to it.title }, tab, "display_tab", Modifier.weight(1f)) { v -> tab = v }
-            if (onClose != null) IconBtn(Icons.X, "أغلق", Modifier.testTag("display_close"), tint = c.onBackground, onClick = onClose)
+            if (onClose != null) IconBtn(Icons.X, "أغلق", Modifier.offset(x = 17.dp).testTag("display_close"), tint = c.onBackground, onClick = onClose)
         }
         // every tab is as high as the tallest: the page above does not jump from one to the other
-        Column(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 160.dp), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 160.dp), verticalArrangement = Arrangement.spacedBy(4.dp, if (tab == LookTab.PAGE) Alignment.Top else Alignment.CenterVertically)) {
             when (tab) {
                 LookTab.FONT -> {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val chips = rememberScrollState()
+                    Row(Modifier.fillMaxWidth().fadeEnd { chips.canScrollForward }.horizontalScroll(chips), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Fonts.names.forEach { n -> Chip(FONT_NAMES[n] ?: n, p.font == n, Modifier.testTag("font_$n")) { save { it.copy(font = n) } } }
                     }
                     SliderRow("الحجم", size, "${size.toInt()}", 14f..40f, "size_slider", done) { size = it }
@@ -125,9 +126,9 @@ fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = n
                 }
                 LookTab.COLOURS -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        PAPERS.forEach { (name, col) ->
+                        PAPERS.forEachIndexed { i, (name, col) ->
                             val on = p.pageColor == col.first
-                            Box(Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { save { it.copy(pageColor = col.first, textColor = col.second) } }.semantics { contentDescription = "صفحة $name" }.testTag("paper_$name"), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { save { it.copy(pageColor = col.first, textColor = col.second) } }.semantics { contentDescription = "صفحة $name" }.testTag("paper_$name"), contentAlignment = edge(i, PAPERS.lastIndex)) {
                                 Box(Modifier.size(42.dp).clip(CircleShape).background(Color(col.first)).border(if (on) 3.dp else 1.dp, if (on) c.tertiary else c.outline, CircleShape), contentAlignment = Alignment.Center) {
                                     Text("أ", style = t.titleMedium, color = Color(col.second))
                                 }
@@ -135,9 +136,9 @@ fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = n
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        INKS.forEach { (name, ink) ->
+                        INKS.forEachIndexed { i, (name, ink) ->
                             val on = p.textColor == ink
-                            Box(Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { save { it.copy(textColor = ink) } }.semantics { contentDescription = "خط $name" }.testTag("ink_$name"), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(48.dp).selectable(on, role = Role.RadioButton) { save { it.copy(textColor = ink) } }.semantics { contentDescription = "خط $name" }.testTag("ink_$name"), contentAlignment = edge(i, INKS.lastIndex)) {
                                 Box(Modifier.size(28.dp).clip(CircleShape).background(Color(ink)).border(if (on) 3.dp else 1.dp, if (on) c.tertiary else c.outline, CircleShape))
                             }
                         }
@@ -146,12 +147,15 @@ fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = n
                 }
                 LookTab.PAGE -> {
                     Segments(listOf(true to "طيّ مثل الورق", false to "انزلاق"), p.fold, "turn", Modifier.fillMaxWidth()) { v -> save { it.copy(fold = v) } }
-                    if (Build.VERSION.SDK_INT >= 29) Segments(listOf(false to "سطور من جهة", true to "سطور من الجهتين"), p.justify, "justify", Modifier.fillMaxWidth().padding(top = 8.dp)) { v -> save { it.copy(justify = v) } }
+                    if (Build.VERSION.SDK_INT >= 29) Segments(listOf(false to "سطور حرّة", true to "سطور متساوية"), p.justify, "justify", Modifier.fillMaxWidth().padding(top = 8.dp)) { v -> save { it.copy(justify = v) } }
                 }
             }
         }
     }
 }
+
+/** The first and the last of a row stand on the panel's own lines. */
+private fun edge(i: Int, last: Int) = if (i == 0) Alignment.CenterStart else if (i == last) Alignment.CenterEnd else Alignment.Center
 
 /** The brightness of the screen while a book is open. */
 @Composable
@@ -169,7 +173,7 @@ fun BoxScope.LookOverPage(show: Boolean, p: ReadPrefs, onClose: () -> Unit) {
     androidx.compose.animation.AnimatedVisibility(show, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(c.background)
             .pointerInput(Unit) { detectTapGestures { } }          // a touch between the controls is not a touch on the page under them
-            .navigationBarsPadding().padding(12.dp).testTag("display_sheet")) { DisplayPanel(p, live = true, onClose) }
+            .navigationBarsPadding().padding(20.dp, 12.dp).testTag("display_sheet")) { DisplayPanel(p, live = true, onClose) }
     }
 }
 
@@ -254,9 +258,9 @@ private fun SleepSheet(on: com.imjeex.masar.audio.Sleep?, next: Chapter?, chapte
             if (chosen) androidx.compose.material3.Icon(Icons.Check, null, tint = c.tertiary)
         }
     Choice("بدون مؤقت", "sleep_off", on == null) { Voice.wakeUp() }
-    Choice("15 دقيقة", "sleep_15", false) { Voice.sleepAfter(15) }
-    Choice("30 دقيقة", "sleep_30", false) { Voice.sleepAfter(30) }
-    Choice("ساعة", "sleep_60", false) { Voice.sleepAfter(60) }
+    Choice("15 دقيقة", "sleep_15", on?.minutes == 15) { Voice.sleepAfter(15) }
+    Choice("30 دقيقة", "sleep_30", on?.minutes == 30) { Voice.sleepAfter(30) }
+    Choice("ساعة", "sleep_60", on?.minutes == 60) { Voice.sleepAfter(60) }
     if (chapters) Choice("نهاية الفصل", "sleep_chapter", on != null && on.at == 0L) { Voice.sleepBefore(next) }
     var own by remember { mutableStateOf("") }; val minutes = own.toIntOrNull() ?: 0
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -275,10 +279,10 @@ fun ListenBar(p: ReadPrefs, chapters: List<Chapter>) {
     val sleep by Voice.sleep.collectAsState()
     val left by produceState("", sleep) { while (true) { value = sleepSays(sleep); kotlinx.coroutines.delay(5_000) } }
     val who = Phonon.people.firstOrNull { it.id == now.voice }
-    val says = if (!now.playing) "الاستماع موقف" else if (now.end == now.start) "أجهّز الصوت" else if (who != null) "يقرأ لك" else "يقرأ لك صوت الجوال"
-    Text(listOf(says, left).filter { it.isNotEmpty() }.joinToString("، "), Modifier.testTag("listen_says"), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val says = if (!now.playing) "الاستماع موقّف" else if (now.end == now.start) "أجهّز الصوت" else if (who != null) "يقرأ لك" else "يقرأ لك صوت الجوال"
+    Text(listOf(says, if (now.playing && left.isNotEmpty()) "و$left" else "").filter { it.isNotEmpty() }.joinToString("، "), Modifier.testTag("listen_says"), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("listen_bar"), verticalAlignment = Alignment.CenterVertically) {
-        IconBtn(if (now.playing) Icons.Pause else Icons.Play, if (now.playing) "وقّف مؤقتاً" else "كمّل", Modifier.testTag("listen_toggle"), tint = c.tertiary) { if (now.playing) Voice.pause() else Voice.resume() }
+        IconBtn(if (now.playing) Icons.Pause else Icons.Play, if (now.playing) "وقّف مؤقتاً" else "كمّل", Modifier.offset(x = (-14).dp).testTag("listen_toggle"), tint = c.tertiary) { if (now.playing) Voice.pause() else Voice.resume() }
         var choose by remember { mutableStateOf(false) }
         if (Phonon.available(app) && app.all.value.library.book(now.bookId)?.language != "en") Chip(who?.name ?: "الصوت", false, Modifier.testTag("listen_who")) { choose = true }
         if (choose) VoiceSheet(p) { choose = false }
@@ -292,7 +296,7 @@ fun ListenBar(p: ReadPrefs, chapters: List<Chapter>) {
             // the voice reads its speed from the settings: saved first, then it starts again
             scope.launch { app.library.prefs { it.copy(voiceSpeed = next) }; kotlinx.coroutines.withTimeoutOrNull(1000) { app.all.first { it.read.voiceSpeed == next } }; Voice.restart() }
         }, Modifier.testTag("listen_speed").semantics { contentDescription = "سرعة القراءة" }) { Text("\u2066${if (p.voiceSpeed % 1f == 0f) p.voiceSpeed.toInt().toString() else p.voiceSpeed.toString()}×\u2069", color = c.secondary) }
-        IconBtn(Icons.X, "أنهِ الاستماع", Modifier.testTag("listen_stop"), tint = c.onBackground) { Voice.stop() }
+        IconBtn(Icons.X, "أنهِ الاستماع", Modifier.offset(x = 17.dp).testTag("listen_stop"), tint = c.onBackground) { Voice.stop() }
     }
 }
 
@@ -301,11 +305,11 @@ fun ListenBar(p: ReadPrefs, chapters: List<Chapter>) {
 fun VoiceProblem() {
     val ctx = LocalContext.current
     val why = Voice.problem.collectAsState().value ?: return
-    if (why == "space") return Ask("ما فيه مساحة كافية", "صوت القراءة يحتاج حوالي 150 ميقا فاضية في الجوال أول مرة. فضّ شوي مساحة وجرّب مرة ثانية.", "افتح التخزين", { Voice.problem.value = null }, loses = false) {
+    if (why == "space") return Ask("ما فيه مساحة كافية", "صوت القراءة يحتاج حوالي 150 ميقا فاضية في الجوال أول مرة. فضّ شوي من المساحة وجرّب مرة ثانية.", "افتح التخزين", { Voice.problem.value = null }, loses = false) {
         runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS)) }
     }
     Ask(if (why == "voice") "الصوت مو منزّل على جوالك" else "قارئ الصوت ما اشتغل",
-        if (why == "voice") "الاستماع يستخدم صوت جوالك نفسه، ولغة هذا الكتاب مو منزّلة فيه. نزّلها مرة وحدة وتشتغل بدون نت."
+        if (why == "voice") "الاستماع يستخدم صوت جوالك نفسه، ولغة هالكتاب مو منزّلة فيه. نزّلها مرة وحدة وتشتغل بدون نت."
         else "جوالك يحتاج محرك تحويل النص لكلام. افتح الإعدادات واختر محرك، مثل محرك (Google).", "افتح الإعدادات", { Voice.problem.value = null }, loses = false) {
         val go = listOf(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA), Intent("com.android.settings.TTS_SETTINGS"), Intent(android.provider.Settings.ACTION_SETTINGS))
         (if (why == "voice") go else go.drop(1)).any { runCatching { ctx.startActivity(it) }.isSuccess }
@@ -324,9 +328,11 @@ fun ReaderAudio(bookId: Long) {
             if (e == Lifecycle.Event.ON_START) Ambient.resume()
         }
         owner.lifecycle.addObserver(o)
-        onDispose { owner.lifecycle.removeObserver(o); Ambient.stop(); Voice.stop(); Voice.problem.value = null }
+        // from the text to the original pages both are there for a moment: the voice stops, the sound goes on
+        playing++; onDispose { owner.lifecycle.removeObserver(o); if (--playing == 0) Ambient.stop(); Voice.stop(); Voice.problem.value = null }
     }
 }
+private var playing = 0
 
 private class Found(val page: Int, val offset: Int, val words: String)
 
@@ -367,8 +373,8 @@ fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: 
             }
         }
     }
-    if (sure) Ask("تأكيد التصحيح", (if (with.isBlank()) "تنحذف كلمة «${q.trim()}»" else "تتغير كلمة «${q.trim()}» إلى «${with.trim()}»") + " وين ما جات كاملة في الكتاب. الكلمات اللي هي جزء منها ما تنلمس.", "صحّح", { sure = false }, loses = false) {
-        scope.launch { val n = lib.replaceWord(bookId, q.trim(), with.trim()); replacing = false; onChanged(); said = if (n == 0) "ما لقيتها ككلمة كاملة" else "تصحّحت $n مرة" }
+    if (sure) Ask("تأكيد التصحيح", (if (with.isBlank()) "تنحذف كلمة «${q.trim()}»" else "تتغير كلمة «${q.trim()}» إلى «${with.trim()}»") + " في كل الكتاب. ولو جات جزء من كلمة أطول ما تتغير.", "صحّح", { sure = false }, loses = false) {
+        scope.launch { val n = lib.replaceWord(bookId, q.trim(), with.trim()); replacing = false; onChanged(); said = if (n == 0) "ما لقيتها ككلمة كاملة" else "تصحّحت ${com.imjeex.masar.data.times(n)}" }
     }
 }
 

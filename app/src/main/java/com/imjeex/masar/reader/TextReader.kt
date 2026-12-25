@@ -57,12 +57,14 @@ private class Desk {
     var editing by mutableStateOf<Highlight?>(null)
     var noting by mutableStateOf<Highlight?>(null)      // a note being written on words not highlighted yet
     var newWord by mutableStateOf<Word?>(null)
+    /** Opened to look at a highlight or a chapter: the place he had read to stays his place until he turns a page here. */
+    var moved = true
 }
 
 private enum class Open { CHAPTERS, DISPLAY, SOUNDS, SEARCH, JUMP, MORE, TOOLS }
 
 @Composable
-fun TextReader(s: Screen.Text, all: Shelves, nav: Nav, today: Long, say: (String) -> Unit) {
+fun TextReader(s: Screen.Text, all: Shelves, nav: Nav, today: Long, tell: Say) {
     val ctx = LocalContext.current; val app = ctx.app; val lib = app.library
     val book = all.book(s.id)
     if (book == null) { if (all.ready) LaunchedEffect(Unit) { nav.back() }; return }
@@ -77,8 +79,8 @@ fun TextReader(s: Screen.Text, all: Shelves, nav: Nav, today: Long, say: (String
     var texts by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(version, book.text) { texts = lib.texts(s.id) }
 
-    val desk = remember { Desk() }
-    KeepScreenOn(place.page)
+    val desk = remember { Desk().apply { moved = s.offset < 0 || !book.started } }
+    KeepScreenOn(place.page, Voice.state.collectAsState().value?.playing != true)
     ReaderAudio(s.id)
     val pageColor = Color(p.pageColor); val ink = Color(p.textColor)
 
@@ -97,7 +99,7 @@ fun TextReader(s: Screen.Text, all: Shelves, nav: Nav, today: Long, say: (String
         }
         val now = cut
         if (now == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = ink.copy(alpha = 0.5f))
-        else key(now) { Pages(book, all, now, nav, desk, place, { place = it }, padH, padTop, padBottom, { version++ }, today, say) }
+        else key(now) { Pages(book, all, now, nav, desk, place, { place = it }, padH, padTop, padBottom, { version++ }, today, tell) }
         // outside the pages: a new font makes the pages anew, and the panel that chose it must not move
         LookOverPage(desk.open == Open.DISPLAY, p) { desk.open = null }
     }
@@ -105,7 +107,8 @@ fun TextReader(s: Screen.Text, all: Shelves, nav: Nav, today: Long, say: (String
 }
 
 @Composable
-private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, nav: Nav, desk: Desk, place: Place, onPlace: (Place) -> Unit, padH: Int, padTop: Int, padBottom: Int, onTextChanged: () -> Unit, today: Long, say: (String) -> Unit) {
+private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, nav: Nav, desk: Desk, place: Place, onPlace: (Place) -> Unit, padH: Int, padTop: Int, padBottom: Int, onTextChanged: () -> Unit, today: Long, tell: Say) {
+    fun say(text: String) = tell(text, null) {}
     val ctx = LocalContext.current; val app = ctx.app; val lib = app.library
     val scope = rememberCoroutineScope()
     val p = all.prefs; val list = cut.chunks
@@ -128,13 +131,13 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
     fun goTo(page: Int, offset: Int) { scope.launch { pager.scrollToPage(list.at(page, offset)) } }
 
     // ---------- where the reader is
-    fun save() { val at = here; app.shelve { dao.setPlace(book.id, com.imjeex.masar.logic.Clock.now(), at.page, at.offset, oneLine(cut.texts.getOrElse(at.page) { "" }.drop(at.offset).take(90))) } }
+    fun save() { if (!desk.moved) return; val at = here; app.shelve { dao.setPlace(book.id, com.imjeex.masar.logic.Clock.now(), at.page, at.offset, oneLine(cut.texts.getOrElse(at.page) { "" }.drop(at.offset).take(90))) } }
     LaunchedEffect(pager) {
         snapshotFlow { pager.currentPage }.collect { i ->
             val c = list[i.coerceIn(0, list.lastIndex)]
             clock.onPage(c.page)
             // a font change shows the same words on another screen: the place itself has not moved
-            if (!c.holds(here.page, here.offset)) onPlace(Place(c.page, c.start))
+            if (!c.holds(here.page, here.offset)) { desk.moved = true; onPlace(Place(c.page, c.start)) }
         }
     }
     LaunchedEffect(place) { delay(400); save() }           // a moment later, so writing never lands in the middle of a turn
@@ -161,14 +164,14 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
 
     fun touch() { if (open == Open.DISPLAY) open = null else controls = !controls }
     fun setNail(page: Int, offset: Int) { nailing = false; app.shelve { nailText(book.id, page, offset, cut.texts[page].drop(offset).take(24)) }; say("ثبّت المسمار هنا") }
-    fun pullNail() { app.shelve { setNail(book.id, null) }; say("شلت المسمار") }
+    fun pullNail() { val was = live.book(book.id)?.nail; app.shelve { setNail(book.id, null) }; tell("شلت المسمار", "تراجع") { app.shelve { setNail(book.id, was) } } }
     fun onSelection(c: Chunk, from: Int, to: Int, a: SelAction) {
         val text = cut.texts[c.page]; val st = (from + c.start).coerceIn(0, text.length); val en = (to + c.start).coerceIn(st, text.length)
         when (a) {
             SelAction.Mark -> app.shelve { highlight(book.id, c.page, st, en, words = text.substring(st, en)) }
             SelAction.Pin -> setNail(c.page, st)
             SelAction.Unpin -> pullNail()
-            SelAction.DeleteHighlight -> { val hit = live.highlights.filter { it.bookId == book.id && it.page == c.page && it.start < maxOf(en, st + 1) && it.end > st }; app.shelve { hit.forEach { dao.deleteHighlight(it.id) } }; say("انحذف التظليل") }
+            SelAction.DeleteHighlight -> { val hit = live.highlights.filter { it.bookId == book.id && it.page == c.page && it.start < maxOf(en, st + 1) && it.end > st }; app.shelve { hit.forEach { dao.deleteHighlight(it.id) } }; tell("انحذف التظليل", "تراجع") { app.shelve { dao.putHighlights(hit) } } }
             SelAction.Note -> if (en > st) {
                 val had = live.highlights.firstOrNull { it.bookId == book.id && it.page == c.page && it.start < en && it.end > st }
                 if (had != null) editing = had else desk.noting = Highlight(Ids.next(), book.id, c.page, st, en, text.substring(st, en))
@@ -227,7 +230,7 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
         if ("marker" !in hidden) ToolIcon(Icons.Highlighter, "قلم التظليل", false, "marker_btn") { marker = true }
         ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { open = Open.MORE }
     }
-    ReaderBottom(quiet, cur.page, book.pages, slide ?: pager.currentPage, list.size, !ltr, { slide = it }, { slide?.let { i -> scope.launch { pager.scrollToPage(i); slide = null } } }, above = { ListenBar(p, chapters.orEmpty()); if (cur.page >= book.pages - 1) FinishedIt(book, today, say) }) {
+    ReaderBottom(quiet, cur.page, book.pages, slide ?: pager.currentPage, list.size, !ltr, { slide = it }, { slide?.let { i -> scope.launch { pager.scrollToPage(i); slide = null } } }, above = { ListenBar(p, chapters.orEmpty()); if (cur.page >= book.pages - 1) FinishedIt(book, today, ::say) }) {
         if ("chapters" !in hidden) Tool(Icons.List, "الفصول", "tool_btn_chapters") { open = Open.CHAPTERS }
         if ("font" !in hidden) Tool(Icons.ALargeSmall, "الخط", "font_btn") { open = Open.DISPLAY }
         if ("listen" !in hidden) Tool(Icons.Headphones, "استماع", "tool_btn_listen", speaking?.playing == true) {
@@ -258,17 +261,17 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
                 ActionRow(Icons.PinOff, "شيل المسمار", Modifier.testTag("remove_pin")) { close(); pullNail() }
             }
             if ("jump" !in hidden) ActionRow(Icons.Hash, "روح لصفحة", Modifier.testTag("jump_btn")) { open = Open.JUMP }
-            if ("highlights" !in hidden) ActionRow(Icons.Highlighter, "التظليلات والملاحظات", Modifier.testTag("to_marks")) { close(); nav.go(Screen.Kept(book.id)) }
+            if ("highlights" !in hidden) ActionRow(Icons.Highlighter, "محفوظات الكتاب", Modifier.testTag("to_marks")) { close(); nav.go(Screen.Kept(book.id)) }
             ActionRow(Icons.BookOpen, "صفحة الكتاب", Modifier.testTag("to_book")) { close(); nav.go(Screen.BookPage(book.id)) }
             ActionRow(Icons.Settings, "رتّب أزرار القارئ", Modifier.testTag("to_tools")) { open = Open.TOOLS }
         } }
         Open.DISPLAY, null -> Unit
     }
-    editing?.let { h -> MarkSheet(h, { editing = null }) }
-    desk.noting?.let { h -> MarkSheet(h, { desk.noting = null }) { note, tags ->
+    editing?.let { h -> MarkSheet(h, { editing = null }, tell) }
+    desk.noting?.let { h -> MarkSheet(h, { desk.noting = null }, tell) { note, tags ->
         app.shelve { highlight(h.bookId, h.page, h.start, h.end, note, h.text)?.let { made -> if (tags.isNotEmpty()) dao.putHighlights(listOf(made.copy(tags = (made.tags + tags).distinct()))) } }
     } }
-    newWord?.let { w -> WordSheet(w, { newWord = null }) }
+    newWord?.let { w -> WordSheet(w, { newWord = null }, tell) }
 }
 
 /** On the last page: he says himself that the book is finished. */

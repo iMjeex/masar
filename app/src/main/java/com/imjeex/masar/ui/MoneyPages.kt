@@ -38,7 +38,7 @@ import com.imjeex.masar.logic.Days
 @Composable
 fun Page(tag: String, title: String, sub: String?, back: (() -> Unit)?, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) = LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag(tag), contentPadding = PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) { item { if (back == null) ScreenTitle(title, sub) else PageTitle(title, sub, back) }; content() }
 @Composable
-fun PageTitle(title: String, sub: String?, back: () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { IconButton(back, Modifier.padding(top = titleDrop()).testTag("money_back")) { Icon(Icons.ArrowRight, "رجوع", Modifier.size(24.dp), tint = c.secondary) }; ScreenTitle(title, sub) }
+fun PageTitle(title: String, sub: String?, back: () -> Unit) = Row(Modifier.offset(x = (-12).dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) { IconButton(back, Modifier.padding(top = titleDrop()).testTag("money_back")) { Icon(Icons.ArrowRight, "رجوع", Modifier.size(24.dp), tint = c.secondary) }; ScreenTitle(title, sub) }
 
 /** One thing to pay this month: a tap on the circle says it is paid. */
 @Composable

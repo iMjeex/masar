@@ -66,6 +66,10 @@ class App : Application() {
     /** A change in the library, in line with every other. */
     fun shelve(f: suspend Library.() -> Unit) = write { library.f() }
 
+    override fun onCreate() { super.onCreate(); val now = System.currentTimeMillis(); scope.launch(Dispatchers.IO) { cacheDir.listFiles { x -> x.name.startsWith("import-") && x.lastModified() < now - 60_000 }?.forEach { it.delete() } } }     // copies that an import cut short left behind
+    /** Pages already counted: book, day and page. However often a page is opened in a day, it is one page read. */
+    val seenPages: MutableSet<Triple<Long, Long, Int>> = ConcurrentHashMap.newKeySet()
+
     private val taking = Mutex()
     /** Books that came in and were not looked at yet, or whose look was cut off: their words are taken out of the file, one book after the other. */
     fun takeTexts() = scope.launch { taking.withLock {
@@ -148,7 +152,7 @@ class App : Application() {
 
     // ---------------------------------------------------------------- backup
     suspend fun backup(): String = writing.withLock { Backup.write(BackupData(dao.habitList(), dao.doneList(), dao.sessionList(), dao.moodList(), dao.settingList(), moneyNow(), lifeNow(), dao.courseList())) }
-    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0, summed = Clock.now(), since = Clock.now(), later = emptyList(), turn = 0).rows() + ReadPrefs.of(b.settings).rows())); takeTexts(); ring(null); settle(); freshen(); remind(); ringEvents() }
+    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0, summed = Clock.now(), since = Clock.now(), later = emptyList(), turn = 0).rows() + ReadPrefs.of(b.settings).rows() + b.settings.filter { it.name.startsWith(Library.FIXES) })); dao.bookList().forEach { library.anchor(it.id) }; takeTexts(); ring(null); settle(); freshen(); remind(); ringEvents() }
 
     companion object { private const val CHANNEL = "session" }
 }
