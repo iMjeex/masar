@@ -213,7 +213,7 @@ fun TimeDialog(title: String, value: Int, onDismiss: () -> Unit, onPick: (Int) -
         dismissButton = { TextButton(onDismiss) { Text("إلغاء", style = t.labelLarge, color = c.onSurface) } },
         text = { Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
             // hours stand to the left of minutes in Arabic too
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { TimeInput(s) }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { key(h24) { TimeInput(s) } }
             KeptAtOnce { ClockChoice(app) }
         } })
 }

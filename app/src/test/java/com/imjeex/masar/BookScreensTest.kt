@@ -67,7 +67,7 @@ class BookScreensTest {
         app.library.folder(id).mkdirs(); // the large one too: this machine cannot draw from a PDF
         listOf(app.library.cover(id), java.io.File(app.library.folder(id), "cover-big.png")).forEach { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; app.library.pdf(id).writeText("x")
         // nor look for chapters in one: they are found already
-        java.io.File(app.library.folder(id), "chapters.json").writeText("""{"v":1,"for":"${id == 1L}:ar","chapters":[["الفصل الأول",0],["الفصل الثاني",8],["الفصل الثالث",16],["الفصل الرابع",24],["الفصل الخامس",32]]}""")
+        java.io.File(app.library.folder(id), "chapters.json").writeText("""{"v":2,"for":"${id == 1L}:ar","chapters":[["الفصل الأول",0],["الفصل الثاني",8],["الفصل الثالث",16],["الفصل الرابع",24],["الفصل الخامس",32]]}""")
     }
     private fun open(night: Boolean = false, full: Boolean = true) {
         now = LocalDateTime.parse(if (night) "2027-01-05T22:00:00" else "2027-01-05T15:00:00").atZone(Clock.zone).toInstant().toEpochMilli(); val t = LocalDate.parse("2027-01-05").toEpochDay(); val hour = 3_600_000L; val lib = app.library
