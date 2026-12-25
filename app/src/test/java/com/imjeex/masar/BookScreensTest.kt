@@ -64,7 +64,8 @@ class BookScreensTest {
         "وفي الصباح عاد إلى المكان نفسه، فوجد الصفحة مفتوحة حيث تركها، والقهوة باردة على الطاولة، والبيت ساكناً كأن الليل لم ينته بعد." }
     private fun cover(id: Long, a: Long, z: Long) {
         val b = Bitmap.createBitmap(360, 520, Bitmap.Config.ARGB_8888); Canvas(b).apply { drawRect(0f, 0f, 360f, 520f, Paint().apply { shader = LinearGradient(0f, 0f, 200f, 520f, z.toInt(), a.toInt(), Shader.TileMode.CLAMP) }); drawCircle(180f, 210f, 80f, Paint(1).apply { color = 0x55FFFFFF }) }
-        app.library.folder(id).mkdirs(); app.library.cover(id).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; app.library.pdf(id).writeText("x")
+        app.library.folder(id).mkdirs(); // the large one too: this machine cannot draw from a PDF
+        listOf(app.library.cover(id), java.io.File(app.library.folder(id), "cover-big.png")).forEach { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; app.library.pdf(id).writeText("x")
     }
     private fun open(night: Boolean = false, full: Boolean = true) {
         now = LocalDateTime.parse(if (night) "2027-01-05T22:00:00" else "2027-01-05T15:00:00").atZone(Clock.zone).toInstant().toEpochMilli(); val t = LocalDate.parse("2027-01-05").toEpochDay(); val hour = 3_600_000L; val lib = app.library
