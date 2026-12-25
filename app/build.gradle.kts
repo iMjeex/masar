@@ -26,6 +26,8 @@ android {
         isIncludeAndroidResources = true
         all {
             it.maxHeapSize = "3g"
+            System.getenv("PROBE")?.takeIf { x -> x.isNotEmpty() }?.let { x -> it.jvmArgs(x) }
+            it.testLogging.showStandardStreams = true
             it.testLogging { events("started", "passed", "failed") }
             it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware"
             it.systemProperties["roborazzi.test.record"] = "true"

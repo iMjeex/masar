@@ -41,7 +41,7 @@ class BookScreensTest {
     private lateinit var scene: ActivityScenario<MainActivity>
     private val app get() = ApplicationProvider.getApplicationContext<App>()
     private var now = 0L
-    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
+    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; println("MARK before"); Art.get(app); println("MARK art") }
     @After fun after() { Voice.stop(); if (::scene.isInitialized) scene.close(); app.db.close() }
     private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
     private fun see(tag: String) { try { rule.waitUntil(12_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_$tag"); throw AssertionError("not seen: $tag", e) } }
@@ -70,7 +70,7 @@ class BookScreensTest {
     private fun open(night: Boolean = false, full: Boolean = true) {
         now = LocalDateTime.parse(if (night) "2027-01-05T22:00:00" else "2027-01-05T15:00:00").atZone(Clock.zone).toInstant().toEpochMilli(); val t = LocalDate.parse("2027-01-05").toEpochDay(); val hour = 3_600_000L; val lib = app.library
         runBlocking {
-            app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 5, medals = setOf("book:1")).rows())
+            println("MARK open"); app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 5, medals = setOf("book:1")).rows())
             if (full) {
                 val at = pages[17].indexOf("ومن يقرأ"); lib.dao.putShelves(listOf(Shelf(1, "تطوير الذات", 0), Shelf(2, "أدب", 1), Shelf(3, "تاريخ", 2)))
                 app.dao.putBooks(listOf(
@@ -80,13 +80,13 @@ class BookScreensTest {
                     Book(4, "دفتر المسافر", "", 96, 96, 3, Book.DONE, t - 40, t - 3, shelfId = 2, hash = "d", addedAt = now - 80 * hour, lastOpenedAt = now - 70 * hour, text = Book.PICTURES),
                     Book(5, "A Quiet Shelf", "Rami Noor", 688, 0, 4, Book.WANT, language = "en", shelfId = 1, hash = "e", addedAt = now - 70 * hour, text = Book.PICTURES),
                     Book(6, "كتاب كتبته بيدي", "بدون ملف", 320, 118, 5, Book.READING, t - 30)))
-                lib.dao.putPages(pages.mapIndexed { i, s -> PageText(1, i, s) }); cover(1, 0xFF6B4A2F, 0xFFB98A56); cover(2, 0xFF35523F, 0xFF8FB08E); cover(3, 0xFF274060, 0xFF7FA3C7); listOf(4L, 5L).forEach { app.library.folder(it).mkdirs(); app.library.pdf(it).writeText("x") }
-                lib.highlight(1, 17, at, at + 48); val m = pages[5].indexOf("مدّ يده"); lib.dao.putHighlights(listOf(lib.highlight(1, 5, m, m + 20)!!.copy(note = "أرجع لها بعدين", tags = listOf("مهم")))); lib.dao.putWords(listOf(Word(1, 1, "ساكناً", "والبيت ساكناً كأن الليل لم ينته بعد", "هادئ", 5)))
+                println("MARK books"); lib.dao.putPages(pages.mapIndexed { i, s -> PageText(1, i, s) }); cover(1, 0xFF6B4A2F, 0xFFB98A56); cover(2, 0xFF35523F, 0xFF8FB08E); cover(3, 0xFF274060, 0xFF7FA3C7); listOf(4L, 5L).forEach { app.library.folder(it).mkdirs(); app.library.pdf(it).writeText("x") }
+                println("MARK covers"); lib.highlight(1, 17, at, at + 48); val m = pages[5].indexOf("مدّ يده"); lib.dao.putHighlights(listOf(lib.highlight(1, 5, m, m + 20)!!.copy(note = "أرجع لها بعدين", tags = listOf("مهم")))); lib.dao.putWords(listOf(Word(1, 1, "ساكناً", "والبيت ساكناً كأن الليل لم ينته بعد", "هادئ", 5)))
                 app.dao.putReadings(listOf(Reading(1, 1, t - 1, 12, 1500), Reading(2, 2, t - 2, 20, 2400), Reading(3, 6, t, 13)))
             }
             kotlinx.coroutines.withTimeout(20_000) { app.all.first { it.ready && it.prefs.onboarded && (!full || (it.life.books.size == 6 && it.life.readings.size == 3 && it.life.marks.size == 2)) } }
         }
-        scene = ActivityScenario.launch(MainActivity::class.java); tap("tab_BOOKS"); see("books")
+        println("MARK launch"); scene = ActivityScenario.launch(MainActivity::class.java); println("MARK launched"); tap("tab_BOOKS"); see("books")
     }
 
     private fun walk(night: Boolean) { val n = if (night) "night" else "day"
