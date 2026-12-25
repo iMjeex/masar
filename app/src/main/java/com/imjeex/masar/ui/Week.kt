@@ -118,8 +118,6 @@ fun WeekPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
                                             { held?.let { h -> under(h.from + h.move + Offset(h.size.width / 2f, h.size.height / 2f))?.let { put(h.e, h.day, it) } }; held = null }, { held = null }) { ch, d -> ch.consume(); held?.let { it.move += d } } }
                                         .clickable(role = Role.Button, onClickLabel = "عدّل") { edit = e to here }.testTag("event_${e.title}"))
                                 } }
-                                // a full place still takes another
-                                if (list.any { it.part == part }) Icon(Icons.Plus, null, Modifier.fillMaxWidth().height(20.dp).padding(vertical = 3.dp), tint = c.onSurfaceVariant)
                             }
                         }
                     }
@@ -131,7 +129,7 @@ fun WeekPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
         }
         held?.let { h -> val s = LocalDensity.current; Block(h.e, false, Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { (h.from + h.move - root).let { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } }.width(with(s) { h.size.width.toDp() }).shadow(8.dp, MaterialTheme.shapes.small)) }
     }
-    edit?.let { (e, at) -> EventSheet(e, at.first, at.second, today, l, app, say) { edit = null } }
+    edit?.let { (e, at) -> key(e?.id, at) { EventSheet(e, at.first, at.second, today, l, app, say, { edit = null to at }) { edit = null } } }
     if (looking) ReviewSheet(all, week, today, app, say) { looking = false }
 }
 /** How much waits after this week: what comes once or begins then, and what comes monthly in the three weeks after it. What already comes every week or day is always there and says nothing. */
@@ -192,10 +190,14 @@ private fun pickedTone(i: Intent?): String = i?.let { IntentCompat.getParcelable
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun EventSheet(e: Event?, day0: Long, part0: Int, today: Long, l: Life, app: App, say: Say, close: () -> Unit) = Sheet(close, "event_sheet", if (e == null) "نشاط أو موعد" else "عدّل «${e.title}»") {
+fun EventSheet(e: Event?, day0: Long, part0: Int, today: Long, l: Life, app: App, say: Say, another: (() -> Unit)? = null, close: () -> Unit) = Sheet(close, "event_sheet", if (e == null) "نشاط أو موعد" else "عدّل «${e.title}»") {
     var title by rememberSaveable { mutableStateOf(e?.title.orEmpty()) }; var day by rememberSaveable { mutableLongStateOf(day0) }; var part by rememberSaveable { mutableIntStateOf(e?.part ?: part0) }; var minute by rememberSaveable { mutableIntStateOf(e?.minute ?: -1) }; var every by rememberSaveable { mutableIntStateOf(if (e?.again == true) e.every else ONCE) }; var sound by rememberSaveable { mutableStateOf(e?.sound.orEmpty()) }; var loud by rememberSaveable { mutableStateOf(e?.loud ?: false) }; var color by rememberSaveable { mutableIntStateOf(e?.color ?: 1) }
     var picking by remember { mutableStateOf(false) }; var timing by remember { mutableStateOf(false) }; var saved by remember { mutableStateOf(false) }; val ask = askNotices(); val now = Clock.now(); val again = every != ONCE; val quiet = app.all.collectAsState().value.prefs.hush
-    if (e != null && day0 <= today) { val done = l.isDone(e, day0); Chip(if (done) "تم" else "تم؟", done, Modifier.testTag("event_done")) { app.toggleEvent(e, day0) } }
+    if (e != null && (day0 <= today || another != null)) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (day0 <= today) { val done = l.isDone(e, day0); Chip(if (done) "تم" else "تم؟", done, Modifier.testTag("event_done")) { app.toggleEvent(e, day0) } }
+        // his place in the week is full of this one: another goes beside it from here
+        if (another != null) Chip("أضف نشاط ثاني معه", false, Modifier.testTag("event_another"), Icons.Plus) { another() }
+    }
     Field(title, { title = it.cut(60) }, "وش هو؟ مثل: موعد أسنان، نادي", "event_title")
     SettingRow(Icons.CalendarDays, "أي يوم؟", null, dayName(day, today), Modifier.testTag("event_day")) { picking = true }
     Text("متى؟", style = t.titleSmall, color = c.onSurfaceVariant)

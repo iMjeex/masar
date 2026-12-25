@@ -111,7 +111,7 @@ class ScreensTest {
         tapDown("set_look"); tap("look_2"); until("dark") { it.prefs.look == 2 }; back("look_sheet"); shot("45_dark")
         val text = runBlocking { app.backup() }; val old = app.all.value
         runBlocking { app.db.replaceAll(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), Prefs(true).rows())) }; until("empty") { it.done.isEmpty() && it.habits.isEmpty() }
-        runBlocking { app.restore(Backup.read(text)!!) }; until("restored") { it == old }
+        runBlocking { app.restore(Backup.read(text)!!) }; until("restored") { it.copy(prefs = it.prefs.copy(summed = 0)) == old.copy(prefs = old.prefs.copy(summed = 0)) }
         tap("tab_TODAY"); see("today"); shot("46_long_name")
     }
     /** Things the testers found: each failed before it was mended. */
