@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,12 +50,15 @@ const val BREATH_IN = 4
 const val BREATH_OUT = 6
 
 @Composable
-fun CarePage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) = Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("care"), Arrangement.spacedBy(GAP)) {
-    PageTitle("النوم والتنفس", null, back); SleepCards(all, m, app, say); Breath()
+fun CarePage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
+    val scroll = rememberScrollState(); val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("care"), Arrangement.spacedBy(GAP)) {
+        PageTitle("النوم والتنفس", null, back); SleepCards(all, m, app, say) { scope.launch { scroll.animateScrollTo(scroll.maxValue) } }; Breath()
+    }
 }
 
 /** What to do with the air, and how full the circle is after it. */
-private enum class Air(val word: String, val full: Float) { IN("شهيق", 1f), OUT("زفير", 0f), EMPTY("احبس", 0f), DEEP("شهيق عميق", 1f), HELD("احبس", 1f), LET("زفير", 0f) }
+private enum class Air(val word: String, val full: Float) { IN("شهيق", 1f), OUT("زفير", 0f), EMPTY("احبس", 0f), DEEP("شهيق", 1f), HELD("احبس", 1f), LET("زفير", 0f) }
 private const val DEEP_BREATHS = 30
 private const val HOLD_FULL = 15
 
@@ -83,7 +87,8 @@ private fun Breath() = Card(Modifier.fillMaxWidth()) {
         feel.performHapticFeedback(HapticFeedbackType.Confirm); going = false; ended = true
     }
     CardTitle("تنفّس معي")
-    if (!going) FlowRow(Modifier.padding(top = 8.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { Chip("هادي", !hof, Modifier.testTag("breath_calm")) { hof = false; ended = false }; Chip("ويم هوف", hof, Modifier.testTag("breath_hof")) { hof = true; ended = false } }
+    // they keep their place while he breathes, so the circle keeps its own
+    FlowRow(Modifier.padding(top = 8.dp, bottom = 4.dp).alpha(if (going) .4f else 1f), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { Chip("هادي", !hof, Modifier.testTag("breath_calm")) { if (!going) { hof = false; ended = false } }; Chip("ويم هوف", hof, Modifier.testTag("breath_hof")) { if (!going) { hof = true; ended = false } } }
     Text(if (!hof) "شهيق $BREATH_IN ثواني، وزفير $BREATH_OUT" else if (!going) "$DEEP_BREATHS نفس عميق، ثم تحبس بعد الزفير لين تحتاج هوا، ثم شهيق تحبسه $HOLD_FULL ثانية." else "الجولة $round من $rounds", style = t.bodyMedium, color = c.onSurfaceVariant)
     Box(Modifier.fillMaxWidth().height(232.dp), Alignment.Center) {
         val a = c.tertiary; val b = c.primary; val track = c.secondary
@@ -101,23 +106,22 @@ private fun Breath() = Card(Modifier.fillMaxWidth()) {
         }
     }
     if (going) {
-        Text(if (!hof) "باقي ${Days.span(minutes * 60 - spent)}" else when (air) { Air.IN, Air.OUT -> "النفس $breath من $DEEP_BREATHS"; Air.EMPTY -> "على راحتك، ولا تضغط على نفسك"; Air.DEEP -> "عبّ صدرك هوا"; Air.HELD -> "احبسه لين يخلص العداد"; Air.LET -> "طلّعه بهدوء" }, Modifier.fillMaxWidth().testTag("breath_says"), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (air == Air.EMPTY) MainButton("باخذ نفس", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_need")) { need = true }
-        QuietButton("وقّف", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_stop")) { going = false }
+        Text(if (!hof) "باقي ${Days.span(minutes * 60 - spent)}" else when (air) { Air.IN, Air.OUT -> "النفس $breath من $DEEP_BREATHS"; Air.EMPTY -> "أول ما تحتاج هوا اضغط الزر، ولا تجبر نفسك"; Air.DEEP -> "عبّ صدرك هوا"; Air.HELD -> "احبسه لين يخلص العداد"; Air.LET -> "طلّعه بهدوء" }, Modifier.fillMaxWidth().testTag("breath_says"), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(10.dp)) { if (air == Air.EMPTY) MainButton("باخذ نفس", Modifier.weight(1f).testTag("breath_need")) { need = true }; QuietButton("وقّف", Modifier.weight(1f).testTag("breath_stop")) { going = false } }
     } else {
         @Composable fun choice(all: List<Pair<Int, String>>, now: Int, tag: String, pick: (Int) -> Unit) = FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) { all.forEach { (n, s) -> Chip(s, now == n, Modifier.testTag("$tag$n")) { pick(n) } } }
         if (!hof) choice(listOf(1, 3, 5).map { it to minutes(it) }, minutes, "breath_") { minutes = it }
         else {
-            Text("كل شهيق وكل زفير", Modifier.fillMaxWidth().padding(bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(2 to "ثانيتين", 3 to "3 ثواني"), pace, "pace_") { pace = it }
+            Text("كم ثانية كل شهيق وكل زفير؟", Modifier.fillMaxWidth().padding(bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(2 to "ثانيتين", 3 to "3 ثواني"), pace, "pace_") { pace = it }
             Text("كم جولة؟", Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(1 to "جولة", 2 to "جولتين", 3 to "3 جولات"), rounds, "round_") { rounds = it }
-            Text("اجلس أو انسدح في مكان آمن. لا تسويه أبداً في الموية أو قريب منها، ولا وأنت تسوق، لأنه ممكن يسبب دوخة أو إغماء. إذا دخت، وقّف وتنفّس عادي. وما يناسب اللي عنده صرع، واللي عنده مشكلة في القلب أو أي حالة صحية يسأل دكتوره أول.", Modifier.fillMaxWidth().padding(top = 12.dp).clip(MaterialTheme.shapes.medium).background(c.errorContainer).padding(12.dp).testTag("breath_warn"), style = t.bodySmall, color = c.onErrorContainer)
+            Text("اجلس أو انسدح في مكان آمن. لا تسويه أبداً في الموية أو قريب منها، ولا وأنت تسوق، لأنه ممكن يسبب دوخة أو إغماء. إذا دخت، وقّف وتنفّس عادي. ما يناسب اللي عنده صرع ولا الحامل. وإذا عندك مشكلة في القلب أو أي حالة صحية، اسأل دكتورك أول.", Modifier.fillMaxWidth().padding(top = 12.dp).clip(MaterialTheme.shapes.medium).background(c.errorContainer).padding(12.dp).testTag("breath_warn"), style = t.bodySmall, color = c.onErrorContainer)
         }
         MainButton("ابدأ", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_go"), Icons.Play) { ended = false; going = true }
     }
 }
 
 @Composable
-private fun SleepCards(all: All, m: Moment, app: App, say: Say) {
+private fun SleepCards(all: All, m: Moment, app: App, say: Say, onBreath: () -> Unit) {
     val l = all.life.sleeps.sortedBy { it.start }; val last = l.lastOrNull(); val at = all.prefs.asleepAt; var edit by remember { mutableStateOf<Sleep?>(null) }; var new by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth(), pad = 0) {
         NightArc(last, at, m.now, all.prefs.wake)
@@ -128,6 +132,7 @@ private fun SleepCards(all: All, m: Moment, app: App, say: Say) {
             } else {
                 MainButton("بنام الحين", Modifier.fillMaxWidth().testTag("sleep_now"), Icons.Moon) { app.goToSleep() }
                 QuietButton("سجّل نومة فاتت", Modifier.fillMaxWidth().testTag("sleep_add"), Icons.Plus) { new = true }
+                TextButton(onBreath, Modifier.align(Alignment.CenterHorizontally).lowFoot().testTag("to_breath")) { Text("تنفّس معي", style = t.titleSmall, color = c.tertiary) }
             }
         }
     }
@@ -135,8 +140,8 @@ private fun SleepCards(all: All, m: Moment, app: App, say: Say) {
         CardTitle("نومك"); val week = l.takeLast(7); val n = nights(l)
         if (week.isEmpty()) Text("سجّل نومك كم يوم، ويطلع لك نمطك هنا.", style = t.bodyMedium, color = c.onSurfaceVariant)
         else {
-            Text(n?.let { "غالباً تنام ${Days.clock(it.from)} وتصحى ${Days.clock(it.to)}، حوالي ${hours(it.minutes)}" } ?: "بعد ${days((5 - l.size).coerceAtLeast(1))} يطلع لك نمط نومك", Modifier.testTag("sleep_says"), style = t.bodyMedium, color = c.onSurfaceVariant)
-            Steady(all); val with = remember(all, m.today) { links(all, m.today - 1).firstOrNull { it.key == "sleep" && it.clear } }; if (with != null) { Text("ومزاجك معه، كم يوم كان زين أو ممتاز:", Modifier.padding(top = 4.dp), style = t.bodyMedium, color = c.onSurfaceVariant); Compared(with, all) }
+            Text(n?.let { "غالباً تنام ${Days.clock(it.from)} وتصحى ${Days.clock(it.to)}، حوالي ${hours(it.minutes)}" } ?: "بعد ${days((5 - mainNights(l).size).coerceAtLeast(1))} يطلع لك نمط نومك", Modifier.testTag("sleep_says"), style = t.bodyMedium, color = c.onSurfaceVariant)
+            Steady(all); val with = remember(all, m.today) { links(all, m.today - 1).firstOrNull { it.key == "sleep" && it.clear } }; if (with != null) { Text("ومزاجك مع نومك، كم يوم كان زين أو ممتاز:", Modifier.padding(top = 4.dp), style = t.bodyMedium, color = c.onSurfaceVariant); Compared(with, all) }
             val most = maxOf(week.maxOf { it.minutes }, 480).toFloat()
             week.reversed().forEach { s -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = "عدّل") { edit = s }.padding(vertical = 8.dp).testTag("slept"), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Row { Text(Days.date(s.stop), Modifier.weight(1f), style = t.titleSmall); Text(hours(s.minutes), style = t.titleSmall) }; Text("${Days.clock(Clock.minuteOfDay(s.start))} إلى ${Days.clock(Clock.minuteOfDay(s.stop))}", style = t.bodySmall, color = c.onSurfaceVariant); Bar(s.minutes / most, Modifier.padding(top = 4.dp), moneyColor(3)) }

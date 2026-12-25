@@ -127,7 +127,7 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                 if (sum != null) Card(Modifier.fillMaxWidth().testTag("month_ready"), { look = sum; app.write { prefs { it.copy(summary = sum.month) } } }) { Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.ChartColumn, null, Modifier.size(28.dp), tint = c.tertiary); Column(Modifier.weight(1f)) { Text("ملخص ${Days.month(sum.month)} جاهز", style = t.titleMedium); Text("مزاجك ونومك، وشي واحد تجربه الشهر هذا", style = t.bodySmall, color = c.onSurfaceVariant) }; Icon(Icons.ChevronLeft, null, Modifier.size(18.dp), tint = c.outline)
                 } }
-                look?.let { MonthSheet(it, all) { look = null } }
+                look?.let { MonthSheet(it, all, true) { look = null } }
                 HabitsCard(all, m, app, onHabits)
                 FocusCard(all, m, app)
                 EventsCard(all, m, app, say) { onMe("week") }

@@ -19,6 +19,9 @@ fun spread(nights: List<Sleep>): Int? {
     return sqrt(off.sumOf { (it - mean) * (it - mean) } / (off.size - 1)).let { Math.round(it / 5) * 5 }.toInt()
 }
 
+/** Steady but for one odd day: without the one farthest from the others he would be so. */
+fun oddOne(nights: List<Sleep>): Boolean = nights.size > 5 && (spread(nights) ?: 0) > 30 && nights.indices.any { i -> (spread(nights.filterIndexed { k, _ -> k != i }) ?: 99) <= 30 }
+
 /** Of the days with something ([of1]) and those without it ([of0]), on how many his mood was good. [key]: "sleep", "learn", or "habit:" and its number. */
 data class Link(val key: String, val good1: Int, val of1: Int, val good0: Int, val of0: Int) {
     val with = good1.toFloat() / of1; val without = good0.toFloat() / of0

@@ -67,10 +67,10 @@ fun DiaryPage(all: All, m: Moment, app: App, back: () -> Unit) {
                 repeat(7 - row.size) { Spacer(Modifier.weight(1f)) }
             } }
             val moods = all.moods.filter { it.day in first until first + month.lengthOfMonth() }
-            if (moods.isNotEmpty()) Text("أغلب مزاجك ${moods.groupBy { it.level }.maxBy { it.value.size }.key.let { "«${moodNames[it - 1]}»" }}، سجّلته ${days(moods.size)}", Modifier.padding(top = 10.dp).testTag("month_mood"), style = t.bodyMedium, color = c.onSurfaceVariant)
+            if (moods.isNotEmpty()) Text("سجّلت مزاجك ${days(moods.size)}، وأكثر شي تكرر «${moodNames[moods.groupBy { it.level }.maxBy { it.value.size }.key - 1]}»", Modifier.padding(top = 10.dp).testTag("month_mood"), style = t.bodyMedium, color = c.onSurfaceVariant)
             TextButton({ scope.launch { scroll.animateScrollTo(scroll.maxValue) } }, Modifier.offset(x = (-12).dp).lowFoot().testTag("to_good")) { Text("وش يجي مع أيامك الزينة؟", style = t.titleSmall, color = c.tertiary) }
             val sum = remember(all, first, m.today) { report(all, first, m.today) }; var open by remember(first) { mutableStateOf(false) }
-            if (sum != null) { QuietButton("ملخص ${Days.month(first)}", Modifier.fillMaxWidth().padding(top = 12.dp).testTag("month_open"), Icons.ChartColumn) { open = true }; if (open) MonthSheet(sum, all) { open = false } }
+            if (sum != null) { QuietButton("ملخص ${Days.month(first)}", Modifier.fillMaxWidth().padding(top = 12.dp).testTag("month_open"), Icons.ChartColumn) { open = true }; if (open) MonthSheet(sum, all, false) { open = false } }
         }
         key(day) { DayCard(all, day, m, app) }
         GoodDays(all, m.today)
