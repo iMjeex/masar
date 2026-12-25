@@ -43,7 +43,7 @@ fun Welcome(app: App, light: Light) {
         app.write {
             val day = today(); val names = (picked + own.trim()).filter { it.isNotEmpty() }.distinct()
             if (dao.habitList().isEmpty()) dao.putHabits(names.mapIndexed { i, n -> Habit(i + 1L, n, suggestions.toMap()[n] ?: "target", i, day) })
-            prefs { Prefs(true, name.trim(), wake, start, length, (fields + ownField.trim()).filter { it.isNotEmpty() }.distinct(), salary.toLongOrNull() ?: 0, budget.toLongOrNull() ?: 0, ver = 6, medals = emptySet()) }; settle()
+            prefs { Prefs(true, name.trim(), wake, start, length, (fields + ownField.trim()).filter { it.isNotEmpty() }.distinct(), salary.toLongOrNull() ?: 0, budget.toLongOrNull() ?: 0, ver = 6, medals = emptySet(), h24 = it.h24) }; settle()
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.background).testTag("welcome")) {
@@ -66,7 +66,7 @@ fun Welcome(app: App, light: Light) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { learnIdeas.forEach { n -> Chip(n, n in fields, Modifier.testTag("w_field_$n"), Icons.BookOpen) { if (!fields.remove(n)) fields.add(n) } } }
                                 Field(ownField, { ownField = it.cut(30) }, "أو اكتب مجالك", "w_own_field")
                                 Card(Modifier.fillMaxWidth()) { LearnGoals(Prefs(sessionMinutes = length)) { f -> length = f(Prefs(sessionMinutes = length)).sessionMinutes } } }
-                            else -> { head("الراتب والميزانية", "اختياري. تلقاها جاهزة في شاشة الفلوس، وتبقى على جوالك بس."); Field(salary, { salary = digits(it) }, "راتبك الشهري بالريال", "w_salary", number = true); Field(budget, { budget = digits(it) }, "ميزانية مصاريفك بالشهر", "w_budget", number = true) }
+                            else -> { head("الراتب والميزانية", "اختياري، وتبقى على جوالك بس. وتبدأ شهرك من شاشة الفلوس."); Field(salary, { salary = digits(it) }, "راتبك الشهري بالريال", "w_salary", number = true); Field(budget, { budget = digits(it) }, "ميزانية مصاريفك بالشهر", "w_budget", number = true) }
                         }
                     }
                 }

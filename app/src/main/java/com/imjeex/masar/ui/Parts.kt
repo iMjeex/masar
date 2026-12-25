@@ -179,7 +179,7 @@ fun Draft?.touching(f: () -> Unit): () -> Unit = if (this == null) f else ({ tou
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheet(onDismiss: () -> Unit, tag: String, title: String, scroll: Boolean = true, guard: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    val draft = remember { Draft() }
+    val draft = rememberSaveable(saver = Saver({ it.touched }, { Draft().apply { touched = it } })) { Draft() }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true) { to -> if (guard && to == SheetValue.Hidden && draft.touched && draft.keeps) { draft.asking = true; false } else true }, containerColor = c.background, contentColor = c.onSurface) {
         // a sheet is a window of its own: it has to be told the direction again
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDraft provides draft) {
@@ -187,9 +187,9 @@ fun Sheet(onDismiss: () -> Unit, tag: String, title: String, scroll: Boolean = t
                 Text(title, Modifier.semantics { heading() }, style = t.headlineSmall, color = c.secondary); content()
             }
             if (draft.asking) { val save = draft.save; AlertDialog({ draft.asking = false }, containerColor = c.surfaceContainer,
-                title = { Text("ما حفظت اللي كتبته", style = t.titleLarge, color = c.secondary) }, text = { Text(if (save == null) "باقي شي ناقص قبل ما ينحفظ. تكمّله، ولا تطلع بدونه؟" else "تحفظه قبل ما تطلع؟", style = t.bodyLarge, color = c.onSurface) },
+                title = { Text("ما انحفظ للحين", style = t.titleLarge, color = c.secondary) }, text = { Text(if (save == null) "باقي شي ناقص عشان ينحفظ. لو طلعت الحين يروح اللي سويته." else "لو طلعت الحين يروح اللي سويته.", style = t.bodyLarge, color = c.onSurface) },
                 confirmButton = { TextButton({ draft.asking = false; save?.invoke() }, Modifier.testTag("draft_save")) { Text(if (save == null) "أكمّله" else draft.name, style = t.labelLarge, color = c.tertiary) } },
-                dismissButton = { TextButton({ draft.asking = false; onDismiss() }, Modifier.testTag("draft_drop")) { Text("تجاهل", style = t.labelLarge, color = c.error) } }) }
+                dismissButton = { TextButton({ draft.asking = false; onDismiss() }, Modifier.testTag("draft_drop")) { Text("اطلع بدون حفظ", style = t.labelLarge, color = c.error) } }) }
         }
     }
 }
@@ -203,7 +203,9 @@ fun Ask(title: String, text: String, yes: String, onDismiss: () -> Unit, no: Str
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeDialog(title: String, value: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
-    val app = LocalContext.current.app; val h24 = Days.h24; val s = key(h24) { rememberTimePickerState(value / 60, value % 60, is24Hour = h24) }
+    val app = LocalContext.current.app; val h24 = Days.h24; val typed = remember { intArrayOf(value) }
+    // the hour he has typed stays when he changes how hours are said
+    val s = key(h24) { rememberTimePickerState(typed[0] / 60, typed[0] % 60, is24Hour = h24) }; val at = s.hour * 60 + s.minute; SideEffect { typed[0] = at }
     AlertDialog(onDismiss, modifier = Modifier.padding(horizontal = 12.dp), containerColor = c.surfaceContainer, title = { Text(title, style = t.titleLarge, color = c.secondary) },
         confirmButton = { TextButton({ onPick(s.hour * 60 + s.minute); onDismiss() }, Modifier.testTag("time_ok")) { Text("احفظ", style = t.labelLarge, color = c.tertiary) } },
         dismissButton = { TextButton(onDismiss) { Text("إلغاء", style = t.labelLarge, color = c.onSurface) } },

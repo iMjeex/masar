@@ -60,5 +60,5 @@ class ChapterFinder(private val ctx: Context, private val lib: Library) {
     private fun mark(b: Book) = "${b.hasText}:${b.language}"
 
     /** Raised when chapters are found in a better way. */
-    private companion object { const val VERSION = 1 }
+    private companion object { const val VERSION = 2 }     // 2: titles as they are read now
 }

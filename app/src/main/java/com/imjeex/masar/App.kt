@@ -142,6 +142,8 @@ class App : Application() {
     /** Said from the top of the screen, also while the app is open: he may be on another page of it. */
     private fun tellDone(r: Run) {
         val nm = getSystemService(NotificationManager::class.java)
+        // his phone holds the notices back: then the open app rings by itself
+        if (seen && !nm.areNotificationsEnabled()) { runCatching { RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.apply { audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build() }?.play() }; return }
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "نهاية جلسة التعلّم", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         nm.notify(1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_flame).setContentTitle("ضوّيت شمعة جديدة")

@@ -113,9 +113,11 @@ data class Life(
     fun journalOn(day: Long) = journal.firstOrNull { it.day == day }
     fun review(week: Long) = reviews.firstOrNull { it.week == week }
     fun stepsOf(a: Aim) = steps.filter { it.aim == a.id }
-    /** Days on which something here was done. An activity stands on the calendar's day; before the hour at which his day begins it still belongs to the day before. */
+    /** What he went to, each with the day of his it belongs to: one before the hour at which his day begins is of the day before. */
+    fun wentOn(dayStart: Int): List<Pair<Event?, Long>> { val by = events.associateBy { it.id }; return eventsDone.map { d -> val e = by[d.event]; val m = e?.let { if (it.minute >= 0) it.minute else partHour[it.part] * 60 } ?: dayStart; e to if (m < dayStart) d.day - 1 else d.day } }
+    /** Days on which something here was done. */
     fun activeDays(dayStart: Int): Set<Long> {
-        val by = events.associateBy { it.id }; val went = eventsDone.map { d -> val m = by[d.event]?.let { if (it.minute >= 0) it.minute else partHour[it.part] * 60 } ?: dayStart; if (m < dayStart) d.day - 1 else d.day }
+        val went = wentOn(dayStart).map { it.second }
         return (readings.filter { if (it.seconds > 0) it.seconds >= 60 else it.pages > 0 }.map { it.day } + journal.filter { !it.empty }.map { it.day } + focus.filter { it.done }.map { it.day } + went).toSet()
     }
 }

@@ -59,6 +59,8 @@ private class Desk {
     var newWord by mutableStateOf<Word?>(null)
     /** Opened to look at a highlight or a chapter: the place he had read to stays his place until he turns a page here. */
     var moved by mutableStateOf(true)
+    /** What he pressed on the original pages, to be done here. */
+    var wish: Nav.Wish? = null
 }
 
 private enum class Open { CHAPTERS, DISPLAY, SOUNDS, SEARCH, JUMP, MORE, TOOLS }
@@ -77,7 +79,7 @@ fun TextReader(s: Screen.Text, all: Shelves, nav: Nav, today: Long, tell: Say) {
     var texts by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(version, book.text) { texts = lib.texts(s.id) }
 
-    val desk = remember { Desk().apply { moved = s.offset < 0 || !book.started } }
+    val desk = remember { Desk().apply { moved = s.offset < 0 || !book.started; wish = nav.wish; nav.wish = null } }
     // once he has read on here, coming back from another screen means the place read last, not the one it was opened at
     LaunchedEffect(desk.moved) { val i = nav.stack.indexOf(s); if (desk.moved && i >= 0 && s.offset >= 0) nav.stack[i] = s.copy(offset = -1) }
     KeepScreenOn(place.page, Voice.state.collectAsState().value?.playing != true)
@@ -169,7 +171,7 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
         val v = Voice.state.value
         if (v?.playing == true) Voice.pause() else if (v != null && v.bookId == book.id && v.page == cur.page && v.start < cur.end && v.end > cur.start) Voice.resume() else Voice.start(ctx, book.id, cur.page, cur.start)
     }
-    LaunchedEffect(Unit) { val w = nav.wish; nav.wish = null; when (w) { Nav.Wish.MARK -> marker = true; Nav.Wish.LISTEN -> listen(); null -> {} } }
+    LaunchedEffect(Unit) { val w = desk.wish; desk.wish = null; when (w) { Nav.Wish.MARK -> marker = true; Nav.Wish.LISTEN -> listen(); null -> {} } }
 
     fun touch() { if (open == Open.DISPLAY) open = null else controls = !controls }
     fun setNail(page: Int, offset: Int) { nailing = false; app.shelve { nailText(book.id, page, offset, cut.texts[page].drop(offset).take(24)) }; say("ثبّت المسمار هنا") }

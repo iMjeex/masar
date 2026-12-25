@@ -96,9 +96,9 @@ private fun WordsList(all: Shelves, of: Long?, nav: Nav, say: Say) {
 fun WordSheet(w: Word, close: () -> Unit, say: Say, onGo: (() -> Unit)? = null) {
     val app = LocalContext.current.app; var word by remember { mutableStateOf(w.word) }; var meaning by remember { mutableStateOf(w.meaning) }
     Sheet(close, "word_sheet", if (onGo == null) "مفردة جديدة" else "المفردة") {
-        Field(word, { word = it }, "الكلمة", "word_word"); Field(meaning, { meaning = it }, "معناها", "word_meaning", lines = 2)
+        val draft = LocalDraft.current; Field(word, { word = it }, "الكلمة", "word_word"); Field(meaning, { meaning = it }, "معناها", "word_meaning", lines = 2)
         MainButton("احفظ", Modifier.fillMaxWidth().testTag("word_save")) { app.shelve { dao.putWords(listOf(w.copy(word = word.trim().ifBlank { w.word }, meaning = meaning.trim()))) }; close() }
-        if (onGo != null) Column { ActionRow(Icons.BookOpen, "روح لصفحتها", Modifier.testTag("word_go")) { close(); onGo() }; ActionRow(Icons.Trash2, "احذفها", Modifier.testTag("word_delete"), danger = true) { app.shelve { dao.deleteWord(w.id) }; close(); say("انحذفت «${w.word}»", "تراجع") { app.shelve { dao.putWords(listOf(w)) } } } }
+        if (onGo != null) Column { ActionRow(Icons.BookOpen, "روح لصفحتها", Modifier.testTag("word_go")) { if (draft?.touched == true) draft.asking = true else { close(); onGo() } }; ActionRow(Icons.Trash2, "احذفها", Modifier.testTag("word_delete"), danger = true) { app.shelve { dao.deleteWord(w.id) }; close(); say("انحذفت «${w.word}»", "تراجع") { app.shelve { dao.putWords(listOf(w)) } } } }
     }
 }
 
