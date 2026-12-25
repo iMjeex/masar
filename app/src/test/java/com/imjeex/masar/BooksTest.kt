@@ -50,6 +50,11 @@ class BooksTest {
         assertEquals(listOf("وفي عام 2017، نشر", "رجع إلى القراءة"), listOf(21L, 22).map { lib.dao.highlight(it)!!.let { h -> assertEquals(h.text, new.substring(h.start, h.end)); h.text } })
         lib.dao.book(2)!!.let { assertEquals(new.indexOf("القرية"), it.nail!!.offset); assertEquals(new.indexOf("عام"), it.lastOffset) }
     }
+    /** Words are taken anew beside the ones he has; when the file gives none, he keeps his. */
+    @Test fun wordsHeHasAreNotLostWhenTheyAreTakenAnew() = runBlocking {
+        lib.folder(1).mkdirs(); lib.pdf(1).writeText("x"); lib.updateBook(1) { it.copy(text = Book.TEXT) }; val was = lib.dao.pages(1); assertTrue(was.isNotEmpty()); lib.anew(1).createNewFile(); lib.takeText(ApplicationProvider.getApplicationContext<Application>(), 1)
+        assertEquals(Book.TEXT, lib.dao.book(1)!!.text); assertEquals(was, lib.dao.pages(1)); assertFalse(lib.anew(1).exists()); assertFalse(lib.gaveUp(1).exists())
+    }
     @Test fun aHighlightThatLostItsPlaceKeepsItsWords() = runBlocking {
         lib.dao.putHighlights(listOf(Highlight(1, 1, 0, 4, 9, "كلام قديم"), Highlight(2, 1, 0, 900, 950, "كلام بعد آخر الصفحة"))); lib.replaceWord(1, "الرجل", "الشيخ")
         val hs = lib.dao.highlightsOn(1, 0).associateBy { it.id }; assertEquals("كلام قديم", hs.getValue(1).text); assertEquals("كلام بعد آخر الصفحة", hs.getValue(2).text); assertTrue(hs.getValue(2).end <= lib.dao.pageText(1, 0)!!.length)
