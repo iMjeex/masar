@@ -33,7 +33,7 @@ fun wind(x: Float, t: Float): Float {
 class Seat(val p: Plant, val x: Float, val y: Float, val size: Float)
 
 /** Draws painted plants that bend: the tip the most, the foot not at all. [dark]: what the night leaves of its colours. */
-class PlantBrush(private val art: Art, private val dark: FloatArray = floatArrayOf(.30f, .44f, .55f)) {
+class PlantBrush(private val art: Art, private val dark: FloatArray) {
     private val rows = 8
     private val mesh = FloatArray((rows + 1) * 2 * 2)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)

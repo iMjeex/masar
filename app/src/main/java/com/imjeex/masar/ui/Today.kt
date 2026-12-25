@@ -30,15 +30,18 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -129,6 +132,7 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                 } }
                 look?.let { MonthSheet(it, all, true) { look = null } }
                 HabitsCard(all, m, app, onHabits)
+                SayingCard(m.today)
                 FocusCard(all, m, app)
                 EventsCard(all, m, app, say) { onMe("week") }
                 LearnCard(all, m, onLearn)
@@ -149,15 +153,21 @@ private fun HabitsCard(all: All, m: Moment, app: App, onHabits: () -> Unit) = Ca
         CardTitle("عادات اليوم", Modifier.weight(1f))
         TextButton(onHabits, Modifier.testTag("to_habits")) { Text(if (n == 0) "أضف عادة" else "$done من $n", style = t.titleSmall, color = c.tertiary) }
     }
-    if (n == 0) Text("أول عادة تضيفها تطلع هنا، ومع كل إنجاز تزهر مدرجاتك.", Modifier.padding(16.dp, 0.dp, 16.dp, 12.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
+    if (n == 0) Text("أول عادة تضيفها تطلع هنا، ومع كل إنجاز تزهر مدرجات قريتك.", Modifier.padding(horizontal = 16.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
     Column(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
         all.habits.chunked(2).forEach { pair -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) { pair.forEach { h -> HabitTile(h, all.isDone(h, m.today), Modifier.weight(1f).fillMaxHeight()) { app.toggle(h, m.today) } }; if (pair.size == 1 && n > 1) Spacer(Modifier.weight(1f)) } }
     }
-    Spacer(Modifier.height(12.dp))
-    val share = if (n == 0) 0f else done / n.toFloat()
-    Box {
-        Terraces(share, m.light, Modifier.fillMaxWidth().height(118.dp).semantics { contentDescription = "مدرجاتك: ${(share * 100).toInt()} بالمية مزهرة" })
-        Text(when { n == 0 -> "مدرجاتي"; share >= 1f -> "مدرجاتك أزهرت كلها"; else -> "مدرجاتي" }, Modifier.padding(12.dp, 8.dp).clip(CircleShape).background(c.surfaceContainer.copy(alpha = .92f)).padding(12.dp, 3.dp).testTag("terraces"), style = t.labelMedium, color = c.onSurface)
+    Spacer(Modifier.height(16.dp))
+}
+
+/** A saying for the day. The two halves of a verse stand as they are written: one from the right, one from the left. */
+@Composable
+private fun SayingCard(day: Long) {
+    val ctx = LocalContext.current; val s = remember(day) { Sayings.of(ctx, day) }; val style = t.headlineSmall.copy(lineHeight = 34.sp, fontWeight = FontWeight.Medium)
+    Card(Modifier.fillMaxWidth().testTag("saying").semantics(mergeDescendants = true) {}) {
+        if (s.halves.size == 1) Text(s.halves[0], Modifier.fillMaxWidth(), style = style, textAlign = TextAlign.Center)
+        else { Text(s.halves[0], Modifier.fillMaxWidth(), style = style); Text(s.halves[1], Modifier.fillMaxWidth(), style = style, textAlign = TextAlign.End) }
+        Text("${s.by}، ${s.book}", Modifier.fillMaxWidth().padding(top = 8.dp), style = t.bodySmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 

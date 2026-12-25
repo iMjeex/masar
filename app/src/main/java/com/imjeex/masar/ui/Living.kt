@@ -91,37 +91,6 @@ fun VillageScene(light: Light, modifier: Modifier = Modifier, share: Float = 1f,
     }
 }
 
-/** Where each plant stands on the terraces, in the order they come up. The picture is 1000 wide. */
-private val seats = listOf(
-    Seat(Plant.SHORT, 640f, 268f, .55f), Seat(Plant.DAISY, 300f, 300f, .58f), Seat(Plant.PINK, 780f, 250f, .55f), Seat(Plant.GRASS, 150f, 320f, .60f), Seat(Plant.PEACH, 500f, 316f, .66f),
-    Seat(Plant.SMALL, 300f, 150f, .46f), Seat(Plant.LAVENDER, 660f, 330f, .60f), Seat(Plant.WHEAT, 400f, 222f, .50f), Seat(Plant.PINK, 60f, 335f, .60f), Seat(Plant.DAISY, 860f, 322f, .62f),
-    Seat(Plant.SLIM, 90f, 212f, .52f), Seat(Plant.PEACH, 235f, 232f, .50f), Seat(Plant.LAVENDER, 560f, 196f, .44f), Seat(Plant.SIDR, 955f, 338f, .80f),
-)
-
-/** "مدرجاتي": they turn green and flower as the day's habits are done. [share] 0..1. */
-@Composable
-fun Terraces(share: Float, light: Light, modifier: Modifier = Modifier) {
-    val art = rememberArt(); val brush = remember(art) { art?.let { PlantBrush(it) } }; val life = life()
-    val grown by animateFloatAsState(share * seats.size, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessVeryLow), label = "grown")
-    val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }; val order = remember { seats.withIndex().sortedBy { it.value.y } }
-    Canvas(modifier.then(life.modifier)) {
-        val a = art ?: return@Canvas; val b = brush ?: return@Canvas; val now = life.now()
-        drawIntoCanvas { cc ->
-            val c = cc.nativeCanvas; val s = size.width / 1000f; val r = RectF(0f, size.height - size.width * a.terraceDay.height / a.terraceDay.width, size.width, size.height)
-            c.save(); c.clipRect(0f, 0f, size.width, size.height); if (r.top > 0) r.top = 0f
-            fun land(p: android.graphics.Bitmap, alpha: Float) { paint.alpha = (alpha * 255).toInt(); c.drawBitmap(p, null, r, paint) }
-            land(if (light.rain > 0) a.terraceRain else a.terraceDay, 1f); if (light.night > 0) land(a.terraceNight, light.night)
-            // the picture's foot is the card's foot
-            c.translate(0f, size.height - 340f * s); c.scale(s, s); b.light(light)
-            for ((i, p) in order) {
-                val g = (grown - i).coerceIn(0f, 1f); if (g <= 0f) continue
-                b.draw(c, p.p, p.x, p.y, p.size * (.25f + .75f * g), wind(p.x + 300, now), now)
-            }
-            c.restore()
-        }
-    }
-}
-
 /** The candle of a learning session. When it is lit the flame leans and trembles by itself. */
 @Composable
 fun Candle(lit: Boolean, modifier: Modifier = Modifier, seed: Float = 0f, flame: Boolean = true) {

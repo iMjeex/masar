@@ -86,6 +86,16 @@ class LifeScreensTest {
     }
     @Test fun aTimeThatHasPassed() { lived(); open("2027-01-05T22:00:00", "week"); tap("cell_2_1"); type("event_title", "مكالمة"); tapDown("event_time"); tap("time_ok"); text("event_says", "هالوقت راح، وما فيه تذكير له."); shot("e9_passed"); tapDown("event_tomorrow"); text("event_says", "أذكّرك قبله بنص ساعة، ثم 20 دقيقة، ثم 10، ثم دقيقة."); tapDown("event_save"); gone("event_sheet"); until("tomorrow") { l -> l.events.last().day == day("2027-01-06") } }
     @Test fun afterMidnight() { lived(); open("2027-01-06T01:00:00"); see("today"); rule.onNodeWithTag("events").performScrollTo(); shot("f4_midnight"); tapDown("did_موعد أسنان"); until("the evening, done after midnight") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone } }
+    private fun saying(i: Int, name: String) { if (::scene.isInitialized) scene.close(); open(LocalDate.of(2027, 1, 1).plusDays(i.toLong()).toString() + "T16:20:00"); see("saying"); rule.onNodeWithTag("saying").performScrollTo(); shot(name) }
+    @Test fun aSayingForEachDay() {
+        val all = Sayings.all(app); val first = day("2027-01-01"); val letters = Regex("[\u0621-\u0652 ،.:؟!]+")
+        assertEquals("one for each day of the year", 365, all.size); assertEquals("none comes twice in a year", 365, (0L..364L).map { Sayings.of(app, first + it).halves }.toSet().size); assertEquals(Sayings.of(app, first), Sayings.of(app, first + 365)); Sayings.of(app, first - 7)
+        all.forEach { s -> val w = s.halves.joinToString(" "); assertTrue(w, s.halves.size <= 2 && w.length in 8..140 && s.by.length in 3..40 && s.book.length in 3..40 && (s.halves + s.by + s.book).all { it == it.trim() && letters.matches(it) }) }
+        all.zipWithNext().forEach { (a, b) -> assertTrue("${a.by} two days running", a.by != b.by) }
+        saying(0, "s0_first"); saying(all.indices.maxBy { all[it].halves.sumOf { h -> h.length } }, "s1_long"); saying(all.indices.filter { all[it].halves.size == 2 }.maxBy { all[it].halves.maxOf { h -> h.length } }, "s2_verse"); saying(all.indices.minBy { all[it].halves[0].length }, "s3_short")
+    }
+    @Test @Config(fontScale = 1.5f) fun aSayingInBigLetters() { val all = Sayings.all(app); saying(all.indices.maxBy { all[it].halves.sumOf { h -> h.length } }, "s4_big"); saying(all.indices.filter { all[it].halves.size == 2 }.maxBy { all[it].halves.maxOf { h -> h.length } }, "s5_big_verse") }
+    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun aSayingOnASmallPhone() { val all = Sayings.all(app); saying(all.indices.maxBy { all[it].halves.sumOf { h -> h.length } }, "s6_small"); saying(all.indices.filter { all[it].halves.size == 2 }.maxBy { all[it].halves.maxOf { h -> h.length } }, "s7_small_verse") }
     @Test fun aReminderSaysItsName() {
         lived(); open("2027-01-05T18:00:00"); val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); 
         fun last() = nm.allNotifications.last()
