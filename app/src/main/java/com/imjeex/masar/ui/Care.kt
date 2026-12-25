@@ -101,7 +101,7 @@ private fun Breath() = Card(Modifier.fillMaxWidth()) {
         }
     }
     if (going) {
-        Text(if (!hof) "باقي ${Days.span(minutes * 60 - spent)}" else when (air) { Air.IN, Air.OUT -> "النفس $breath من $DEEP_BREATHS"; Air.EMPTY -> "على راحتك، ولا تضغط على نفسك"; else -> "باقي حبسة $HOLD_FULL ثانية وتكمل الجولة" }, Modifier.fillMaxWidth().testTag("breath_says"), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(if (!hof) "باقي ${Days.span(minutes * 60 - spent)}" else when (air) { Air.IN, Air.OUT -> "النفس $breath من $DEEP_BREATHS"; Air.EMPTY -> "على راحتك، ولا تضغط على نفسك"; Air.DEEP -> "عبّ صدرك هوا"; Air.HELD -> "احبسه لين يخلص العداد"; Air.LET -> "طلّعه بهدوء" }, Modifier.fillMaxWidth().testTag("breath_says"), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
         if (air == Air.EMPTY) MainButton("باخذ نفس", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_need")) { need = true }
         QuietButton("وقّف", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_stop")) { going = false }
     } else {
