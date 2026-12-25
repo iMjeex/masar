@@ -127,7 +127,7 @@ class BookScreensTest {
         open(); tap("read_now"); see("text_pager"); see("page_label")
         repeat(4) { rule.onNodeWithTag("text_pager").performTouchInput { swipeRight(startX = width * .15f, endX = width * .9f) }; rule.waitForIdle(); Thread.sleep(400); rule.waitForIdle(); see("page_label") }; shot("b50_turned")
         rule.onNodeWithTag("text_pager").performTouchInput { click(center.copy(y = height * .4f)) }; gone("page_label"); back(); see("books"); Thread.sleep(600); val b = runBlocking { app.library.dao.book(1)!! }
-        assertTrue("went on from page 18, now ${b.page}", b.lastPage > 17); assertEquals(oneLine(pages[b.lastPage].drop(b.lastOffset).take(90)), b.lastSnippet); assertTrue("today's reading is written down", app.all.value.life.readings.any { it.book == 1L && it.day == LocalDate.parse("2027-01-05").toEpochDay() })
+        assertTrue("went on from page 18, now ${b.page}", b.lastPage > 17); assertEquals(oneLine(pages[b.lastPage].drop(b.lastOffset).take(90)), oneLine(b.lastSnippet)); assertTrue("today's reading is written down", app.all.value.life.readings.any { it.book == 1L && it.day == LocalDate.parse("2027-01-05").toEpochDay() })
         shot("b50b_back"); see("page_ضوء على الرف"); rule.onNodeWithTag("page_ضوء على الرف", true).assertTextContains("صفحة ${b.page} من 40")
     }
 
@@ -151,7 +151,10 @@ class BookScreensTest {
     /** The nail stands on page 18 and he read on to page 31: both are named, and looking at the nail loses nothing. */
     @Test fun theNailAndTheLastPageAreTwoPlaces() {
         open(); runBlocking { app.library.dao.setPlace(1, now, 30, 0, "كلمة") }; until("read on") { it.library.book(1)!!.page == 31 }; rule.onNodeWithText("أكمل من المسمار، صفحة 18").assertExists(); shot("b57_apart_shelves"); tap("now_ضوء على الرف"); see("read_last"); Thread.sleep(900); shot("b58_apart")
-        tapDown("read"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); Thread.sleep(700); back(); see("book_page"); assertEquals(31, book(1).page); tapDown("read_last"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 31 من 40")
+        tapDown("read"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); Thread.sleep(700); back(); see("book_page"); assertEquals(31, book(1).page)
+        // a visit to another screen brings him back to the page he was looking at, and a leap inside the book offers the way back
+        tapDown("read"); see("page_label"); tap("reader_more"); tap("to_marks"); see("kept"); back(); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); tap("reader_more"); tap("jump_btn"); type("jump_field", "7"); tapDown("jump_go"); rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة 7 من 40").fetchSemanticsNodes().isNotEmpty() }; shot("b59b_leap"); rule.onNodeWithText("ارجع").performClick(); rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة 18 من 40").fetchSemanticsNodes().isNotEmpty() }
+        runBlocking { app.library.dao.setPlace(1, now, 30, 0, "كلمة") }; back(); see("book_page"); runBlocking { Thread.sleep(500); app.library.dao.setPlace(1, now, 30, 0, "كلمة") }; until("page 31") { it.library.book(1)!!.page == 31 }; tapDown("read_last"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 31 من 40")
         // the nail is taken out by a wrong touch, and comes back
         back(); see("book_page"); tapDown("read"); see("page_label"); tap("pin_btn"); until("out") { it.library.book(1)!!.nail == null }; shot("b59_undo"); rule.onNodeWithText("تراجع").performClick(); until("back") { it.library.book(1)!!.nail != null }
     }

@@ -71,7 +71,7 @@ fun App.bringIn(uris: List<Uri>, shelf: Long = 0, waiting: Book? = null, tell: (
     val new = got.filterIsInstance<Added.New>().map { it.book }; val old = got.filterIsInstance<Added.Already>(); val had = old.map { it.book }; val bad = got.filterIsInstance<Added.Failed>()
     tell(listOfNotNull(
         when { new.size == 1 -> if (waiting != null) "وصل ملف «${new[0].title}»" else "انضاف «${new[0].title}»"; new.isNotEmpty() -> "انضافت ${booksCount(new.size)}"; else -> null },
-        when { had.size == 1 -> old[0].let { x -> if (x.back) "رجع ملف «${x.book.title}»، وكل اللي حفظته عليه" else "«${x.book.title}» عندك من قبل" + if (x.moved) "، ونقلته لهالرف" else "" }; had.isNotEmpty() -> "${booksCount(had.size)} عندك من قبل"; else -> null },
+        when { had.size == 1 -> old[0].let { x -> if (x.back) "رجع ملف «${x.book.title}»، وكل اللي حفظته عليه" else "«${x.book.title}» عندك من قبل" + if (x.moved) "، ونقلته لهالرف" else "" }; had.isNotEmpty() -> old.count { it.back }.let { n -> listOfNotNull(if (n > 0) "رجعت ملفات ${booksCount(n)}" else null, if (n < had.size) "${booksCount(had.size - n)} عندك من قبل" else null).joinToString("، و") }; else -> null },
         bad.firstOrNull()?.let { if (uris.size == 1) "ما انضاف. ${it.why}" else when (bad.size) { 1 -> "ملف ما انضاف"; 2 -> "ملفين ما انضافوا"; else -> "${bad.size} ملفات ما انضافت" } + ". ${it.why}" },
     ).joinToString("\n"))
     // shown in one language only, a book in the other one would seem lost

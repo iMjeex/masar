@@ -58,7 +58,7 @@ private class Desk {
     var noting by mutableStateOf<Highlight?>(null)      // a note being written on words not highlighted yet
     var newWord by mutableStateOf<Word?>(null)
     /** Opened to look at a highlight or a chapter: the place he had read to stays his place until he turns a page here. */
-    var moved = true
+    var moved by mutableStateOf(true)
 }
 
 private enum class Open { CHAPTERS, DISPLAY, SOUNDS, SEARCH, JUMP, MORE, TOOLS }
@@ -74,12 +74,12 @@ fun TextReader(s: Screen.Text, all: Shelves, nav: Nav, today: Long, tell: Say) {
 
     var version by remember { mutableIntStateOf(0) }
     var place by remember { mutableStateOf(if (s.offset < 0) Place(book.lastPage, book.lastOffset) else Place(s.page, s.offset)) }
-    // coming back here from another screen means the place read last, not the one it was opened at
-    LaunchedEffect(Unit) { val i = nav.stack.indexOf(s); if (i >= 0 && s.offset >= 0) nav.stack[i] = s.copy(offset = -1) }
     var texts by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(version, book.text) { texts = lib.texts(s.id) }
 
     val desk = remember { Desk().apply { moved = s.offset < 0 || !book.started } }
+    // once he has read on here, coming back from another screen means the place read last, not the one it was opened at
+    LaunchedEffect(desk.moved) { val i = nav.stack.indexOf(s); if (desk.moved && i >= 0 && s.offset >= 0) nav.stack[i] = s.copy(offset = -1) }
     KeepScreenOn(place.page, Voice.state.collectAsState().value?.playing != true)
     ReaderAudio(s.id)
     val pageColor = Color(p.pageColor); val ink = Color(p.textColor)
@@ -129,9 +129,11 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
     val cur = list[(slide ?: pager.currentPage).coerceIn(0, list.lastIndex)]
     val nailHere = book.nail?.let { it.inText && cur.holds(it.page, it.offset) } == true
     fun goTo(page: Int, offset: Int) { scope.launch { pager.scrollToPage(list.at(page, offset)) } }
+    /** Far from where he reads: the way back is offered with it. */
+    fun leap(page: Int, offset: Int) { val from = here; goTo(page, offset); if (page != from.page) tell("رحت لصفحة ${page + 1}", "ارجع") { goTo(from.page, from.offset) } }
 
     // ---------- where the reader is
-    fun save() { if (!desk.moved) return; val at = here; app.shelve { dao.setPlace(book.id, com.imjeex.masar.logic.Clock.now(), at.page, at.offset, oneLine(cut.texts.getOrElse(at.page) { "" }.drop(at.offset).take(90))) } }
+    fun save() { if (!desk.moved) return; val at = here; app.shelve { dao.setPlace(book.id, com.imjeex.masar.logic.Clock.now(), at.page, at.offset, cut.texts.getOrElse(at.page) { "" }.drop(at.offset).take(90).replace('\n', ' ')) } }
     LaunchedEffect(pager) {
         snapshotFlow { pager.currentPage }.collect { i ->
             val c = list[i.coerceIn(0, list.lastIndex)]
@@ -230,7 +232,7 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
         if ("marker" !in hidden) ToolIcon(Icons.Highlighter, "قلم التظليل", false, "marker_btn") { marker = true }
         ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { open = Open.MORE }
     }
-    ReaderBottom(quiet, cur.page, book.pages, slide ?: pager.currentPage, list.size, !ltr, { slide = it }, { slide?.let { i -> scope.launch { pager.scrollToPage(i); slide = null } } }, above = { ListenBar(p, chapters.orEmpty()); if (cur.page >= book.pages - 1) FinishedIt(book, today, ::say) }) {
+    ReaderBottom(quiet, cur.page, book.pages, slide ?: pager.currentPage, list.size, !ltr, { slide = it }, { slide?.let { i -> list[i.coerceIn(0, list.lastIndex)].let { x -> leap(x.page, x.start) }; slide = null } }, above = { ListenBar(p, chapters.orEmpty()); if (cur.page >= book.pages - 1) FinishedIt(book, today, ::say) }) {
         if ("chapters" !in hidden) Tool(Icons.List, "الفصول", "tool_btn_chapters") { open = Open.CHAPTERS }
         if ("font" !in hidden) Tool(Icons.ALargeSmall, "الخط", "font_btn") { open = Open.DISPLAY }
         if ("listen" !in hidden) Tool(Icons.Headphones, "استماع", "tool_btn_listen", speaking?.playing == true) {
@@ -250,14 +252,14 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
 
     val close = { open = null }
     when (open) {
-        Open.CHAPTERS -> ChaptersSheet(book, chapters, cur.page, (cur.end - 1).coerceAtLeast(cur.start), close) { ch -> close(); goTo(ch.page, ch.offset) }
+        Open.CHAPTERS -> ChaptersSheet(book, chapters, cur.page, (cur.end - 1).coerceAtLeast(cur.start), close) { ch -> close(); leap(ch.page, ch.offset) }
         Open.SOUNDS -> SoundsSheet(p, close)
-        Open.SEARCH -> SearchSheet(book.id, cut.texts, close, { page, off -> close(); goTo(page, off) }, onTextChanged)
-        Open.JUMP -> JumpDialog(book.pages, close) { page -> close(); goTo(page, 0) }
+        Open.SEARCH -> SearchSheet(book.id, cut.texts, close, { page, off -> close(); leap(page, off) }, onTextChanged)
+        Open.JUMP -> JumpDialog(book.pages, close) { page -> close(); leap(page, 0) }
         Open.TOOLS -> ToolsSheet(p, close)
         Open.MORE -> Sheet(close, "more_sheet", book.title) { Column {
             book.nail?.let { n ->
-                ActionRow(Icons.Pin, "روح للمسمار", Modifier.testTag("goto_pin"), sub = "صفحة ${n.page + 1}") { close(); goTo(n.page, if (n.inText) n.offset else 0) }
+                ActionRow(Icons.Pin, "روح للمسمار", Modifier.testTag("goto_pin"), sub = "صفحة ${n.page + 1}") { close(); leap(n.page, if (n.inText) n.offset else 0) }
                 ActionRow(Icons.PinOff, "شيل المسمار", Modifier.testTag("remove_pin")) { close(); pullNail() }
             }
             if ("jump" !in hidden) ActionRow(Icons.Hash, "روح لصفحة", Modifier.testTag("jump_btn")) { open = Open.JUMP }

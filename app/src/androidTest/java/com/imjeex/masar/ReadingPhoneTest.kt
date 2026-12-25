@@ -75,7 +75,7 @@ class ReadingPhoneTest {
         page(b.id) {
             see("pictures"); tap("book3d"); see("pdf_page_0"); rest(900); shot("30_pictures"); tap("pin_btn"); see("nail_cancel"); rule.onNodeWithTag("pdf_pager").performTouchInput { click(Offset(width / 2f, height * .4f)) }; until("a nail") { book(b.id).nail != null }; assertTrue("at ${book(b.id).nail}", book(b.id).nail!!.fraction in .15f..(.5f))
             rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1200); shot("31_zoomed"); rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(900)
-            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; until("page 2") { book(b.id).page == 2 }; see("finished"); shot("32_last"); tap("finished"); until("done") { book(b.id).state == Book.DONE }; ui.pressBack(); see("book_page"); rest(1000); rule.onNodeWithTag("delete_book").performScrollTo(); rest(600); tap("delete_book"); see("yes"); rest(800); shot("33_ask")
+            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; until("page 2") { book(b.id).page == 2 }; see("finished"); shot("32_last"); tap("finished"); until("done") { book(b.id).state == Book.DONE }; ui.pressBack(); see("book_page"); rest(6000); /* the message goes */ rule.onNodeWithTag("delete_book").performScrollTo(); rest(600); tap("delete_book"); see("yes"); rest(800); shot("33_ask")
         }
     }
 
@@ -85,6 +85,8 @@ class ReadingPhoneTest {
         page(b.id) {
             tap("read"); see("text_pager"); Ambient.play(ctx, "rain"); tap("tool_btn_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; assertNull(Voice.problem.value); assertEquals("ammar", Voice.state.value!!.voice); shot("40_voice")
             val first = Voice.state.value!!.start; until("the next sentence", 120) { Voice.state.value?.let { it.start > first || it.page > 4 } == true }; assertEquals("rain", Ambient.playing.value)
+            val before = runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds }; ui.pressHome(); until("counted while away", 120) { runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds } > before + 8 }; assertEquals("reads on", true, Voice.state.value?.playing)
+            ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); rest(1500); see("listen_sleep")
             tap("listen_sleep"); see("sleep_sheet"); shot("41_sleep"); ui.pressBack(); rest(500); Voice.sleepAfter(0); until("the time is over") { Voice.state.value?.playing == false }; assertNull("the rain too", Ambient.playing.value); Voice.stop()
         }
     }

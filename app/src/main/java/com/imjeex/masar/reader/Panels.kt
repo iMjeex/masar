@@ -328,8 +328,8 @@ fun ReaderAudio(bookId: Long) {
             if (e == Lifecycle.Event.ON_START) Ambient.resume()
         }
         owner.lifecycle.addObserver(o)
-        // from the text to the original pages both are there for a moment: the voice stops, the sound goes on
-        playing++; onDispose { owner.lifecycle.removeObserver(o); if (--playing == 0) Ambient.stop(); Voice.stop(); Voice.problem.value = null }
+        // from the text to the original pages both are there for a moment: only the last one to leave ends the sounds
+        playing++; onDispose { owner.lifecycle.removeObserver(o); if (--playing == 0) { Ambient.stop(); Voice.stop(); Voice.problem.value = null } }
     }
 }
 private var playing = 0

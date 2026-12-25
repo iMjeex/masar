@@ -152,7 +152,12 @@ class App : Application() {
 
     // ---------------------------------------------------------------- backup
     suspend fun backup(): String = writing.withLock { Backup.write(BackupData(dao.habitList(), dao.doneList(), dao.sessionList(), dao.moodList(), dao.settingList(), moneyNow(), lifeNow(), dao.courseList())) }
-    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0, summed = Clock.now(), since = Clock.now(), later = emptyList(), turn = 0).rows() + ReadPrefs.of(b.settings).rows() + b.settings.filter { it.name.startsWith(Library.FIXES) })); dao.bookList().forEach { library.anchor(it.id) }; takeTexts(); ring(null); settle(); freshen(); remind(); ringEvents() }
+    suspend fun restore(b: BackupData) = writing.withLock {
+        val had = dao.settingList().filter { it.name.startsWith(Library.FIXES) }.toSet(); val come = b.settings.filter { it.name.startsWith(Library.FIXES) }.toSet()
+        db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0, summed = Clock.now(), since = Clock.now(), later = emptyList(), turn = 0).rows() + ReadPrefs.of(b.settings).rows() + come))
+        // words were corrected since, or not yet: such a book's text is taken out of its file anew, with the corrections of the backup
+        ((had - come) + (come - had)).mapNotNull { it.name.removePrefix(Library.FIXES).toLongOrNull() }.toSet().forEach { library.dao.dropPages(it) }
+        dao.bookList().forEach { library.anchor(it.id) }; takeTexts(); ring(null); settle(); freshen(); remind(); ringEvents() }
 
     companion object { private const val CHANNEL = "session" }
 }
