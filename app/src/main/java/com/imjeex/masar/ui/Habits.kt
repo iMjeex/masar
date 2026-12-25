@@ -31,28 +31,24 @@ val suggestions = listOf("أذكار" to "sparkles", "قراءة" to "book", "م
 fun HabitsScreen(all: All, m: Moment, app: App, back: () -> Unit, say: (String, String?, () -> Unit) -> Unit) {
     var editing by remember { mutableStateOf<Habit?>(null) }; var adding by rememberSaveable { mutableStateOf(false) }; val feel = LocalHapticFeedback.current
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("habits"), Arrangement.spacedBy(GAP)) {
-        PageTitle("العادات", if (all.habits.isEmpty()) "ابدأ بعادة أو ثنتين، والباقي يجي" else "هذي آخر 7 أيام، وعدّك ما يتصفّر. فاتك تسجّل يوم؟ اضغط دائرته", back)
+        PageTitle("العادات", if (all.habits.isEmpty()) "ابدأ بعادة أو ثنتين، والباقي يجي" else "علّم اللي سويته اليوم. واللي سويته قبل تلقاه في اليوميات", back)
         all.habits.forEach { h ->
             Card(Modifier.fillMaxWidth(), pad = 0) {
                 Row(Modifier.padding(start = 14.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(c.tertiaryContainer), Alignment.Center) { Icon(habitIcon(h.icon), null, Modifier.size(20.dp), tint = c.onTertiaryContainer) }
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(h.name, style = t.titleMedium); Text(all.daysOf(h).let { if (it == 0) "ابدأها اليوم" else "أنجزتها ${days(it)}" + (stationNext(it)?.let { n -> "، والمحطة\u00A0الجاية\u00A0$n\u00A0يوم" } ?: "") }, Modifier.testTag("days_${h.id}"), style = t.bodySmall, color = c.onSurfaceVariant) }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(h.name, style = t.titleMedium); Text(all.daysOf(h).let { if (it == 0) "ابدأها اليوم" else "أنجزتها ${days(it)}" + (stationNext(it)?.let { n -> "، وباقي ${days(n - it)} على ميداليتك الجاية" } ?: "، وأخذت كل ميدالياتها") }, Modifier.testTag("days_${h.id}"), style = t.bodySmall, color = c.onSurfaceVariant) }
                     IconButton({ editing = h }, Modifier.testTag("edit_${h.id}")) { Icon(Icons.Pencil, "عدّل ${h.name}", Modifier.size(19.dp), tint = c.onSurfaceVariant) }
                 }
-                Row(Modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 8.dp)) {
-                    for (d in m.today - 6..m.today) {
-                        val on = all.isDone(h, d); val name = if (d == m.today) "اليوم" else Days.weekday(d)
-                        Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).toggleable(on, role = Role.Checkbox) { if (it) feel.performHapticFeedback(HapticFeedbackType.Confirm); app.toggle(h, d) }.padding(vertical = 6.dp).testTag("day_${h.id}_${m.today - d}").semantics { contentDescription = "${h.name}، $name" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (d == m.today) "اليوم" else Days.letter(d), style = t.labelSmall, color = if (d == m.today) c.tertiary else c.onSurfaceVariant); Spacer(Modifier.height(4.dp)); Tick(on, 28)
-                        }
-                    }
+                val on = all.isDone(h, m.today)
+                Row(Modifier.fillMaxWidth().padding(8.dp).heightIn(min = 52.dp).clip(MaterialTheme.shapes.medium).background(if (on) c.tertiaryContainer else c.surfaceContainerHigh).toggleable(on, role = Role.Checkbox) { if (it) feel.performHapticFeedback(HapticFeedbackType.Confirm); app.toggle(h, m.today) }.padding(horizontal = 14.dp).testTag("done_${h.id}").semantics { contentDescription = h.name }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Tick(on); Text(if (on) "سويتها اليوم" else "سويتها اليوم؟ اضغط هنا", style = t.titleSmall, color = if (on) c.onTertiaryContainer else c.onSurface)
                 }
             }
         }
         QuietButton("أضف عادة", Modifier.fillMaxWidth().testTag("add_habit"), Icons.Plus) { adding = true }
     }
     if (adding || editing != null) HabitSheet(editing, all, { adding = false; editing = null }, { h ->
-        app.hideHabit(h, true); say("انحذفت عادة «${h.name}»، ونقاطها باقية لك", "تراجع") { app.hideHabit(h, false) }
+        app.hideHabit(h, true); say("انحذفت عادة «${h.name}»، وأيامها باقية لك لو رجّعتها", "تراجع") { app.hideHabit(h, false) }
     }) { name, icon -> app.saveHabit(editing, name, icon) }
 }
 
@@ -67,7 +63,7 @@ private fun HabitSheet(h: Habit?, all: All, onDismiss: () -> Unit, onRemove: (Ha
         }
         Text("رمزها", style = t.titleSmall, color = c.onSurfaceVariant)
         FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), maxItemsInEachRow = 6) {
-            habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
+            habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton, onClick = LocalDraft.current.touching { icon = k }).semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
             repeat((6 - habitIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) }
         }
         MainButton(if (h == null) "أضفها" else "احفظ", Modifier.fillMaxWidth().testTag("habit_save"), enabled = name.isNotBlank()) { if (!saved) { saved = true; onSave(name.trim(), icon); onDismiss() } }

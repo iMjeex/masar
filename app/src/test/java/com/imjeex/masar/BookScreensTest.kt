@@ -177,9 +177,24 @@ class BookScreensTest {
         tap("listen_sleep"); tap("sleep_chapter"); gone("sleep_sheet"); assertEquals(24, Voice.sleep.value!!.page); tap("listen_sleep"); tap("sleep_off"); gone("sleep_sheet"); assertNull(Voice.sleep.value)
     }
 
+    /** The voice begins where he reads now, not where it was heard last; and from the original pages both are one touch away. */
+    @Test fun theVoiceBeginsWhereHeReads() {
+        open(); tap("read_now"); see("page_label")
+        fun at() = Voice.state.value!!.page + 1
+        fun page(n: Int) = rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة $n من 40").fetchSemanticsNodes().isNotEmpty() }
+        fun go(n: Int) { tap("reader_more"); tap("jump_btn"); type("jump_field", "$n"); tapDown("jump_go"); page(n) }
+        Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("listen_bar"); go(20); tap("listen_toggle"); rule.waitUntil(5000) { Voice.state.value != null }; assertEquals("he read on to page 20", 20, at())
+        Voice.stop(); rule.waitForIdle(); go(22); tap("to_pdf"); see("pdf_listen"); shot("b66_original_tools"); tap("pdf_listen"); see("page_label"); page(22); rule.waitUntil(5000) { Voice.state.value != null }; assertEquals("the same page, and it reads", 22, at()); Voice.stop(); rule.waitForIdle()
+        tap("to_pdf"); see("pdf_mark"); tap("pdf_mark"); see("marker_done"); shot("b67_marking"); tap("marker_done")
+    }
+    /** A book he has finished says so, and nothing on its page says that he stopped in the middle. */
+    @Test fun finishedMeansFinished() {
+        open(); tap("now_ضوء على الرف"); see("book_page"); tapDown("set_${Book.DONE}"); until("done") { it.library.book(1)!!.state == Book.DONE }; rule.onNodeWithTag("book_where").assertTextEquals("قريته كامل"); listOf("book_stop", "book_nail", "read_last").forEach { assertTrue(it, rule.onAllNodesWithTag(it, true).fetchSemanticsNodes().isEmpty()) }
+        assertTrue(rule.onAllNodes(hasText("باقي", substring = true), true).fetchSemanticsNodes().isEmpty()); shot("b68_finished"); rule.onNodeWithText("اقراه من جديد").assertExists()
+    }
     /** A book of pictures, one that waits for its file, and one that goes. */
     @Test fun otherBooks() {
-        open(); down("shelf_none"); tap("book_كتاب كتبته بيدي"); see("choose_file"); Thread.sleep(900); shot("b60_waits"); back(); rule.onNodeWithTag("books").performScrollToIndex(0); down("shelf_تطوير الذات"); tap("book_عادات صغيرة تكبر مع الأيام والسنين"); see("pictures"); Thread.sleep(900); shot("b61_pictures"); assertEquals(38, book(2).percent)
+        open(); down("shelf_none"); tap("book_كتاب كتبته بيدي"); see("choose_file"); Thread.sleep(900); shot("b60_waits"); back(); rule.onNodeWithTag("books").performScrollToIndex(0); down("shelf_تطوير الذات"); tap("book_عادات صغيرة تكبر مع الأيام والسنين"); see("pictures"); Thread.sleep(900); shot("b61_pictures");  assertEquals(38, book(2).percent)
         tapDown("set_${Book.DONE}"); until("done") { it.library.book(2)!!.state == Book.DONE }; tapDown("done_day"); shot("b62_day"); scene.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle(); tapDown("delete_book"); shot("b63_delete"); tap("yes"); until("gone") { it.library.book(2) == null }; see("books"); assertTrue("its days stay", app.all.value.life.readings.any { it.book == 2L })
     }
 

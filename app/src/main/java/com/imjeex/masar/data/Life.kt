@@ -29,7 +29,6 @@ data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val
     val order get() = if (minute >= 0) minute * 2 + 1 else partStart(part) * 2
     companion object { const val WEEK = 0; const val DAY = 1; const val MONTH = 2 }
 }
-val partNames = listOf("صباح", "ظهر", "مساء")
 /** The hour a part stands for when none is given. */
 val partHour = listOf(9, 15, 20)
 fun partStart(part: Int) = listOf(0, 12 * 60, 18 * 60)[part]

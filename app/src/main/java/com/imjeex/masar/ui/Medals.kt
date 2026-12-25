@@ -132,8 +132,8 @@ fun MedalsPage(all: All, back: () -> Unit) {
         if (all.habits.isNotEmpty()) Card(Modifier.fillMaxWidth().testTag("habit_medals")) {
             CardTitle("محطات عاداتك"); Text("لكل عادة 3 محطات: 7 أيام، ثم 30، ثم 66", style = t.bodyMedium, color = c.onSurfaceVariant)
             Row3(all.habits.map { h -> val n = all.daysOf(h); val at = stationAt(n); val next = stationNext(n)
-                Triple(Told(habitIcon(h.icon), if (at > 0) 1f else n / stations[0].toFloat(), stationColor(at), h.name, "العادة ما تثبت في أسبوع. في الدراسات، نص الناس تقريباً ثبتت عندهم في 59 إلى 66 يوم والباقي احتاجوا أكثر، عشان كذا آخر محطة 66. واليوم اللي يفوتك ما ينقص منها شي.",
-                    if (next == null) "أنجزتها ${days(n)}، ووصلت آخر محطة" else (if (at > 0) "وصلت محطة ${days(at)}. " else "") + "باقي ${days(next - n)} على محطة $next"), if (next == null) days(n) else "$n من $next", "medal_habit_${h.name}") })
+                Triple(Told(habitIcon(h.icon), if (at > 0) 1f else n / stations[0].toFloat(), stationColor(at), h.name, "العادة ما تثبت في أسبوع. في الدراسات، نص الناس تقريباً ثبتت عندهم في 59 إلى 66 يوم والباقي احتاجوا أكثر، عشان كذا آخر ميدالية 66. واليوم اللي يفوتك ما ينقص منها شي.",
+                    if (next == null) "أنجزتها ${days(n)}، ووصلت آخر ميدالية" else (if (at > 0) "وصلت ميدالية ${days(at)}. " else "") + "باقي ${days(next - n)} على ميدالية $next"), if (next == null) days(n) else "$n من $next", "medal_habit_${h.name}") })
         }
         Card(Modifier.fillMaxWidth().testTag("badges")) {
             CardTitle("ميداليات إنجازك"); Text("${l.count { it.got }} من ${l.size}، محسوبة من أول ما بديت", style = t.bodyMedium, color = c.onSurfaceVariant)
@@ -157,7 +157,7 @@ private fun prizes(all: All): List<Prize> =
     all.courses.filter { it.finished }.map { Prize("of:${it.id}", "خلصت ${it.name}", record(it, all) + gift(it, all.courses, all.sessions).let { n -> if (n > 0) ".\nوانضاف لشجرتك ${fullDays(n)}." else "." }, habitIcon(it.icon), ribbon(it, all), true) } +
         all.grove.done.mapIndexed { i, _ -> Prize("tree:$i", "اكتملت شجرتك", "${fullDays(shapeDays.last())} من التعلّم صارت عرعرة معمّرة، وانزرعت جنبها بذرة جديدة.", null, 0, true) } +
         // the furthest station he has come to, and none behind one he has seen
-        all.habits.mapNotNull { h -> val s = stationAt(all.daysOf(h)); if (s == 0 || stations.any { it > s && "habit:${h.id}:$it" in all.prefs.medals.orEmpty() }) null else Prize("habit:${h.id}:$s", "${h.name}، ${days(s)}", when (s) { 7 -> "كملت معها أول 7 أيام. عدّك يكمّل وما يتصفّر، والمحطة الجاية 30 يوم."; 30 -> "كملت معها 30 يوم. باقي محطة وحدة، عند 66."; else -> "وصلت آخر محطة. نص الناس تقريباً تثبت عندهم العادة حول هالوقت، وكمّل عليها لين تصير منك." }, habitIcon(h.icon), stationColor(s), s == stations.last()) } +
+        all.habits.mapNotNull { h -> val s = stationAt(all.daysOf(h)); if (s == 0 || stations.any { it > s && "habit:${h.id}:$it" in all.prefs.medals.orEmpty() }) null else Prize("habit:${h.id}:$s", "${h.name}، ${days(s)}", when (s) { 7 -> "كملت معها أول 7 أيام. عدّك يكمّل وما يتصفّر، والميدالية الجاية 30 يوم."; 30 -> "كملت معها 30 يوم. باقي ميدالية وحدة، عند 66."; else -> "وصلت آخر ميدالية. نص الناس تقريباً تثبت عندهم العادة حول هالوقت، وكمّل عليها لين تصير منك." }, habitIcon(h.icon), stationColor(s), s == stations.last()) } +
         badges(all).filter { it.got }.map { Prize(it.key, it.title, won(it), badgeIcon(it.pic), 0, false) }
 
 private val bright = listOf(Color(0xFFFFC93C), Color(0xFFFF6B4A), Color(0xFF4FC58F), Color(0xFF4AA8FF), Color(0xFFB57BFF), Color(0xFFFF7FB0), Color(0xFFFFF0C2))

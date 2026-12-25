@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
             bottomBar = { if (!reading) Tabs(tab) { if (it == Tab.BOOKS && tab == it) books.home(); if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; if (left || fromToday) { mine.value = "home"; left = false }; fromToday = false; tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).then(if (reading) Modifier else Modifier.imePadding()), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
-                    Tab.TODAY -> Today(all, m, app, say, { mine.value = "habits"; fromToday = true; left = false; tab = Tab.ME }, { tab = Tab.LEARN }, { p -> mine.value = p; fromToday = true; left = false; tab = Tab.ME }) { covered = it }
+                    Tab.TODAY -> Today(all, m, app, say, { mine.value = "habits"; fromToday = true; left = false; tab = Tab.ME }, { tab = Tab.LEARN }, { p -> mine.value = p; fromToday = true; left = false; tab = Tab.ME }, { page.value = "home"; tab = Tab.MONEY }, { b -> books.home(); if (b != null) books.go(Screen.BookPage(b.id)); tab = Tab.BOOKS }) { covered = it }
                     Tab.BOOKS -> BooksTab(all, m, app, books, say)
                     Tab.LEARN -> LearnScreen(all, m, app, wish, length, say)
                     Tab.MONEY -> MoneyScreen(all, m, app, page, say)

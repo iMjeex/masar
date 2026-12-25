@@ -250,7 +250,7 @@ private fun sleepSays(s: com.imjeex.masar.audio.Sleep?) = when {
 
 /** When the voice, and the sound behind it, stop by themselves. [next]: the chapter after the one being read. */
 @Composable
-private fun SleepSheet(on: com.imjeex.masar.audio.Sleep?, next: Chapter?, chapters: Boolean, onDismiss: () -> Unit) = Sheet(onDismiss, "sleep_sheet", "مؤقت النوم") {
+private fun SleepSheet(on: com.imjeex.masar.audio.Sleep?, next: Chapter?, chapters: Boolean, onDismiss: () -> Unit) = Sheet(onDismiss, "sleep_sheet", "مؤقت النوم", guard = false) {
     @Composable fun Choice(name: String, tag: String, chosen: Boolean, pick: () -> Unit) =
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.large).background(if (chosen) c.surfaceContainer else c.background)
             .selectable(chosen, role = Role.RadioButton) { pick(); onDismiss() }.padding(16.dp, 6.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
@@ -272,7 +272,7 @@ private fun SleepSheet(on: com.imjeex.masar.audio.Sleep?, next: Chapter?, chapte
 
 /** While the voice reads: when it stops, pause, who reads, speed, stop. */
 @Composable
-fun ListenBar(p: ReadPrefs, chapters: List<Chapter>) {
+fun ListenBar(p: ReadPrefs, chapters: List<Chapter>, onToggle: () -> Unit) {
     val app = LocalContext.current.app
     val scope = rememberCoroutineScope()
     val now = Voice.state.collectAsState().value ?: return
@@ -282,7 +282,7 @@ fun ListenBar(p: ReadPrefs, chapters: List<Chapter>) {
     val says = if (!now.playing) "الاستماع موقّف" else if (now.end == now.start) "أجهّز الصوت" else if (who != null) "يقرأ لك" else "يقرأ لك صوت الجوال"
     Text(listOf(says, if (now.playing && left.isNotEmpty()) "و$left" else "").filter { it.isNotEmpty() }.joinToString("، "), Modifier.testTag("listen_says"), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("listen_bar"), verticalAlignment = Alignment.CenterVertically) {
-        IconBtn(if (now.playing) Icons.Pause else Icons.Play, if (now.playing) "وقّف مؤقتاً" else "كمّل", Modifier.offset(x = (-14).dp).testTag("listen_toggle"), tint = c.tertiary) { if (now.playing) Voice.pause() else Voice.resume() }
+        IconBtn(if (now.playing) Icons.Pause else Icons.Play, if (now.playing) "وقّف مؤقتاً" else "كمّل", Modifier.offset(x = (-14).dp).testTag("listen_toggle"), tint = c.tertiary) { onToggle() }
         var choose by remember { mutableStateOf(false) }
         if (Phonon.available(app) && app.all.value.library.book(now.bookId)?.language != "en") Chip(who?.name ?: "الصوت", false, Modifier.testTag("listen_who")) { choose = true }
         if (choose) VoiceSheet(p) { choose = false }
@@ -354,7 +354,7 @@ fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: 
             }.take(500).toList()
         }
     }
-    Sheet(onDismiss, "search_sheet", "البحث في الكتاب", scroll = false) {
+    Sheet(onDismiss, "search_sheet", "البحث في الكتاب", scroll = false, guard = false) {
         Field(q, { q = it; said = "" }, "كلمة أو جملة", "find_field")
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(said.ifEmpty { if (q.trim().length < 2) "" else if (found.isEmpty()) "ما لقيتها" else if (found.size >= 500) "أول 500 نتيجة" else "النتائج: ${found.size}" }, Modifier.weight(1f).testTag("find_count"), style = t.bodyMedium, color = c.onSurfaceVariant)

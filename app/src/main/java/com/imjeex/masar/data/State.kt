@@ -53,12 +53,14 @@ data class Prefs(
     val turn: Long = 0,
     /** The last month whose summary he has opened, by its first day. */
     val summary: Long = 0,
+    /** The clock with 24 hours. */
+    val h24: Boolean = false,
 ) {
     fun rows(): List<Setting> = listOf(
         Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
         Setting("sessionMinutes", "$sessionMinutes"), Setting("fields", JSONArray(fields).toString()),
         Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"), Setting("kinds", "$kinds"), Setting("scene", "$scene"), Setting("asleepAt", "$asleepAt"),
-        Setting("ver", "$ver"), Setting("medals", medals?.let { JSONArray(it.sorted()).toString() } ?: ""), Setting("quiet", "$quiet"), Setting("quietFrom", "$quietFrom"), Setting("quietTo", "$quietTo"), Setting("summed", "$summed"), Setting("since", "$since"), Setting("later", later.joinToString(";") { "${it.event},${it.start},${it.at},${if (it.told) 1 else 0}" }), Setting("turn", "$turn"), Setting("summary", "$summary"),
+        Setting("ver", "$ver"), Setting("medals", medals?.let { JSONArray(it.sorted()).toString() } ?: ""), Setting("quiet", "$quiet"), Setting("quietFrom", "$quietFrom"), Setting("quietTo", "$quietTo"), Setting("summed", "$summed"), Setting("since", "$since"), Setting("later", later.joinToString(";") { "${it.event},${it.start},${it.at},${if (it.told) 1 else 0}" }), Setting("turn", "$turn"), Setting("summary", "$summary"), Setting("h24", "$h24"),
         Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
     )
 
@@ -74,15 +76,11 @@ data class Prefs(
                 runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(), int("payday", d.payday, 1..31), int("kinds", 1, 1..9), int("scene", 0, 0..5), m["asleepAt"]?.toLongOrNull() ?: 0,
                 int("ver", 0, 0..99), m["medals"]?.takeIf { it.isNotEmpty() }?.let { runCatching { JSONArray(it).let { a -> List(a.length()) { i -> a.getString(i) }.toSet() } }.getOrNull() },
                 m["quiet"] == "true", int("quietFrom", d.quietFrom, 0..1439), int("quietTo", d.quietTo, 0..1439), m["summed"]?.toLongOrNull() ?: 0, m["since"]?.toLongOrNull() ?: 0,
-                m["later"].orEmpty().split(";").mapNotNull { x -> x.split(",").mapNotNull { it.toLongOrNull() }.takeIf { it.size == 4 }?.let { Later(it[0], it[1], it[2], it[3] == 1L) } }, m["turn"]?.toLongOrNull() ?: 0, m["summary"]?.toLongOrNull() ?: 0,
+                m["later"].orEmpty().split(";").mapNotNull { x -> x.split(",").mapNotNull { it.toLongOrNull() }.takeIf { it.size == 4 }?.let { Later(it[0], it[1], it[2], it[3] == 1L) } }, m["turn"]?.toLongOrNull() ?: 0, m["summary"]?.toLongOrNull() ?: 0, m["h24"] == "true",
             )
         }
     }
 }
-
-const val HABIT_POINTS = 10
-const val CANDLE_POINTS = 15
-const val MOOD_POINTS = 5
 
 /** Everything the screens show, read together so they never disagree. */
 data class All(
@@ -103,7 +101,6 @@ data class All(
     /** Days on which something was done. A missed day takes nothing away: the count waits and goes on. */
     val everyActiveDay: Set<Long> = (done.map { it.day } + sessions.map { it.day }).toSet() + life.activeDays(prefs.dayStart)
     val activeDays: Int = everyActiveDay.size
-    val points: Int = done.size * HABIT_POINTS + sessions.count { it.candle } * CANDLE_POINTS + moods.size * MOOD_POINTS
     /** What he is learning now. */
     val learning: List<Course> = courses.filter { it.open }
     /** His books, for the screens in which he reads. */
@@ -132,7 +129,6 @@ fun time(seconds: Int): String {
 private fun count(n: Int, one: String, two: String, few: String, many: String) = when { n == 1 -> one; n == 2 -> two; n % 100 in 3..10 -> "$n $few"; else -> "$n $many" }
 fun days(n: Int) = if (n == 0) "0 يوم" else count(n, "يوم واحد", "يومين", "أيام", "يوم")
 fun candles(n: Int) = if (n == 0) "0 شمعة" else count(n, "شمعة وحدة", "شمعتين", "شمعات", "شمعة")
-fun points(n: Int) = if (n == 0) "0 نقطة" else count(n, "نقطة وحدة", "نقطتين", "نقاط", "نقطة")
 fun habitsCount(n: Int) = if (n == 0) "بدون عادات" else count(n, "عادة وحدة", "عادتين", "عادات", "عادة")
 fun doneCount(n: Int) = if (n == 0) "بدون إنجازات" else count(n, "إنجاز واحد", "إنجازين", "إنجازات", "إنجاز")
 fun sessionsCount(n: Int) = if (n == 0) "بدون جلسات" else count(n, "جلسة وحدة", "جلستين", "جلسات", "جلسة")
