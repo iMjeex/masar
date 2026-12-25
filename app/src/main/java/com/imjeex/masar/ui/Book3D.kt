@@ -85,7 +85,7 @@ private fun bigCover(lib: Library, b: Book): File? {
 private fun titleFace(ctx: Context) = androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.markazi_text)
 
 fun bookSkin(ctx: Context, b: Book, info: BackCover): BookSkin? {
-    val art = bigCover(ctx.app.library, b)?.let { BitmapFactory.decodeFile(it.path) } ?: plainCover(ctx, b)
+    val art = bigCover(ctx.app.library, b)?.readBytes()?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: plainCover(ctx, b)
     // a cover too wide or too narrow for a book is cut at its edges, never squeezed
     val shape = (art.width.toFloat() / art.height).coerceIn(0.55f, 0.85f)
     val cw = min(art.width, (art.height * shape).roundToInt()); val ch = min(art.height, (art.width / shape).roundToInt())
