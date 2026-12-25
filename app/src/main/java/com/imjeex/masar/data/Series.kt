@@ -31,8 +31,8 @@ fun Series.moved(e: Event, seen: Long, day: Long, part: Int, today: Long): Serie
 
 /** [e], opened on [seen], is now [new]. A new name, colour or tone is one for all of it. Another time or day holds from that day on, and what was before stays as it was; given a later week, month or day, it goes on as it is until then. */
 fun Series.changed(e: Event, seen: Long, to: Event, today: Long, carried: Boolean = false): Series {
-    // one of several weekdays begins again with the first of them that is not over in the week he changes
-    val new = if (e.again && e.every == Event.WEEK && to.again && to.every == Event.WEEK && to.day > seen && to.day <= weekOf(seen) + 6) (seen..to.day).first { to.days and bitOf(it) != 0 }.let { to.copy(day = it, date = daysOf(to.days, it)) } else to
+    // one of several weekdays begins again with the first of them that is not over in the week he changes; when what it goes on as begins before his day, only the one he touched is carried over it
+    val new = if (e.again && e.every == Event.WEEK && to.again && to.every == Event.WEEK && to.day > seen && to.day <= weekOf(seen) + 6) if (events.any { it.again && it.day in seen + 1..to.day }) to.copy(date = 0) else (seen..to.day).first { to.days and bitOf(it) != 0 }.let { to.copy(day = it, date = daysOf(to.days, it)) } else to
     if (!e.again && !new.again) { val x = new.copy(link = e.link, until = 0, date = 0); return Series(events.map { if (it.id == e.id) x else it }, done, x) }
     val after = events.filter { it.id != e.id && it.day > e.day }.sortedBy { it.day }; val kind = e.again && new.again && new.every == e.every
     /** What a later piece had as [e] has it, it goes on having as he has it now. */
@@ -50,8 +50,8 @@ fun Series.changed(e: Event, seen: Long, to: Event, today: Long, carried: Boolea
         kind && new.day > seen -> span(new.day, e.every) - 1
         else -> new.day - 1
     }
-    val kept = (events - gone.toSet()).mapNotNull { p -> if (p in rest) like(p) else if (p.day > last) null else if (!p.again) p else ended(if (open && p.id == base.id) p.copy(until = 0) else p, last) }
-    val then = rest.firstOrNull { it.again }?.day ?: 0; val stays = kept.any { it.id == base.id }
+    val kept = (events - gone.toSet()).mapNotNull { p -> if (p in rest) like(p) else if (p.day > last) null else if (!p.again) p else if (open && p.id == base.id) ended(p.copy(until = 0), minOf(last, (after.filter { it !in gone && it.day in p.day + 1..last }.minOfOrNull { it.day } ?: (last + 1)) - 1)) else ended(p, last) }
+    val then = rest.firstOrNull { it.again && it.day > new.day }?.day ?: 0; val stays = kept.any { it.id == base.id }
     // one that ends goes on ending in the same week or month, whatever its day there
     val end = if (!kind || base.until == 0L) base.until else spanEnd((base.until downTo base.day).first { base.on(it) }, base.every).let { if (then > new.day) minOf(it, then - 1) else it }
     val now = new.copy(id = if (stays) Ids.next() else base.id, link = if (stays) e.first else base.link, date = if (!new.again) 0 else if (new.every == Event.WEEK) daysOf(new.days, new.day) else dateOf(e, seen, new.day, new.every),
