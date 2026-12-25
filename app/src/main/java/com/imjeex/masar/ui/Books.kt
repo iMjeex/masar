@@ -197,8 +197,8 @@ private fun CoverTile(b: Book, onOpen: () -> Unit, onRead: () -> Unit) = Column(
 
 @Composable
 private fun Spine(b: Book, modifier: Modifier, onOpen: () -> Unit) { val i = Math.floorMod(b.color, 8)
-    Box(modifier.width((30 + (b.pages.coerceIn(80, 600) - 80) * 14 / 520).dp).height((112 + (b.pages.coerceIn(80, 600) - 80) * 44 / 520).dp).clickable(role = Role.Button, onClickLabel = b.title, onClick = onOpen).testTag("book_${b.title}"), Alignment.Center) {
-        Image(painterResource(spines[i]), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds); Text(b.title, Modifier.sideways().padding(horizontal = 24.dp), style = t.labelSmall, color = spineInk[i], maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(modifier.width((30 + (b.pages.coerceIn(80, 600) - 80) * 14 / 520).dp).height((120 + (b.pages.coerceIn(80, 600) - 80) * 36 / 520).dp).clickable(role = Role.Button, onClickLabel = b.title, onClick = onOpen).testTag("book_${b.title}"), Alignment.Center) {
+        Image(painterResource(spines[i]), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds); Text(b.title, Modifier.sideways().padding(horizontal = 20.dp), style = t.labelSmall, color = spineInk[i], maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
