@@ -42,7 +42,7 @@ class LifeScreensTest {
     private val app get() = ApplicationProvider.getApplicationContext<App>()
     private var now = 0L
     @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
-    @After fun after() { if (::scene.isInitialized) scene.close(); app.db.close() }
+    @After fun after() { if (::scene.isInitialized) scene.close(); app.end() }
     private fun ms(s: String) = LocalDateTime.parse(s).atZone(Clock.zone).toInstant().toEpochMilli()
     private fun day(s: String) = LocalDate.parse(s).toEpochDay()
     private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(250); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }

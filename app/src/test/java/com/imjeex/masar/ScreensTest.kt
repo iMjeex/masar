@@ -34,7 +34,7 @@ class ScreensTest {
     private var now = 0L
 
     @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
-    @After fun after() { if (::scene.isInitialized) scene.close(); app.db.close() }
+    @After fun after() { if (::scene.isInitialized) scene.close(); app.end() }
 
     private fun time(s: String) { now = LocalDateTime.parse("2026-12-$s").atZone(Clock.zone).toInstant().toEpochMilli() }
     private fun fill(look: Int = 0) = runBlocking {

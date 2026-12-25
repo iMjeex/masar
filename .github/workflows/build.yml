@@ -20,7 +20,7 @@ jobs:
       - name: Fonts for reading
         run: tools/assets.sh
       # the voice that reads aloud: its engine is built once, its model and voices are on the branch "voice"
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: voice
         with: { path: phonon-libs, key: "phonon-engine-3b4ddd91ecbe79fe7b85de8564cad4bc15d2f6ad" }
       - name: Build the voice engine
@@ -29,6 +29,9 @@ jobs:
           git clone -q https://github.com/gradium-ai/xn-ptts /tmp/xn && cd /tmp/xn && git checkout -q 3b4ddd91ecbe79fe7b85de8564cad4bc15d2f6ad
           rustup toolchain install stable --profile minimal > /dev/null && rustup default stable && cargo install -q cargo-ndk
           ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME ./android/build.sh 2>&1 | tail -4 && cp -r android/jniLibs $GITHUB_WORKSPACE/phonon-libs
+      - uses: actions/cache/save@v4
+        if: steps.voice.outputs.cache-hit != 'true'
+        with: { path: phonon-libs, key: "phonon-engine-3b4ddd91ecbe79fe7b85de8564cad4bc15d2f6ad" }
       - name: Voice
         run: |
           mkdir -p app/src/main/jniLibs && cp -r phonon-libs/* app/src/main/jniLibs/

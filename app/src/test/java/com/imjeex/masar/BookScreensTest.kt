@@ -42,7 +42,7 @@ class BookScreensTest {
     private val app get() = ApplicationProvider.getApplicationContext<App>()
     private var now = 0L
     @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
-    @After fun after() { Voice.stop(); if (::scene.isInitialized) scene.close(); app.db.close() }
+    @After fun after() { Voice.stop(); if (::scene.isInitialized) scene.close(); app.end() }
     private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
     private fun see(tag: String) { try { rule.waitUntil(12_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_$tag"); throw AssertionError("not seen: $tag", e) } }
     private fun gone(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isEmpty() } }

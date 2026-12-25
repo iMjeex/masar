@@ -39,7 +39,7 @@ class MoneyScreensTest {
     private val app get() = ApplicationProvider.getApplicationContext<App>()
     private var now = 0L
     @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
-    @After fun after() { if (::scene.isInitialized) scene.close(); app.db.close() }
+    @After fun after() { if (::scene.isInitialized) scene.close(); app.end() }
     private fun ms(s: String) = LocalDateTime.parse(s).atZone(Clock.zone).toInstant().toEpochMilli()
     private fun see(tag: String) { try { rule.waitUntil(8_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_$tag"); throw AssertionError("not seen: $tag", e) } }
     /** Pushes the message aside, as he would. */
