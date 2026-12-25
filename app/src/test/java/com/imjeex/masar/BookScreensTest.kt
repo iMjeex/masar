@@ -72,7 +72,7 @@ class BookScreensTest {
     private fun open(night: Boolean = false, full: Boolean = true) {
         now = LocalDateTime.parse(if (night) "2027-01-05T22:00:00" else "2027-01-05T15:00:00").atZone(Clock.zone).toInstant().toEpochMilli(); val t = LocalDate.parse("2027-01-05").toEpochDay(); val hour = 3_600_000L; val lib = app.library
         runBlocking {
-            println("MARK open"); app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 5, medals = setOf("book:1")).rows())
+            app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 6, medals = setOf("book:1")).rows())
             if (full) {
                 val at = pages[17].indexOf("ومن يقرأ"); lib.dao.putShelves(listOf(Shelf(1, "تطوير الذات", 0), Shelf(2, "أدب", 1), Shelf(3, "تاريخ", 2)))
                 app.dao.putBooks(listOf(
