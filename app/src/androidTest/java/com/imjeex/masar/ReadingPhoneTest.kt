@@ -32,7 +32,7 @@ class ReadingPhoneTest {
     private fun asset(name: String) = File(ctx.cacheDir, name).also { f -> ins.context.assets.open(name).use { i -> f.outputStream().use { i.copyTo(it) } } }
     /** Real time and the test's own clock together: gestures that settle and delays go by the second. */
     private fun rest(ms: Long) { runCatching { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }; Thread.sleep(ms) }
-    private fun until(what: String, seconds: Int = 20, ok: () -> Boolean) { val end = System.currentTimeMillis() + seconds * 1000; while (!ok()) { if (System.currentTimeMillis() > end) { shot("books_failed"); throw AssertionError("waited $seconds s for: $what") }; rest(150) } }
+    private fun until(what: String, seconds: Int = 20, ok: () -> Boolean) { val end = System.currentTimeMillis() + seconds * 1000; while (!ok()) { if (System.currentTimeMillis() > end) { shot("books_failed_${what.filter { it.isLetter() || it == '_' }}"); throw AssertionError("waited $seconds s for: $what") }; rest(150) } }
     private fun see(tag: String, seconds: Int = 20) = until("«$tag» on the screen", seconds) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() }
     private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
     private fun book(id: Long) = runBlocking { lib.dao.book(id)!! }
@@ -55,7 +55,8 @@ class ReadingPhoneTest {
             tap("chapters"); see("chapters_sheet"); rest(1200); shot("22_chapters"); ui.pressBack(); rest(600); tap("read"); see("text_pager"); see("page_label"); rest(900); shot("23_reader"); assertEquals(Book.READING, book(b.id).state)
             repeat(3) { rule.onNodeWithTag("text_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; rest(700) }; until("its place") { book(b.id).page > 1 }
             // the marker: a finger over a line, and the line is highlighted
-            tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; ui.swipe(w * 9 / 10, y, w / 4, y, 40); until("a highlight") { runBlocking { lib.dao.highlightList() }.isNotEmpty() }; tap("marker_done"); rest(700); shot("24_marked")
+            tap("reader_more"); tap("jump_btn"); see("jump_field"); rule.onNodeWithTag("jump_field").performTextInput("7"); rest(1200); tap("jump_go"); rest(1500); until("page 7") { book(b.id).page == 7 }
+            tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.isEmpty()) { ui.swipe(w * 9 / 10, y + down * 60, w / 4, y + down * 60, 40); rest(700) }; until("a highlight") { runBlocking { lib.dao.highlightList() }.isNotEmpty() }; tap("marker_done"); rest(700); shot("24_marked")
             // a long press opens the phone's own menu, with the nail in it
             ui.swipe(w / 2, y + 260, w / 2, y + 260, 150); rest(1500); shot("25_menu"); val m = ui.wait(Until.findObject(By.textContains("مسمار هنا")), 5000); assertNotNull("the menu", m); m.click(); until("the nail") { book(b.id).nail != null }
             tap("to_pdf"); see("pdf_page_${book(b.id).lastPage}"); rest(1200); shot("26_original"); tap("to_text"); see("text_pager")
@@ -74,7 +75,7 @@ class ReadingPhoneTest {
         page(b.id) {
             see("pictures"); tap("book3d"); see("pdf_page_0"); rest(900); shot("30_pictures"); tap("pin_btn"); see("nail_cancel"); rule.onNodeWithTag("pdf_pager").performTouchInput { click(Offset(width / 2f, height * .4f)) }; until("a nail") { book(b.id).nail != null }; assertTrue("at ${book(b.id).nail}", book(b.id).nail!!.fraction in .15f..(.5f))
             rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1200); shot("31_zoomed"); rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(900)
-            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; until("page 2") { book(b.id).page == 2 }; see("finished"); shot("32_last"); tap("finished"); until("done") { book(b.id).state == Book.DONE }; ui.pressBack(); see("book_page"); rule.onNodeWithTag("delete_book").performScrollTo().performClick(); see("yes"); rest(800); shot("33_ask")
+            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; until("page 2") { book(b.id).page == 2 }; see("finished"); shot("32_last"); tap("finished"); until("done") { book(b.id).state == Book.DONE }; ui.pressBack(); see("book_page"); rest(1000); rule.onNodeWithTag("delete_book").performScrollTo(); rest(600); tap("delete_book"); see("yes"); rest(800); shot("33_ask")
         }
     }
 
