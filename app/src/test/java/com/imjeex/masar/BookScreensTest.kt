@@ -128,7 +128,7 @@ class BookScreensTest {
         repeat(4) { rule.onNodeWithTag("text_pager").performTouchInput { swipeRight(startX = width * .15f, endX = width * .9f) }; rule.waitForIdle(); Thread.sleep(400); rule.waitForIdle(); see("page_label") }; shot("b50_turned")
         rule.onNodeWithTag("text_pager").performTouchInput { click(center.copy(y = height * .4f)) }; gone("page_label"); back(); see("books"); Thread.sleep(600); val b = runBlocking { app.library.dao.book(1)!! }
         assertTrue("went on from page 18, now ${b.page}", b.lastPage > 17); assertEquals(oneLine(pages[b.lastPage].drop(b.lastOffset).take(90)), b.lastSnippet); assertTrue("today's reading is written down", app.all.value.life.readings.any { it.book == 1L && it.day == LocalDate.parse("2027-01-05").toEpochDay() })
-        rule.onNodeWithTag("page_ضوء على الرف").assertTextContains("صفحة ${b.page} من 40")
+        shot("b50b_back"); see("page_ضوء على الرف"); rule.onNodeWithTag("page_ضوء على الرف", true).assertTextContains("صفحة ${b.page} من 40")
     }
 
     @Test fun aFontChangeKeepsTheWords() {

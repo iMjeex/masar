@@ -352,7 +352,7 @@ fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: 
         Field(q, { q = it; said = "" }, "كلمة أو جملة", "find_field")
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(said.ifEmpty { if (q.trim().length < 2) "" else if (found.isEmpty()) "ما لقيتها" else if (found.size >= 500) "أول 500 نتيجة" else "النتائج: ${found.size}" }, Modifier.weight(1f).testTag("find_count"), style = t.bodyMedium, color = c.onSurfaceVariant)
-            if (q.isNotBlank()) TextButton({ replacing = !replacing }, Modifier.testTag("replace_open")) { Text("صحّحها في كل الكتاب", color = c.secondary) }
+            if (q.isNotBlank()) TextButton({ replacing = !replacing }, Modifier.offset(x = 12.dp).testTag("replace_open")) { Text("صحّحها في كل الكتاب", color = c.secondary) }
         }
         if (replacing) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Field(with, { with = it }, "الصحيح، أو فاضي للحذف", "replace_field", Modifier.weight(1f))
@@ -360,7 +360,7 @@ fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: 
         }
         LazyColumn(Modifier.heightIn(max = 420.dp)) {
             items(found) { f ->
-                Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { onGo(f.page, f.offset) }.padding(4.dp, 10.dp)) {
+                Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { onGo(f.page, f.offset) }.padding(vertical = 10.dp)) {
                     Text("صفحة ${f.page + 1}", style = t.bodySmall, color = c.secondary)
                     Text("…${f.words}…", style = t.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
