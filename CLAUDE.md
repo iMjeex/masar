@@ -1,0 +1,39 @@
+# مسار (Masar)
+
+Native Android life planner: Kotlin, Jetpack Compose, Material 3, Room. Arabic, right to left, all data on the phone, no internet permission. The owner does not code and writes Saudi Arabic: answer him in plain Saudi dialect, briefly, with English words in parentheses.
+
+**This repository is public.** Never commit personal data, amounts, passwords, the signing key, or where the key is kept.
+
+## Way of working
+1. **Plan first.** A large change (a new screen, a change to stored data, more than about three files, anything hard to undo) starts with a short plan in plain words and waits for his yes. A small fix he asked for is done directly.
+2. **Only what was asked.** Anything else that turns out to be needed is said first. More than one sensible way: ask which.
+3. **Collected notes** are written down, not fixed, until he says to start.
+4. A bug report is checked on the real file or screen first, then in code. Every fix gets a test that fails before it and passes after.
+5. Nothing is called done before the build is green and the changed screens were looked at.
+
+## Every thing on screen must earn its place
+- A new user understands what it is, why it is there and what a touch does, without help. If it needs explaining, reword it or remove it.
+- One thing lives in one place, under one name. No duplicates.
+- A button says what it does («سجّل سداد 800»), not a question.
+- What was typed is seen to be saved. Leaving a sheet with unsaved input asks: save or discard.
+- Days that have passed are read only.
+- Calm warnings, in clear words, not in alarm red.
+- One digit system (0-9). No letter spacing and no italics on Arabic. Touch targets 48dp, text contrast 4.5:1.
+- Pictures come from an image tool, never drawn by code.
+
+## Stored data: his real data is in the installed app
+- An update never loses anything. No destructive migration.
+- The Room schema now delivered is version 5 (`app/schemas`). Changing an entity means version 6 with a migration and a test.
+- A change to stored data also goes into `data/Backup.kt`; older backups must still open.
+- Bill reminders show names only on the lock screen, never amounts.
+- The voice model is CC BY-NC 4.0: the app may not be sold with it, and the credits page stays.
+
+## Map (`app/src/main/java/com/imjeex/masar`)
+- `App.kt`, `LifeOps.kt`, `MoneyOps.kt`: what the app does, reminders. `data/`: entities, state, backup. `logic/`: days and time.
+- `ui/`: screens. `reader/`, `pdf/`, `audio/`: books and the reading voice. `scene/`: the living village.
+- A day begins at the hour he chose (`prefs.dayStart`), not always at midnight: use `Days.of`.
+
+## Build
+There is no Android SDK in cloud sessions. Every push to `main` builds and tests on GitHub Actions; results go to the branch `ci-results`. `[phone]` in the commit message also runs the emulator (`ci-phone`). `[skip ci]` for changes that do not touch the app. After cloning, once: `git config core.hooksPath tools/hooks`.
+
+Skills: `/build-apk`, `/review-screens`.
