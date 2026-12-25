@@ -43,7 +43,7 @@ fun BooksPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
     val l = all.life; var edit by remember { mutableStateOf<Book?>(null) }; var new by remember { mutableStateOf(false) }; var log by remember { mutableStateOf<Book?>(null) }
     val reading = l.books.filter { it.state == Book.READING }; val done = l.books.filter { it.state == Book.DONE }.sortedBy { it.doneDay }; val want = l.books.filter { it.state == Book.WANT }
     val year = LocalDate.ofEpochDay(m.today).year; val from = LocalDate.of(year, 1, 1).toEpochDay()
-    Page("books", "الكتب", if (l.books.isEmpty()) null else "خلصت ${booksCount(done.count { it.doneDay >= from })} في $year، وقريت ${pagesCount(l.readings.filter { it.day >= from }.sumOf { it.pages })}", back) {
+    Page("books", "الكتب", if (l.books.isEmpty()) null else { val n = done.count { it.doneDay >= from }; val read = l.readings.filter { it.day >= from }.sumOf { it.pages }; if (n == 0 && read == 0) "ما سجّلت قراءة في $year للحين" else if (n == 0) "قريت ${pagesCount(read)} في $year" else "خلصت ${booksCount(n)} في $year، وقريت ${pagesCount(read)}" }, back) {
         items(reading, { it.id }) { b -> Card(Modifier.fillMaxWidth().testTag("reading_${b.title}")) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(b, Modifier.width(104.dp).clickable(role = Role.Button, onClickLabel = "عدّل") { edit = b })
@@ -70,7 +70,7 @@ fun BooksPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
     log?.let { b0 -> val b = l.books.firstOrNull { it.id == b0.id } ?: b0; Sheet({ log = null }, "log_sheet", "وصلت أي صفحة؟") {
         var at by rememberSaveable { mutableStateOf("${b.page}") }; val n = at.toIntOrNull() ?: 0
         Field(at, { at = digits(it).take(5) }, "الصفحة، من ${b.pages}", "log_page", number = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(5, 10, 20).forEach { k -> Chip("+$k", false, Modifier.testTag("log_$k")) { at = "${(n + k).coerceAtMost(b.pages)}" } }; Chip("خلصته", n >= b.pages, Modifier.testTag("log_all")) { at = "${b.pages}" } }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(5, 10, 20).forEach { k -> Chip("\u200E+$k", false, Modifier.testTag("log_$k")) { at = "${(n + k).coerceAtMost(b.pages)}" } }; Chip("خلصته", n >= b.pages, Modifier.testTag("log_all")) { at = "${b.pages}" } }
         if (n > b.pages) Text("الكتاب ${pagesCount(b.pages)} بس. لو غلط، عدّل عددها من القلم.", style = t.bodySmall, color = c.error)
         MainButton("احفظ", Modifier.fillMaxWidth().testTag("log_save"), enabled = at.isNotBlank() && n <= b.pages && (n != b.page || n >= b.pages)) { val days = l.readings.filter { it.book == b.id }; app.readTo(b, n, m.today); say(if (n >= b.pages) "خلصت «${b.title}»، وصار على رفّك" else if (n > b.page) "انسجلت ${pagesCount(n - b.page)}" else "رجعت لصفحة $n", "تراجع") { app.unread(b, days) }; log = null }
     } }

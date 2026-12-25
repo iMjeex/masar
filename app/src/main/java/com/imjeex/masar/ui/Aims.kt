@@ -38,7 +38,8 @@ private val pinColors = listOf(0, 1, 4)     // in the colours of the village
 /** How far a goal is: by its steps, or by what has been saved for it. */
 fun aimShare(a: Aim, all: All): Float = if (a.doneDay > 0) 1f else if (a.plan > 0) all.money.plans.firstOrNull { it.id == a.plan }?.let { all.money.share(it) } ?: 0f else all.life.stepsOf(a).let { l -> if (l.isEmpty()) 0f else l.count { it.done }.toFloat() / l.size }
 
-fun reached(l: List<Aim>) = l.count { it.doneDay > 0 }.let { if (it == 0) "${l.size} قدامك" else if (it == l.size) "تحققت كلها" else "تحقق $it من ${l.size}" }
+fun aimsCount(n: Int) = if (n == 1) "هدف واحد" else if (n == 2) "هدفين" else if (n % 100 in 3..10) "$n أهداف" else "$n هدف"
+fun reached(l: List<Aim>) = l.count { it.doneDay > 0 }.let { if (it == 0) "${aimsCount(l.size)} قدامك" else if (l.size == 1) "تحقق هدفك" else if (it == l.size) "تحققت كلها" else "تحقق $it من ${l.size}" }
 
 /** Goals as photos pinned to a board, each a little crooked. */
 @Composable
@@ -68,7 +69,7 @@ private fun Photo(a: Aim, all: All, turn: Float, modifier: Modifier, onClick: ()
     val ink = Color(0xFF3B2A1C); val tint = moneyColors[pinColors[a.pin % 3]]
     Column(Modifier.padding(top = 14.dp).fillMaxWidth().shadow(4.dp, RectangleShape).background(if (dark) Color(0xFFEDE3D1) else Color(0xFFFFFCF5)).clickable(role = Role.Button, onClick = onClick).padding(10.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.25f).background(androidx.compose.ui.graphics.lerp(tint, Color(0xFFFFF7E8), .72f)), Alignment.Center) {
-            if (a.doneDay > 0) Image(painterResource(R.drawable.medal), null, Modifier.fillMaxHeight(.86f)) else if (a.plan > 0) Image(painterResource(jar(aimShare(a, all))), null, Modifier.fillMaxHeight(.8f)) else Icon(habitIcon(a.icon), null, Modifier.size(52.dp), tint = androidx.compose.ui.graphics.lerp(tint, Color.Black, .25f))
+            if (a.doneDay > 0) Image(painterResource(R.drawable.medal), null, Modifier.fillMaxHeight(.86f)) else if (a.plan > 0) jar(aimShare(a, all)).let { Image(painterResource(it), null, Modifier.fillMaxHeight(.8f).lifted(it)) } else Icon(habitIcon(a.icon), null, Modifier.size(52.dp), tint = androidx.compose.ui.graphics.lerp(tint, Color.Black, .25f))
         }
         Text(a.title, Modifier.padding(top = 8.dp), style = t.titleLarge, color = ink, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(6.dp).clip(CircleShape).background(Color(0xFFE6DAC5))) { Box(Modifier.fillMaxWidth(aimShare(a, all)).fillMaxHeight().clip(CircleShape).background(Color(0xFF5B7740))) }
@@ -90,7 +91,7 @@ private fun AimSheet(a: Aim?, all: All, app: App, say: Say, close: () -> Unit) =
         steps.forEachIndexed { i, s -> Row(verticalAlignment = Alignment.CenterVertically) { Field(s.text, { steps[i] = s.copy(text = it.cut(80)) }, "الخطوة ${i + 1}", "aim_step_$i", Modifier.weight(1f)); IconButton({ steps.removeAt(i) }) { Icon(Icons.Trash2, "شيل ${s.text}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } } }
         Row(verticalAlignment = Alignment.CenterVertically) { Field(new, { new = it.cut(80) }, "خطوة جديدة", "step_new", Modifier.weight(1f)); IconButton({ add() }, Modifier.testTag("step_add"), enabled = new.isNotBlank()) { Icon(Icons.Plus, "أضف الخطوة", Modifier.size(22.dp), tint = if (new.isNotBlank()) c.tertiary else c.outline) } }
         Text("رمزه", style = t.titleSmall, color = c.onSurfaceVariant)
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(6.dp), maxItemsInEachRow = 6) { habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }; repeat((6 - habitIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) } }
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), maxItemsInEachRow = 6) { habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }; repeat((6 - habitIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) } }
     }
     Row(verticalAlignment = Alignment.CenterVertically) { Text("الدبوس", Modifier.weight(1f), style = t.titleSmall, color = c.onSurfaceVariant); pins.forEachIndexed { i, p -> Box(Modifier.size(52.dp).clip(CircleShape).background(if (pin == i) c.secondaryContainer else Color.Transparent).selectable(pin == i, role = Role.RadioButton) { pin = i }.semantics { contentDescription = "دبوس ${i + 1}" }, Alignment.Center) { Image(painterResource(p), null, Modifier.height(36.dp)) } } }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("aim_save"), enabled = title.isNotBlank()) { if (!saved) { saved = true; add(); app.saveAim((a ?: Aim(Ids.next(), "", "", 0)).copy(title = title.trim(), icon = icon, pin = pin, plan = plan), steps.filter { it.text.isNotBlank() }); close() } }

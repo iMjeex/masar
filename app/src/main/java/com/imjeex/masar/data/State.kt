@@ -118,7 +118,7 @@ data class All(
 /** "ساعتين و5 د" */
 fun time(seconds: Int): String {
     val m = seconds / 60; val h = m / 60; val r = m % 60
-    val hs = when (h) { 0 -> ""; 1 -> "ساعة"; 2 -> "ساعتين"; in 3..10 -> "$h ساعات"; else -> "$h ساعة" }
+    val hs = when (h) { 0 -> ""; 1 -> "ساعة"; 2 -> "ساعتين"; else -> if (h % 100 in 3..10) "$h ساعات" else "$h ساعة" }
     return when { h == 0 -> "$r د"; r == 0 -> hs; else -> "$hs و$r د" }
 }
 private fun count(n: Int, one: String, two: String, few: String, many: String) = when { n == 1 -> one; n == 2 -> two; n % 100 in 3..10 -> "$n $few"; else -> "$n $many" }

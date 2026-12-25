@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.imjeex.masar.App
 import com.imjeex.masar.R
 import com.imjeex.masar.remind
-import com.imjeex.masar.ringEvents
+import com.imjeex.masar.setQuiet
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
@@ -39,8 +39,8 @@ import kotlinx.coroutines.withContext
 fun riyals(n: Long): String = n.toString().reversed().chunked(3).joinToString(",").reversed() + " ريال"
 
 @Composable
-fun MeScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say) {
-    BackHandler(page.value != "home") { page.value = "home" }; val home = { page.value = "home" }; val scroll = rememberScrollState()
+fun MeScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say, home: () -> Unit = { page.value = "home" }) {
+    BackHandler(page.value != "home") { home() }; val scroll = rememberScrollState()
     when (page.value) {
         "week" -> WeekPage(all, m, app, home, say)
         "diary" -> DiaryPage(all, m, app, home)
@@ -90,10 +90,10 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         val g = all.grove
         Card(Modifier.fillMaxWidth().testTag("go_tree"), { go("tree") }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Image(painterResource(trees[g.shape]), null, Modifier.size(96.dp))
+                Image(rememberSmall(trees[g.shape], 96.dp), null, Modifier.size(96.dp))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
-                    Text("شجرتك" + if (g.done.isEmpty()) "" else "، واكتملت لك ${treesCount(g.done.size)}", style = t.labelMedium, color = c.onSurfaceVariant); CardTitle(shapeNames[g.shape]); Text(treeSays(g), Modifier.testTag("tree_line"), style = t.bodyMedium, color = c.onSurfaceVariant)
-                    Bar(g.way); Text("ونقاطك من كل شي: ${all.points}", style = t.labelMedium, color = c.onSurfaceVariant)
+                    Text("شجرة تعلّمك" + if (g.done.isEmpty()) "" else "، واكتملت لك ${treesCount(g.done.size)}", style = t.labelMedium, color = c.onSurfaceVariant); CardTitle(shapeNames[g.shape]); Text(treeSays(g), Modifier.testTag("tree_line"), style = t.bodyMedium, color = c.onSurfaceVariant)
+                    Bar(g.way)
                 }
             }
         }
@@ -112,23 +112,23 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }
-        Text("العادة $HABIT_POINTS نقاط، والشمعة $CANDLE_POINTS، والمزاج $MOOD_POINTS. وسلسلتك ما تنقص لو غبت يوم.", Modifier.padding(horizontal = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+        Text("نقاطك ${all.points}. العادة $HABIT_POINTS، والشمعة $CANDLE_POINTS، والمزاج $MOOD_POINTS، ولو غبت ما ينقص شي.", Modifier.padding(horizontal = 16.dp).testTag("points"), style = t.bodySmall, color = c.onSurfaceVariant)
         Card(Modifier.fillMaxWidth()) {
             CardTitle("الإعدادات")
             SettingRow(Icons.User, "اسمك", null, p.name.ifBlank { "بدون" }, Modifier.testTag("set_name")) { open = "name" }
             TimeRow("وقت صحوتك", "التحية والتذكير يمشون عليه", p.wake, "set_wake", Icons.Sunrise) { v -> app.write { prefs { it.copy(wake = v) }; remind() } }
-            TimeRow("بداية يومك الجديد", "قبلها ينحسب على اليوم اللي قبله", p.dayStart, "set_start", Icons.Clock) { v ->
+            TimeRow("بداية يومك الجديد", if (p.turn > 0) "يصير من 12 الليل لحاله، بعد 3 العصر اليوم" else "قبلها ينحسب على اليوم اللي قبله", p.dayStart, "set_start", Icons.Clock) { v ->
                 val now = Clock.now(); if (Days.of(now, v) != Days.of(now, p.dayStart)) say("يومك الحين صار ${Days.weekday(Days.of(now, v))}، واللي سجلته باقي على تاريخه", null) {}
                 set { it.copy(dayStart = v) }
             }
             SettingRow(Icons.Flame, "مدة جلسة التعلّم", null, minutes(p.sessionMinutes), Modifier.testTag("set_learn")) { open = "learn" }
-            SettingRow(Icons.Moon, "ساعات الهدوء", "وقت ما يرن فيه أي موعد", if (p.quiet) "${Days.clock(p.quietFrom)} إلى ${Days.clock(p.quietTo)}" else "مقفلة", Modifier.testTag("set_quiet")) { open = "quiet" }
+            SettingRow(Icons.Moon, "ساعات الهدوء", "ما يرن فيها إلا اللي تختاره", if (p.quiet) "${Days.clock(p.quietFrom)} إلى ${Days.clock(p.quietTo)}" else "مقفلة", Modifier.testTag("set_quiet")) { open = "quiet" }
             SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) + "، يوم ${p.payday}" else if (p.budget > 0) "الميزانية ${riyals(p.budget)}" else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
             SettingRow(Icons.House, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
         }
         Card(Modifier.fillMaxWidth()) {
-            CardTitle("النسخة الاحتياطية"); Text("بياناتك على جوالك بس. احفظ نسخة في مكان ثاني عشان ما تضيع لو تغير الجوال.", style = t.bodyMedium, color = c.onSurfaceVariant)
+            CardTitle("النسخة الاحتياطية"); Text("بياناتك على جوالك بس. احفظ نسخة في مكان ثاني عشان ما تضيع لو تغيّر الجوال.", style = t.bodyMedium, color = c.onSurfaceVariant)
             Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
                 QuietButton("احفظ نسخة", Modifier.weight(1f).testTag("backup"), Icons.Upload) { runCatching { save.launch("masar-${Days.stamp(Clock.now())}.json") }.onFailure { say("ما لقيت مدير ملفات في الجوال", null) {} } }
                 QuietButton("استرجع", Modifier.weight(1f).testTag("restore"), Icons.Download) { runCatching { load.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.onFailure { say("ما لقيت مدير ملفات في الجوال", null) {} } }
@@ -140,11 +140,12 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         "name" -> Sheet(close, "name_sheet", "اسمك") { var n by rememberSaveable { mutableStateOf(p.name) }; Field(n, { n = it.cut(24) }, "وش نناديك؟", "name_field"); MainButton("احفظ", Modifier.fillMaxWidth().testTag("name_save")) { set { it.copy(name = n.trim()) }; close() } }
         "learn" -> Sheet(close, "learn_sheet", "مدة جلسة التعلّم") { Card(Modifier.fillMaxWidth()) { LearnGoals(p) { set(it) } }; Text("تطلع لك جاهزة مع كل جلسة، وتقدر تغيّرها وقتها. ومجالاتك وكورساتك تعدلها من شاشة التعلّم.", style = t.bodyMedium, color = c.onSurfaceVariant) }
         "quiet" -> Sheet(close, "quiet_sheet", "ساعات الهدوء") {
-            fun put(f: (Prefs) -> Prefs) { app.write { prefs { f(it).copy(summed = Clock.now()) }; remind(); ringEvents() } }
+            fun put(f: (Prefs) -> Prefs) { app.setQuiet(f) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("مقفلة", !p.quiet, Modifier.testTag("quiet_off")) { put { it.copy(quiet = false) } }; Chip("شغالة", p.quiet, Modifier.testTag("quiet_on")) { put { it.copy(quiet = true) } } }
             if (p.quiet) Card(Modifier.fillMaxWidth()) { TimeRow("من", null, p.quietFrom, "quiet_from", Icons.Moon) { v -> put { it.copy(quietFrom = v) } }; TimeRow("إلى", null, p.quietTo, "quiet_to", Icons.Sunrise) { v -> put { it.copy(quietTo = v) } } }
             if (p.quiet && p.quietFrom == p.quietTo) Text("البداية والنهاية نفس الوقت، فما فيه هدوء.", style = t.bodyMedium, color = c.error)
-            Text("مواعيدك ما ترن في هالوقت، ولما يخلص يجيك إشعار واحد باللي فاتك. والموعد المهم تقدر تخليه يرن حتى في الهدوء، من صفحته. نهاية جلسة التعلّم ترن دايم، لأنك أنت اللي بديتها.", style = t.bodyMedium, color = c.onSurfaceVariant)
+            if (p.quiet && all.life.events.any { it.minute >= 0 }) Unheard("الإشعارات مقفلة، فما راح يوصلك التذكير. اضغط وافتحها.")
+            Text("مواعيدك ما ترن في هالوقت، ولما يخلص يجيك إشعار واحد باللي مرّ فيه. والموعد المهم تقدر تخليه يرن حتى في الهدوء، من صفحته. نهاية جلسة التعلّم ترن دايم، لأنك أنت اللي بديتها.", style = t.bodyMedium, color = c.onSurfaceVariant)
         }
         "money" -> Sheet(close, "money_sheet", "الراتب والميزانية") {
             var s by rememberSaveable { mutableStateOf(if (p.salary > 0) "${p.salary}" else "") }; var b by rememberSaveable { mutableStateOf(if (p.budget > 0) "${p.budget}" else "") }
@@ -156,7 +157,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         "look" -> Sheet(close, "look_sheet", "الألوان") { looks.forEachIndexed { i, l -> Chip(l, p.look == i, Modifier.fillMaxWidth().testTag("look_$i"), listOf(Icons.Sunrise, Icons.Sun, Icons.Moon)[i]) { set { it.copy(look = i) } } } }
     }
-    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها فلوس، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + (if (b.life == Life() && all.life != Life()) " وما فيها أسبوعك وكتبك ويومياتك وأهدافك ونومك، فبتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
+    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}، ${b.courses.count { it.goneDay == 0L }.let { if (it == 0) "بدون كورسات" else if (it == 1) "كورس واحد" else if (it == 2) "كورسين" else if (it % 100 in 3..10) "$it كورسات" else "$it كورس" }}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها بيانات الفلوس، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + (if (b.life == Life() && all.life != Life()) " وما فيها أسبوعك وكتبك ويومياتك وأهدافك ونومك، فبتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
 }
 val looks = listOf("مع الشمس", "فاتح", "داكن")
 

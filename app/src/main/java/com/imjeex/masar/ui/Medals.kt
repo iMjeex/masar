@@ -75,17 +75,21 @@ private const val WIDE = 532f / 856f     // of the picture
 private const val MIDDLE = .4957f        // where the middle of its disc lies, from the left
 private const val HEART = .6970f         // and from the top
 private const val DISC = .407f           // where its disc begins, from the top
-private const val RIBBON = .36f          // and where its ribbon ends
+private const val RIBBON = .31f          // where its ribbon goes into the ring, whose arms stand at either side of its end
 
 /** The painted medal, whatever its size: the picture's own shape rules, so the sign always lies in the middle of the disc. [share]: how much of its disc is gold, from below; the ribbon has its colour only with the whole of it. [kind]: which colour that is; 0 is the painted one. */
 @Composable
 fun Medal(icon: ImageVector, share: Float, kind: Long, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.aspectRatio(WIDE, matchHeightConstraintsFirst = true).testTag("medal")) {
-    val w = maxWidth; val h = maxHeight; val art = painterResource(if (h > 130.dp) R.drawable.medal_big else R.drawable.medal); val ribbon = remember(kind) { if (kind == 0L) null else turned(listOf(0f, 95f, 165f, 215f, 265f, 320f)[Math.floorMod(kind, 6L).toInt()]) }; val whole = share >= 1f
+    val w = maxWidth; val h = maxHeight; val art = if (h > 130.dp) painterResource(R.drawable.medal_big) else rememberSmall(R.drawable.medal, h); val ribbon = remember(kind) { if (kind == 0L) null else turned(listOf(0f, 95f, 165f, 215f, 265f, 320f)[Math.floorMod(kind, 6L).toInt()]) }; val whole = share >= 1f; val edge = if (whole) 0f else 1 - share * (1 - DISC)
     if (!whole) Image(art, null, Modifier.fillMaxSize().alpha(.42f), contentScale = ContentScale.FillBounds, colorFilter = grey)
-    if (share > 0f) Image(art, null, Modifier.fillMaxSize().drawWithContent { clipRect(top = size.height * if (!whole) 1 - share * (1 - DISC) else if (ribbon != null) RIBBON else 0f) { this@drawWithContent.drawContent() } }, contentScale = ContentScale.FillBounds)
-    if (whole && ribbon != null) Image(art, null, Modifier.fillMaxSize().drawWithContent { clipRect(bottom = size.height * RIBBON) { this@drawWithContent.drawContent() } }, contentScale = ContentScale.FillBounds, colorFilter = ribbon)
-    val s = w * .40f
-    Icon(icon, null, Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(w * MIDDLE - s / 2, h * HEART - s / 2).size(s).testTag("medal_sign"), tint = if (share >= .5f) Color(0xFF5A3E12) else if (dark) Color(0xFFB9C1CE) else Color(0xFF6E665C))
+    if (share > 0f) Image(art, null, Modifier.fillMaxSize().drawWithContent { clipRect(top = size.height * edge) { this@drawWithContent.drawContent() } }, contentScale = ContentScale.FillBounds)
+    if (whole && ribbon != null) Image(art, null, Modifier.fillMaxSize().drawWithContent {
+        clipRect(bottom = size.height * RIBBON) { this@drawWithContent.drawContent() }; clipRect(size.width * .355f, size.height * RIBBON, size.width * .639f, size.height * .341f) { this@drawWithContent.drawContent() }
+    }, contentScale = ContentScale.FillBounds, colorFilter = ribbon)
+    // the part of the sign that lies on gold is dark, the part on grey is grey
+    val s = w * .40f; val top = h * HEART - s / 2; val place = Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(w * MIDDLE - s / 2, top).size(s); val line = ((h * edge - top) / s).coerceIn(0f, 1f)
+    if (line > 0f) Icon(icon, null, place.drawWithContent { clipRect(bottom = size.height * line) { this@drawWithContent.drawContent() } }, tint = if (dark) Color(0xFFB9C1CE) else Color(0xFF6E665C))
+    if (line < 1f) Icon(icon, null, place.drawWithContent { clipRect(top = size.height * line) { this@drawWithContent.drawContent() } }, tint = Color(0xFF4E340D))
 }
 
 fun medalsCount(n: Int) = if (n == 1) "ميدالية وحدة" else if (n == 2) "ميداليتين" else if (n % 100 in 3..10) "$n ميداليات" else "$n ميدالية"
@@ -94,7 +98,7 @@ private fun won(b: Badge): String = when (b.pic) {
     "candle" -> if (b.need == 1) "كملت جلسة تعلّم لآخرها، وضوّيت شمعتها." else "كملت ${b.need} جلسة تعلّم لآخرها."
     "course" -> if (b.need == 1) "خلصت أول كورس لك. اللي بعده أسهل." else "خلصت ${b.title} كاملة."
     "hours" -> "قضيت ${b.title.removeSuffix(" تعلّم")} تتعلم. هذا وقت لك أنت."
-    "days" -> "أنجزت شي واحد على الأقل في ${days(b.need)}."
+    "days" -> "${days(b.need)}، وفي كل يوم منها أنجزت شي."
     "book" -> if (b.need == 1) "خلصت أول كتاب، وصار على رفّك." else "خلصت ${b.title}، وكلها على رفّك."
     "good" -> "كتبت 30 شي حلو صار لك في أيامك."
     "week" -> "راجعت 4 أسابيع من حياتك."
@@ -119,19 +123,19 @@ fun MedalsPage(all: All, back: () -> Unit) {
         PageTitle("الميداليات", "اضغط أي ميدالية وتعرف وش قصتها", back)
         Card(Modifier.fillMaxWidth().testTag("course_medals")) {
             CardTitle("كورساتي"); if (courses.isEmpty()) Text("كل كورس تضيفه في التعلّم تنصنع له ميدالية باسمه هنا.", style = t.bodyMedium, color = c.onSurfaceVariant)
-            Row3(courses.map { x -> val been = learnedDays(x, all.sessions); val spent = all.sessions.filter { x.has(it) }.sumOf { it.seconds }; val small = if (x.finished) "أخذتها" else if (x.length > 0) "$been من ${days(x.length)}" else if (been > 0) days(been) else if (spent >= 60) time(spent) else "ما بديته"
-                Triple(Told(habitIcon(x.icon), courseShare(x, all), ribbon(x, all), x.name, if (x.finished) record(x, all) else if (x.length > 0) "ميدالية كورسك. تتلون مع كل يوم تتعلمه، وتصير ذهبية كاملة لما تضغط «خلصت الكورس»." else "ميدالية مجالك. ما حددت له مدة، فتبقى رمادية لين تضغط «خلصت الكورس» في التعلّم.",
-                    if (x.finished) "أخذتها" else if (x.length > been) "باقي لك ${days(x.length - been)}، وتعلمت $been من ${x.length}" else if (x.length > 0) "كملت مدته، وباقي تقول إنك خلصته" else if (been > 0) "تعلمته ${days(been)}" else if (spent >= 60) "تعلمت فيه ${time(spent)}" else "ما بديته للحين"), small, "medal_${x.name}") })
+            Row3(courses.map { x -> val been = learnedDays(x, all.sessions); val spent = all.sessions.filter { x.has(it) }.sumOf { it.seconds }; val small = if (x.finished) "أخذتها" else if (x.length > 0) "$been من\u00A0${days(x.length)}" else if (been > 0) days(been) else if (spent >= 60) time(spent) else "ما بديته"
+                Triple(Told(habitIcon(x.icon), courseShare(x, all), ribbon(x, all), x.name, if (x.finished) record(x, all) else if (x.length > 0) "ميدالية كورسك. تتلوّن مع كل يوم تتعلمه، وتصير ذهبية كاملة لما تقول إنك خلصته." else "ميدالية مجالك. ما حددت له مدة، فتبقى رمادية لين تضغط «خلصت الكورس» في التعلّم.",
+                    if (x.finished) "أخذتها" else if (x.length > 0 && been == 0) "ما بديته للحين، ومدته ${days(x.length)}" else if (x.length > been) "باقي لك ${days(x.length - been)}، وتعلمت $been من ${x.length}" else if (x.length > 0) "كملت مدته، وباقي تقول إنك خلصته" else if (been > 0) "تعلمته ${days(been)}" else if (spent >= 60) "تعلمت فيه ${time(spent)}" else "ما بديته للحين"), small, "medal_${x.name}") })
         }
         Card(Modifier.fillMaxWidth().testTag("badges")) {
-            CardTitle("شاراتك"); Text("${l.count { it.got }} من ${l.size}، محسوبة من أول ما بديت", style = t.bodyMedium, color = c.onSurfaceVariant)
-            Row3(l.sortedBy { !it.got }.map { b -> Triple(Told(badgeIcon(b.pic), if (b.got) 1f else 0f, 0, b.title, b.how, if (b.got) "أخذتها" else "باقي لك ${b.need - b.now}، ووصلت ${b.now} من ${b.need}"), if (b.got) "أخذتها" else "${b.now} من ${b.need}", "medal_${b.key}") })
+            CardTitle("ميداليات إنجازك"); Text("${l.count { it.got }} من ${l.size}، محسوبة من أول ما بديت", style = t.bodyMedium, color = c.onSurfaceVariant)
+            Row3(l.sortedBy { !it.got }.map { b -> Triple(Told(badgeIcon(b.pic), if (b.got) 1f else 0f, 0, b.title, b.how, if (b.got) "أخذتها" else if (b.need == 1) "ما أخذتها للحين" else "وصلت ${b.now} من ${b.need}، وباقي ${b.need - b.now}"), if (b.got) "أخذتها" else "${b.now} من ${b.need}", "medal_${b.key}") })
         }
     }
     open?.let { x -> Dialog({ open = null }) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         val s = remember { Animatable(if (Live.moving) .5f else 1f) }; val live = LocalLive.current; LaunchedEffect(Unit) { s.animateTo(1f, spring(.55f, Spring.StiffnessMediumLow)) }; DisposableEffect(Unit) { live.watchers++; onDispose { live.watchers-- } }
         Surface(Modifier.fillMaxWidth().testTag("medal_open"), MaterialTheme.shapes.extraLarge, c.surfaceContainer) { Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-            Medal(x.icon, x.share, x.kind, Modifier.height(240.dp).graphicsLayer { scaleX = s.value; scaleY = s.value; transformOrigin = TransformOrigin(.5f, 0f); rotationZ = 2.2f * sin(live.seconds.floatValue * 1.5f) })
+            Medal(x.icon, x.share, x.kind, Modifier.height(240.dp).graphicsLayer { scaleX = s.value; scaleY = s.value; transformOrigin = TransformOrigin(.5f, 0f); rotationZ = if (Live.moving) 2.2f * sin(live.seconds.floatValue * 1.5f) else 0f })
             Text(x.title, Modifier.padding(top = 8.dp).semantics { heading() }, style = t.headlineSmall, color = c.secondary, textAlign = TextAlign.Center); Text(x.how, Modifier.testTag("medal_how"), style = t.bodyLarge, textAlign = TextAlign.Center)
             Text(x.state, Modifier.testTag("medal_state"), style = t.titleMedium, color = c.tertiary)
             QuietButton("تمام", Modifier.fillMaxWidth().padding(top = 8.dp).testTag("medal_close")) { open = null }
@@ -142,7 +146,7 @@ fun MedalsPage(all: All, back: () -> Unit) {
 /** Something just earned, brought before him. */
 private class Prize(val key: String, val title: String, val text: String, val icon: ImageVector?, val kind: Long, val big: Boolean)
 private fun prizes(all: All): List<Prize> =
-    all.courses.filter { it.finished }.map { Prize("of:${it.id}", "خلصت ${it.name}", record(it, all), habitIcon(it.icon), ribbon(it, all), true) } +
+    all.courses.filter { it.finished }.map { Prize("of:${it.id}", "خلصت ${it.name}", record(it, all) + gift(it, all.courses, all.sessions).let { n -> if (n > 0) ".\nوانضاف لشجرتك ${fullDays(n)}." else "." }, habitIcon(it.icon), ribbon(it, all), true) } +
         all.grove.done.mapIndexed { i, _ -> Prize("tree:$i", "اكتملت شجرتك", "${fullDays(shapeDays.last())} من التعلّم صارت عرعرة معمّرة، وانزرعت جنبها بذرة جديدة.", null, 0, true) } +
         badges(all).filter { it.got }.map { Prize(it.key, it.title, won(it), badgeIcon(it.pic), 0, false) }
 
@@ -169,7 +173,8 @@ private fun Show(next: Prize, close: () -> Unit) {
     LaunchedEffect(Unit) { fall.animateTo(1f, spring(.62f, Spring.StiffnessLow)) }
     LaunchedEffect(Unit) { feel.performHapticFeedback(HapticFeedbackType.LongPress); time.animateTo(7f, tween(((7f - time.value) * 1000).toInt(), easing = LinearEasing)) }
     LaunchedEffect(Unit) { delay(420); feel.performHapticFeedback(HapticFeedbackType.Confirm) }
-    Box(Modifier.fillMaxSize().background(Color(0xFD0E1626)).clickable(null, null) {}.testTag("prize"), Alignment.Center) {
+    val tall = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .4f).dp     // the button stays in sight on a short phone
+    Box(Modifier.fillMaxSize().background(Color(0xFF0E1626)).clickable(null, null) {}.testTag("prize"), Alignment.Center) {
         val glow = Color(0xFFFFC93C)
         Canvas(Modifier.fillMaxSize()) {
             val mid = Offset(size.width / 2, size.height * .40f); val r = size.width * (.78f + .05f * sin(live.seconds.floatValue * 1.6f)) * fall.value.coerceIn(0f, 1.2f)
@@ -178,9 +183,9 @@ private fun Show(next: Prize, close: () -> Unit) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).systemBarsPadding().padding(28.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             Text("مبروك", style = t.headlineLarge, color = Color(0xFFFFE3A0))
             // it hangs from above: the swing dies away, and never quite ends
-            val swing = Modifier.graphicsLayer { translationY = (fall.value - 1f) * 900.dp.toPx(); transformOrigin = TransformOrigin(.5f, -.2f); rotationZ = 20f * exp(-1.1f * time.value) * cos(4.4f * time.value) + 1.6f * sin(live.seconds.floatValue * 1.3f); compositingStrategy = CompositingStrategy.Offscreen }
+            val swing = Modifier.graphicsLayer { translationY = (fall.value - 1f) * 900.dp.toPx(); transformOrigin = TransformOrigin(.5f, -.2f); rotationZ = 20f * exp(-1.1f * time.value) * cos(4.4f * time.value) + if (Live.moving) 1.6f * sin(live.seconds.floatValue * 1.3f) else 0f; compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent { drawContent(); val at = (time.value % 2.6f) / 1.1f; if (at < 1f) { val x = size.width * (at * 2.2f - .6f); drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .65f), Color.Transparent), Offset(x - size.width * .22f, 0f), Offset(x + size.width * .22f, size.height * .25f)), blendMode = BlendMode.SrcAtop) } }
-            if (next.icon != null) Medal(next.icon, 1f, next.kind, Modifier.height(if (next.big) 300.dp else 250.dp).then(swing)) else Image(painterResource(trees.last()), null, Modifier.height(300.dp).graphicsLayer { scaleX = fall.value; scaleY = fall.value; transformOrigin = TransformOrigin(.5f, 1f) })
+            if (next.icon != null) Medal(next.icon, 1f, next.kind, Modifier.height(minOf(if (next.big) 300.dp else 250.dp, tall)).then(swing)) else Image(painterResource(trees.last()), null, Modifier.height(minOf(300.dp, tall)).graphicsLayer { scaleX = fall.value; scaleY = fall.value; transformOrigin = TransformOrigin(.5f, 1f) })
             Text(next.title, Modifier.padding(top = 8.dp).semantics { heading() }.testTag("prize_title"), style = t.headlineMedium, color = Color(0xFFFFF6E6), textAlign = TextAlign.Center)
             Text(next.text, style = t.bodyLarge, color = Color(0xFFE6DCC8), textAlign = TextAlign.Center)
             MainButton("كمّل", Modifier.widthIn(min = 220.dp).padding(top = 12.dp).testTag("prize_ok")) { close() }

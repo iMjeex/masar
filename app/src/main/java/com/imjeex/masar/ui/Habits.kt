@@ -42,7 +42,7 @@ fun HabitsScreen(all: All, m: Moment, app: App, say: (String, String?, () -> Uni
                 Row(Modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 8.dp)) {
                     for (d in m.today - 6..m.today) {
                         val on = all.isDone(h, d); val name = if (d == m.today) "اليوم" else Days.weekday(d)
-                        Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).toggleable(on, role = Role.Checkbox) { if (it) feel.performHapticFeedback(HapticFeedbackType.Confirm); app.toggle(h, d) }.padding(vertical = 6.dp).testTag("day_${h.id}_${m.today - d}").semantics { contentDescription = name }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).toggleable(on, role = Role.Checkbox) { if (it) feel.performHapticFeedback(HapticFeedbackType.Confirm); app.toggle(h, d) }.padding(vertical = 6.dp).testTag("day_${h.id}_${m.today - d}").semantics { contentDescription = "${h.name}، $name" }, horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(if (d == m.today) "اليوم" else Days.letter(d), style = t.labelSmall, color = if (d == m.today) c.tertiary else c.onSurfaceVariant); Spacer(Modifier.height(4.dp)); Tick(on, 28)
                         }
                     }
@@ -65,9 +65,9 @@ private fun HabitSheet(h: Habit?, all: All, onDismiss: () -> Unit, onRemove: (Ha
         if (h == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             suggestions.filter { s -> all.habits.none { it.name == s.first } }.take(6).forEach { (n, i) -> Chip(n, name == n, icon = habitIcon(i)) { name = n; icon = i } }
         }
-        Text("الأيقونة", style = t.titleSmall, color = c.onSurfaceVariant)
+        Text("رمزها", style = t.titleSmall, color = c.onSurfaceVariant)
         FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), maxItemsInEachRow = 6) {
-            habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "أيقونة ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
+            habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
             repeat((6 - habitIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) }
         }
         MainButton(if (h == null) "أضفها" else "احفظ", Modifier.fillMaxWidth().testTag("habit_save"), enabled = name.isNotBlank()) { if (!saved) { saved = true; onSave(name.trim(), icon); onDismiss() } }

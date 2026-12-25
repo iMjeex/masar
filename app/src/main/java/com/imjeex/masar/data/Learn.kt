@@ -35,11 +35,13 @@ fun learnedDays(x: Course, sessions: List<Session>): Int = sessions.filter { it.
 /** What finishing a course gives the tree: a day for every ten it took, and one at least; nothing for a course never begun. */
 fun reward(x: Course, sessions: List<Session>): Int = learnedDays(x, sessions).let { if (it == 0) 0 else maxOf(1, it / 10) }
 
+/** What finishing [x] gives beyond what it gave the time before, if it was taken up again. */
+fun gift(x: Course, courses: List<Course>, sessions: List<Session>): Int = maxOf(0, reward(x, sessions) - (courses.filter { it.id != x.id && it.name == x.name && it.since == x.since && it.doneDay > 0 && (x.doneDay == 0L || it.doneDay < x.doneDay) }.maxOfOrNull { reward(it, sessions) } ?: 0))
+
 /** Every day gives the share of its courses that was finished; the whole of them is a whole day. What he learned while nothing was on his list is whole too. */
 fun grove(courses: List<Course>, sessions: List<Session>): Grove {
     val lit = sessions.filter { it.candle }.groupBy({ it.day }, { it.field }).mapValues { it.value.toSet() }; val ends = courses.filter { it.doneDay > 0 }.sortedBy { it.doneDay }
-    // one taken up again and finished once more gives only what is new since the first time
-    val given = HashMap<Pair<String, Long>, Int>(); val gifts = ends.map { x -> val k = x.name to x.since; val all = reward(x, sessions); val had = given[k] ?: 0; given[k] = maxOf(had, all); x.doneDay to maxOf(0, all - had) }
+    val gifts = ends.map { it.doneDay to gift(it, courses, sessions) }
     var sum = 0.0; val done = mutableListOf<Long>()
     (lit.keys + ends.map { it.doneDay }).distinct().sorted().forEach { d ->
         val on = courses.filter { it.on(d) }; val names = lit[d].orEmpty()
@@ -55,10 +57,10 @@ fun fullDays(n: Int) = if (n == 1) "يوم كامل" else if (n == 2) "يومي�
 /** A medal: earned for something the app counts, or made for a course he wrote himself. [how]: what it is for. */
 data class Badge(val key: String, val title: String, val pic: String, val now: Int, val need: Int, val how: String) { val got get() = now >= need }
 fun badges(all: All): List<Badge> {
-    val l = all.life; val candles = all.sessions.count { it.candle }; val done = l.books.count { it.state == Book.DONE }; val hours = all.sessions.sumOf { it.seconds } / 3600; val good = l.journal.sumOf { it.goods.size }; val courses = all.courses.count { it.finished }
+    val l = all.life; val candles = all.sessions.count { it.candle }; val done = l.books.count { it.state == Book.DONE }; val hours = all.sessions.sumOf { it.seconds } / 3600; val good = l.journal.sumOf { it.goods.size }; val courses = all.courses.filter { it.doneDay > 0 }.distinctBy { it.name to it.since }.size
     fun set(pic: String, now: Int, how: String, vararg l: Pair<Int, String>) = l.map { (n, title) -> Badge("$pic:$n", title, pic, now, n, how) }
     return set("candle", candles, "كل جلسة تعلّم تكملها لآخرها تضوي شمعة، وكل شمعة تنحسب هنا.", 1 to "أول شمعة", 25 to "25 شمعة", 100 to "100 شمعة") +
-        set("course", courses, "لما تنهي كورس وتضغط «خلصت الكورس» في التعلّم.", 1 to "أول كورس", 3 to "3 كورسات", 5 to "5 كورسات", 10 to "10 كورسات") +
+        set("course", courses, "كل كورس تقول في التعلّم إنك خلصته ينحسب هنا.", 1 to "أول كورس", 3 to "3 كورسات", 5 to "5 كورسات", 10 to "10 كورسات") +
         set("hours", hours, "مجموع وقتك في جلسات التعلّم، بكل مجالاتك.", 10 to "10 ساعات تعلّم", 50 to "50 ساعة تعلّم") +
         set("days", all.activeDays, "يوم الإنجاز هو أي يوم سويت فيه شي واحد على الأقل: عادة، أو جلسة تعلّم، أو قراءة، أو يوميات، أو مهمة من تركيزك، أو نشاط من أسبوعك.", 7 to "7 أيام إنجاز", 30 to "30 يوم إنجاز", 100 to "100 يوم إنجاز", 200 to "200 يوم إنجاز") +
         set("book", done, "كل كتاب تخلصه ويوقف على رفّك.", 1 to "أول كتاب", 5 to "5 كتب", 12 to "12 كتاب") +

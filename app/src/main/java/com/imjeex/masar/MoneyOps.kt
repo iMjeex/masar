@@ -114,7 +114,7 @@ suspend fun App.sayUnpaid() {
         .setContentIntent(open).setAutoCancel(true).build())
 }
 class MoneyReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { val wait = goAsync(); val app = ctx.app; app.scope.launch { try { app.sayUnpaid(); app.remind() } finally { wait.finish() } } }
+    override fun onReceive(ctx: Context, intent: Intent) { val wait = goAsync(); val app = ctx.app; app.scope.launch { try { app.write { sayUnpaid(); remind() }.join() } finally { wait.finish() } } }
 }
 
 // ---------------------------------------------------------------- for Excel

@@ -22,7 +22,7 @@ import com.imjeex.masar.R
 private val Day = lightColorScheme(
     primary = Color(0xFFF2C95F), onPrimary = Color(0xFF3B2A1C), primaryContainer = Color(0xFFFBE8B8), onPrimaryContainer = Color(0xFF4A3524),
     secondary = Color(0xFF4A3524), onSecondary = Color(0xFFFFFBF3), secondaryContainer = Color(0xFFE6EBD6), onSecondaryContainer = Color(0xFF33451F),
-    tertiary = Color(0xFF5B7740), onTertiary = Color.White, tertiaryContainer = Color(0xFFE6EBD6), onTertiaryContainer = Color(0xFF33451F),
+    tertiary = Color(0xFF557139), onTertiary = Color.White, tertiaryContainer = Color(0xFFE6EBD6), onTertiaryContainer = Color(0xFF33451F),
     background = Color(0xFFF6EEE1), onBackground = Color(0xFF3B2A1C), surface = Color(0xFFF6EEE1), onSurface = Color(0xFF3B2A1C), onSurfaceVariant = Color(0xFF665040),
     surfaceContainerLowest = Color(0xFFFFFBF3), surfaceContainerLow = Color(0xFFF6EEE1), surfaceContainer = Color(0xFFFFFBF3), surfaceContainerHigh = Color(0xFFF1E6D3), surfaceContainerHighest = Color(0xFFE9DBC4),
     outline = Color(0xFF85705B), outlineVariant = Color(0xFFE5D8C3), error = Color(0xFFA33B2A), onError = Color.White,

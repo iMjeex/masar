@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
         val wish = rememberSaveable { mutableStateOf("") }; val length = rememberSaveable(all.prefs.sessionMinutes) { mutableIntStateOf(0) }     // what he chose to learn outlives the tab
         val page = rememberSaveable { mutableStateOf("home") }     // where he is in the money part
         val mine = rememberSaveable { mutableStateOf("home") }     // and in his own
+        var fromToday by rememberSaveable { mutableStateOf(false) }     // a page of his own that he opened from the first one leads back there
         LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) { tab = Tab.MONEY; page.value = "bills" }; if (wanted == "WEEK") { tab = Tab.ME; mine.value = "week" }; wanted = null }
         BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
@@ -97,19 +98,19 @@ class MainActivity : ComponentActivity() {
         val run = all.prefs.run
         LaunchedEffect(run, m.now) { if (run != null && run.pausedLeft == null) { val wait = run.endAt - com.imjeex.masar.logic.Clock.now(); if (wait > 0) kotlinx.coroutines.delay(wait); app.finishIfDue() } }
         val today by rememberUpdatedState(m.today)
-        LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { app.candleLit.collect {
-            feel.performHapticFeedback(HapticFeedbackType.Confirm); val a = app.all.first { it.prefs.run == null }; val lit = a.times(today)
-            say(if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت تعلّمك اليوم كله" else "ضوّيت شمعة ${a.sessions.lastOrNull()?.field.orEmpty()}", null) {}
+        LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { app.candleLit.collect { field ->
+            feel.performHapticFeedback(HapticFeedbackType.Confirm); kotlinx.coroutines.withTimeoutOrNull(2000) { app.all.first { it.prefs.run == null && field in it.times(today) } }; val a = app.all.value; val lit = a.times(today)
+            say(if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "ضوّيت شمعة $field", null) {}
         } } }
-        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
-            bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; tab = it } }) { p ->
+        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
+            bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; fromToday = false; tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).imePadding(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
-                    Tab.TODAY -> Today(all, m, app, say, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { p -> mine.value = p; tab = Tab.ME }) { covered = it }
+                    Tab.TODAY -> Today(all, m, app, say, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { p -> mine.value = p; fromToday = true; tab = Tab.ME }) { covered = it }
                     Tab.HABITS -> HabitsScreen(all, m, app, say)
                     Tab.LEARN -> LearnScreen(all, m, app, wish, length, say)
                     Tab.MONEY -> MoneyScreen(all, m, app, page, say)
-                    Tab.ME -> MeScreen(all, m, app, mine, say)
+                    Tab.ME -> MeScreen(all, m, app, mine, say) { mine.value = "home"; if (fromToday) { fromToday = false; tab = Tab.TODAY } }
                 }
             }
         }

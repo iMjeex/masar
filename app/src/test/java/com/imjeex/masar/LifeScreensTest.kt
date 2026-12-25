@@ -73,7 +73,7 @@ class LifeScreensTest {
     }
 
     @Test fun theWeek() {
-        lived(); open("2027-01-05T18:00:00", "week"); see("week"); shot("e0_week"); tap("cell_4_0"); see("event_sheet"); shot("e1_event"); type("event_title", "تجديد الجواز"); tapDown("event_time"); see("time_ok"); shot("e2_time"); tap("time_ok"); text("event_says", "أذكرك قبله بنص ساعة، ثم 20 دقيقة، ثم 10، ثم دقيقة."); tapDown("event_save"); gone("event_sheet")
+        lived(); open("2027-01-05T18:00:00", "week"); see("week"); shot("e0_week"); tap("cell_4_0"); see("event_sheet"); shot("e1_event"); type("event_title", "تجديد الجواز"); tapDown("event_time"); see("time_ok"); shot("e2_time"); tap("time_ok"); text("event_says", "أذكّرك قبله بنص ساعة، ثم 20 دقيقة، ثم 10، ثم دقيقة."); tapDown("event_save"); gone("event_sheet")
         until("kept") { l -> l.events.last().let { it.title == "تجديد الجواز" && it.day == day("2027-01-07") && it.minute == 540 && it.part == 0 } }; val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); rule.waitUntil(5000) { alarm.scheduledAlarms.any { it.triggerAtMs == ms("2027-01-05T18:30:00") } }
         // held, and carried two rows down
         val from = rule.onNodeWithTag("event_تجديد الجواز", true).fetchSemanticsNode().boundsInRoot; val to = rule.onNodeWithTag("cell_6_2", true).fetchSemanticsNode().boundsInRoot
@@ -82,7 +82,7 @@ class LifeScreensTest {
         tap("event_نادي"); see("event_sheet"); shot("e5_weekly"); tapDown("event_stop"); gone("event_sheet"); until("stopped") { l -> l.events.count { it.title == "نادي" && it.until > 0 } == 1 }; aside()
         tapDown("review"); see("review_sheet"); type("review_good", "خلصت الدروس"); tapDown("later_مذاكرة إدارة"); until("next week") { l -> l.events.first { it.id == 5L }.day == day("2027-01-11") }; shot("e6_review"); tapDown("review_save"); gone("review_sheet"); until("reviewed") { it.review(day("2027-01-03"))?.good == "خلصت الدروس" }; aside(); rule.onNodeWithTag("look_back").performScrollTo(); shot("e7_reviewed"); tapDown("week_before"); shot("e8_before")
     }
-    @Test fun aTimeThatHasPassed() { lived(); open("2027-01-05T22:00:00", "week"); tap("cell_2_1"); type("event_title", "مكالمة"); tapDown("event_time"); tap("time_ok"); text("event_says", "هالوقت راح، وما فيه تذكير له."); shot("e9_passed"); tapDown("event_tomorrow"); text("event_says", "أذكرك قبله بنص ساعة، ثم 20 دقيقة، ثم 10، ثم دقيقة."); tapDown("event_save"); gone("event_sheet"); until("tomorrow") { l -> l.events.last().day == day("2027-01-06") } }
+    @Test fun aTimeThatHasPassed() { lived(); open("2027-01-05T22:00:00", "week"); tap("cell_2_1"); type("event_title", "مكالمة"); tapDown("event_time"); tap("time_ok"); text("event_says", "هالوقت راح، وما فيه تذكير له."); shot("e9_passed"); tapDown("event_tomorrow"); text("event_says", "أذكّرك قبله بنص ساعة، ثم 20 دقيقة، ثم 10، ثم دقيقة."); tapDown("event_save"); gone("event_sheet"); until("tomorrow") { l -> l.events.last().day == day("2027-01-06") } }
     @Test fun afterMidnight() { lived(); open("2027-01-06T01:00:00"); see("today"); rule.onNodeWithTag("events").performScrollTo(); shot("f4_midnight"); tapDown("did_موعد أسنان"); until("the evening, done after midnight") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone } }
     @Test fun aReminderSaysItsName() {
         lived(); open("2027-01-05T18:00:00"); val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); 
@@ -142,19 +142,19 @@ class LifeScreensTest {
         lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); tapDown("set_quiet"); see("quiet_sheet"); tap("quiet_on"); rule.waitUntil(5000) { app.all.value.prefs.quiet }; shot("s0_quiet"); val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); val alarm = shadowOf(app.getSystemService(AlarmManager::class.java))
         runBlocking { app.saveEvent(Event(30, "مكالمة البنك", day("2027-01-06"), 1, 13 * 60)).join() }; assertTrue("woken at the end of them", runBlocking { missed(app.lifeNow(), now, app.prefsNow().hush) }.entries.first().let { (k, v) -> k == ms("2027-01-06T15:00:00") && v.single().id == 30L })
         now = ms("2027-01-06T12:30:01"); runBlocking { app.sayEvents(ms("2027-01-06T12:30:00")) }; assertEquals("nothing rings", 0, nm.size()); runBlocking { app.ringEvents() }; assertTrue(alarm.scheduledAlarms.any { it.triggerAtMs == ms("2027-01-06T15:00:00") })
-        now = ms("2027-01-06T15:00:01"); runBlocking { app.sayEvents(ms("2027-01-06T15:00:00")) }; assertEquals(1, nm.size()); assertEquals("فاتك في وقت الهدوء", shadowOf(nm.allNotifications.last()).contentTitle.toString()); assertEquals("مكالمة البنك، 1:00 م", shadowOf(nm.allNotifications.last()).contentText.toString())
+        now = ms("2027-01-06T15:00:01"); runBlocking { app.sayEvents(ms("2027-01-06T15:00:00")) }; assertEquals(1, nm.size()); assertEquals("مواعيد وقت الهدوء", shadowOf(nm.allNotifications.last()).contentTitle.toString()); assertEquals("مكالمة البنك، 1:00 م", shadowOf(nm.allNotifications.last()).contentText.toString())
     }
     /** The buttons under a notice, and a tone of its own. */
     @Test fun anAnswerToTheNotice() {
         lived(); open("2027-01-05T18:00:00"); val nm = app.getSystemService(NotificationManager::class.java); val s = shadowOf(nm); val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); val at = ms("2027-01-05T19:00:00"); runBlocking { app.saveEvent(app.dao.eventList().first { it.id == 3L }.copy(sound = "content://settings/system/alarm_alert")).join() }
-        now = ms("2027-01-05T18:30:01"); runBlocking { app.sayEvents(ms("2027-01-05T18:30:00")) }; val n = s.allNotifications.last(); assertEquals(listOf("تم", "ذكرني بعد 10 دقايق"), n.actions.map { it.title.toString() }); assertEquals("content://settings/system/alarm_alert", nm.getNotificationChannel(n.channelId).sound.toString())
+        now = ms("2027-01-05T18:30:01"); runBlocking { app.sayEvents(ms("2027-01-05T18:30:00")) }; val n = s.allNotifications.last(); assertEquals(listOf("تم", "ذكّرني بعد 10 دقايق"), n.actions.map { it.title.toString() }); assertEquals("content://settings/system/alarm_alert", nm.getNotificationChannel(n.channelId).sound.toString())
         runBlocking { app.answer("later", 3, at).join() }; assertEquals("put away", 0, s.size()); assertTrue(alarm.scheduledAlarms.any { it.triggerAtMs == now + 600_000 }); now += 600_000; runBlocking { app.sayEvents(now) }; assertEquals("بعد 20 دقيقة، الساعة 7:00 م", shadowOf(s.allNotifications.last()).contentText.toString())
         runBlocking { app.answer("done", 3, at).join() }; until("done from the notice") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone }; assertEquals(0, s.size()); now = ms("2027-01-05T18:50:01"); runBlocking { app.sayEvents(ms("2027-01-05T18:50:00")) }; assertEquals("done, so no more", 0, s.size())
     }
     /** The phone was off when the quiet hours ended: he is told when it is on again, and once. */
     @Test fun toldLate() {
         lived(); open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4, medals = emptySet(), quiet = true, summed = ms("2027-01-05T18:00:00"))); val s = shadowOf(app.getSystemService(NotificationManager::class.java))
-        runBlocking { app.saveEvent(Event(30, "مكالمة البنك", day("2027-01-06"), 1, 13 * 60)).join(); now = ms("2027-01-06T15:20:00"); app.rearm() }; assertEquals("فاتك في وقت الهدوء", shadowOf(s.allNotifications.last()).contentTitle.toString()); app.getSystemService(NotificationManager::class.java).cancelAll(); runBlocking { app.rearm() }; assertEquals("once", 0, s.size())
+        runBlocking { app.saveEvent(Event(30, "مكالمة البنك", day("2027-01-06"), 1, 13 * 60)).join(); now = ms("2027-01-06T15:20:00"); app.rearm() }; assertEquals("مواعيد وقت الهدوء", shadowOf(s.allNotifications.last()).contentTitle.toString()); app.getSystemService(NotificationManager::class.java).cancelAll(); runBlocking { app.rearm() }; assertEquals("once", 0, s.size())
     }
     /** At two in the night the evening he has marked still belongs to yesterday for the old version: the new rule waits for the afternoon, and nothing is cut off. */
     @Test fun updatedInTheMiddleOfHisNight() {
@@ -167,6 +167,33 @@ class LifeScreensTest {
         lived(); open("2027-01-05T18:00:00"); val e = app.all.value.life.events.first { it.id == 1L }; val first = e.day; runBlocking { app.dao.putEventsDone(listOf(EventDone(1, first), EventDone(1, first + 7), EventDone(1, first + 14))); val seen = first + 7
             val l = changed(e, seen, e.copy(day = seen, minute = 1140)); app.putEvents(l, e, seen).join(); assertEquals(setOf(EventDone(1, first), EventDone(l[1].id, first + 7), EventDone(l[1].id, first + 14)), app.dao.eventDoneList().toSet()); app.putBack(e, l, seen).join(); assertEquals(setOf(EventDone(1, first), EventDone(1, first + 7), EventDone(1, first + 14)), app.dao.eventDoneList().toSet()); assertEquals(e, app.dao.eventList().first { it.id == 1L })
             val m = moved(e, seen, seen + 1, 2); app.putEvents(m, e, seen).join(); assertTrue(EventDone(m[1].id, first + 8) in app.dao.eventDoneList()); app.putBack(e, m, seen).join(); assertEquals(3, app.dao.eventDoneList().count { it.event == 1L }) }
+    }
+    /** What he has ticked stays where it is when the change only begins in a later week, and goes along to another day of its first week. */
+    @Test fun ticksStay() {
+        lived(); open("2027-01-05T18:00:00"); val e = app.all.value.life.events.first { it.id == 1L }; val seen = day("2027-01-04"); val l = changed(e, seen, e.copy(day = seen + 8)); runBlocking { app.putEvents(l, e, seen).join(); val t = app.dao.eventDoneList(); assertTrue("$t", EventDone(1, seen) in t && t.none { it.event == l[1].id }) }
+        val n = Event(40, "جديد", seen, 0, 600, true); runBlocking { app.dao.putEvents(listOf(n)); app.dao.putEventsDone(listOf(EventDone(40, seen))); val m = moved(n, seen, seen + 2, 0); assertEquals(1, m.size); app.putEvents(m, n, seen).join(); assertTrue(EventDone(40, seen + 2) in app.dao.eventDoneList()); app.putBack(n, m, seen).join(); assertTrue(EventDone(40, seen) in app.dao.eventDoneList() && EventDone(40, seen + 2) !in app.dao.eventDoneList()) }
+    }
+    /** The phone woke two seconds late, and two things were due meanwhile: both are said. */
+    @Test fun lateByTwoSeconds() {
+        lived(); open("2027-01-05T18:00:00"); val s = shadowOf(app.getSystemService(NotificationManager::class.java)); val start = ms("2027-01-05T19:00:00"); runBlocking { app.saveEvent(Event(50, "ثاني", day("2027-01-05"), 2, 19 * 60 + 10)).join(); app.prefs { it.copy(later = listOf(Later(3, start, ms("2027-01-05T18:40:01")))) } }
+        now = ms("2027-01-05T18:40:02"); runBlocking { app.sayEvents(ms("2027-01-05T18:40:00"), now) }; assertEquals(setOf("موعد أسنان", "ثاني"), s.allNotifications.map { shadowOf(it).contentTitle.toString() }.toSet())
+    }
+    /** Taken up again and then taken off, a finished course is the finished one again; and one finished today is not halved by the next. */
+    @Test fun aFinishedCourseStaysHis() {
+        lived(); open("2027-01-05T18:00:00"); val t = day("2027-01-05"); fun a() = app.all.value; runBlocking { app.dao.putCourses(listOf(Course(9, "قديم", "book", 0, t - 40, t - 40, doneDay = t - 30))); app.dao.putSessions((0L..3L).map { Session(70 + it, t - 35 + it, "قديم", 1500, true) }); app.reopenCourse(a().courses.first { it.id == 9L }.copy()).join() }
+        rule.waitUntil(5000) { a().learning.any { it.name == "قديم" } }; assertTrue("first course", badges(a()).first { it.key == "course:1" }.got); val up = a().learning.first { it.name == "قديم" }; runBlocking { app.dropCourse(up).join() }; rule.waitUntil(5000) { a().courses.any { it.id == 9L && it.finished } }; assertTrue("of:9" in a().prefs.medals!!); runBlocking { app.putCourse(up).join() }; rule.waitUntil(5000) { a().courses.first { it.id == 9L }.let { !it.finished } && a().learning.any { it.name == "قديم" } }
+        runBlocking { app.finishCourse(a().learning.first { it.name == "إنجليزي" }).join(); val was = app.all.first { x -> x.courses.any { it.name == "إنجليزي" && it.finished } }.grove.grown; app.saveCourse(null, "تالي", "book", 0).join(); val now = app.all.first { x -> x.learning.any { it.name == "تالي" } }.grove.grown; assertTrue("$was to $now", now >= was - 1e-9) }
+    }
+    /** Back leads to where he came from, and an activity he put elsewhere is spoken of. */
+    @Test fun backWhereHeWas() {
+        lived(); open("2027-01-05T18:00:00"); tapDown("today_tree"); see("tree"); tap("money_back"); see("greeting"); tapDown("to_week"); see("week"); tap("to_month"); tap("money_back"); see("cell_0_0"); tap("cell_4_1"); type("event_title", "بعيد"); tapDown("event_day"); see("day_ok"); rule.onNodeWithTag("day_ok").performClick(); tapDown("event_save"); gone("event_sheet"); tap("money_back"); see("greeting")
+        tap("tab_ME"); tapDown("go_week"); tap("money_back"); see("go_week")
+    }
+    /** Measured: every number of the month in the middle of its square, the arrow on the line of the title on every page, and the first card at one height. */
+    @Test fun straightLines() {
+        lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); fun box(tag: String) = rule.onAllNodesWithTag(tag, true).onFirst().fetchSemanticsNode().let { androidx.compose.ui.geometry.Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+        val lines = listOf("week" to "الأسبوع", "books" to "الكتب", "aims" to "أهدافي", "medals" to "الميداليات", "tree" to "شجرتك").map { (p, title) -> tapDown("go_$p"); see("money_back"); rule.waitForIdle(); val arrow = box("money_back").center.y; val t = rule.onAllNodes(hasText(title) and isHeading(), true).onFirst().fetchSemanticsNode().let { it.positionInRoot.y + it.size.height / 2f }; assertEquals("$p: the arrow on the title's line", t, arrow, 2f); tap("money_back"); arrow }; assertTrue("$lines", lines.max() - lines.min() < 1f)
+        tapDown("go_week"); tap("to_month"); (1..31).forEach { d -> val cell = box("date_$d"); val n = rule.onNode(hasText("$d") and hasAnyAncestor(hasTestTag("date_$d")), true).fetchSemanticsNode(); assertEquals("day $d", cell.center.y, n.positionInRoot.y + n.size.height / 2f, 1.5f); assertEquals(cell.center.x, n.positionInRoot.x + n.size.width / 2f, 1.5f) }
     }
     /** A name that has hours of its own is not given to another; adding, taking off and taking up again leave the tree as it is. */
     @Test fun coursesDoNotMix() {
@@ -183,7 +210,7 @@ class LifeScreensTest {
         tapDown("field_تحليل البيانات بباور بي آي متقدم"); rule.mainClock.advanceTimeBy(600); rule.waitForIdle(); shot("t4_long"); rule.onNodeWithTag("finished").performScrollTo(); shot("t5_finished"); tap("tab_ME"); tapDown("go_medals"); shot("t6_medals"); tapDown("medal_دورة 3"); see("medal_open"); shot("t7_ribbon")
     }
     @Test fun theMonthAtNight() { lived(); open("2027-01-05T22:00:00", "week"); tap("to_month"); shot("t8_month_night") }
-    @Test fun anEmptyMonth() { open("2027-01-05T18:00:00", "week"); tap("to_month"); text("month_says", "ما فيه مواعيد بهالشهر. اضغط يوم ويفتح لك أسبوعه وتضيف."); shot("t9_month_empty") }
+    @Test fun anEmptyMonth() { open("2027-01-05T18:00:00", "week"); tap("to_month"); text("month_says", "ما فيه أنشطة في يناير. اضغط أي يوم ويفتح لك أسبوعه وتضيف."); shot("t9_month_empty") }
 
     /** Measured on the picture itself: the middle of the sign against the middle of the disc it lies on, in shares of the disc. */
     private fun signs(name: String, least: Int) {

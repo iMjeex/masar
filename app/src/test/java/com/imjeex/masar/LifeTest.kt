@@ -92,13 +92,30 @@ class LifeTest {
         assertTrue(l[1].on(feb) && l[1].on(day("2027-03-31")) && !l[1].on(day("2027-03-28")) && l[1].on(day("2027-04-30"))); assertTrue(moved(z, feb, feb, 0)[1].on(day("2027-03-31"))); assertTrue("another day is his own choice", moved(z, feb, feb - 3, 0)[1].let { it.on(day("2027-03-25")) && !it.on(day("2027-03-31")) })
         val again = changed(l[1], day("2027-04-30"), l[1].copy(day = day("2027-04-30"), minute = 600, part = 0)); assertTrue(again[1].on(day("2027-05-31"))); assertEquals("only its name", 31, changed(l[1], day("2027-04-30"), l[1].copy(title = "x", day = day("2027-04-30")))[0].anchor)
     }
+    /** Given a day in a later week, month or on a later day, it goes on as it is until then: nothing falls out, and nothing comes twice. */
+    @Test fun aLaterDayBeginsLater() {
+        val w = Event(1, "نادي", sun + 3, 2, 1200, again = true); val l = changed(w, sun + 3, w.copy(day = sun + 9)); assertEquals(2, l.size); assertTrue(l[0].on(sun + 3) && !l[0].on(sun + 10) && l[1].on(sun + 9) && l[1].on(sun + 16))
+        val far = changed(w, sun + 10, w.copy(day = sun + 23)); assertEquals(listOf(3L, 10, 17, 23, 30), (0L..32L).filter { d -> far.any { it.on(sun + d) } })
+        val back = changed(w, sun + 24, w.copy(day = sun + 16)); assertEquals("an earlier week, and not twice", listOf(3L, 10, 16, 23, 30), (0L..32L).filter { d -> back.any { it.on(sun + d) } })
+        val d = Event(1, "دواء", sun, 0, 540, true, every = Event.DAY); val on = changed(d, sun + 5, d.copy(day = sun + 8, minute = 600)); assertTrue((0L..20L).all { x -> on.count { it.on(sun + x) } == 1 } && on[1].on(sun + 8) && !on[1].on(sun + 7)); val ago = changed(d, sun + 5, d.copy(day = sun + 2, minute = 600)); assertTrue((0L..20L).all { x -> ago.count { it.on(sun + x) } == 1 })
+        val m = Event(1, "فواتير", day("2026-12-27"), 1, 960, true, every = Event.MONTH); val next = changed(m, day("2027-01-27"), m.copy(day = day("2027-02-25"))); assertTrue(next[0].on(day("2027-01-27")) && !next[0].on(day("2027-02-27")) && next[1].on(day("2027-02-25")) && next[1].on(day("2027-03-25")))
+        val same = changed(m, day("2027-01-27"), m.copy(day = day("2027-01-25"))); assertTrue("in its own month it is carried", !same[0].on(day("2027-01-27")) && same[1].on(day("2027-01-25")))
+    }
+    @Test fun whatTheQuietHoldsBack() {
+        val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int) = Event(h.toLong(), "م$h", sun, 1, h * 60); val l = Life(listOf(ev(7), ev(9), ev(11), ev(14), ev(16))); assertEquals(listOf(9L, 11), held(l, at("2027-01-03T13:30:00"), q).map { it.id }); assertTrue(held(l, at("2027-01-03T15:30:00"), q).isEmpty() || !q.has(at("2027-01-03T15:30:00")))
+        val e = Event(5, "x", sun, 0, 8 * 60 + 5); assertTrue("he heard it when he had asked for it", missed(Life(listOf(e)), at("2027-01-03T06:00:00"), q, listOf(Later(5, at("2027-01-03T08:05:00"), at("2027-01-03T08:04:30")))).isEmpty())
+    }
+    @Test fun wordsAndNumbers() {
+        assertEquals(listOf("يوم كامل", "يومين كاملين", "3 أيام كاملة", "11 يوم كامل"), listOf(1, 2, 3, 11).map { fullDays(it) }); assertEquals("103 ساعات", time(103 * 3600)); assertEquals("100 ساعة و5 د", time(100 * 3600 + 300)); assertEquals("ساعتين", time(7200))
+        assertEquals(listOf("هدف واحد قدامك", "تحقق هدفك"), listOf(0L, sun).map { com.imjeex.masar.ui.reached(listOf(Aim(1, "a", "", 0, 0, doneDay = it))) })
+    }
     /** What he adds, takes off or takes up again does not make the tree smaller. */
     @Test fun theTreeOnlyGrows() {
         val old = learn(sun, "قديم") + learn(sun + 1, "قديم"); assertEquals("learned before there was a list", 2.0, grove(listOf(course(1, "إكسل", sun + 5)), old).grown, 1e-9)
         val s = (0L until 220L).flatMap { learn(sun + it, "إكسل") }; val x = course(1, "إكسل", length = 220).copy(doneDay = sun + 219); assertEquals(1, grove(listOf(x), s).done.size)
         val up = listOf(x.copy(goneDay = x.doneDay + 1), x.copy(id = 2, day = sun + 230, doneDay = 0)); assertEquals("taken up again, the grown tree stays", grove(listOf(x), s), grove(up, s))
         val more = s + (0L until 30L).flatMap { learn(sun + 230 + it, "إكسل") }; val twice = listOf(up[0], up[1].copy(doneDay = sun + 259)); assertEquals("finished again it gives what is new", 220 + 22 + 30 + 3 - 240.0, grove(twice, more).grown, 1e-9)
-        assertTrue(!up[0].finished && !up[0].open && up[1].open); assertEquals(250, learnedDays(twice[1], more))
+        assertTrue(!up[0].finished && !up[0].open && up[1].open); assertEquals("what the question promises is what comes", listOf(22, 3), listOf(gift(x, listOf(x), s), gift(twice[1].copy(doneDay = 0), up, more))); assertEquals(250, learnedDays(twice[1], more))
     }
     @Test fun askedToBeRemindedLater() {
         val e = Event(1, "أسنان", sun, 2, 19 * 60); val start = at("2027-01-03T19:00:00"); fun r(now: String, asked: String) = reminders(Life(listOf(e)), at(now), later = listOf(Later(1, start, at(asked)))).map { ((it.first - at("2027-01-03T18:00:00")) / 1000).toInt() }

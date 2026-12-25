@@ -96,8 +96,8 @@ fun BillSheet(d: Due?, mo: Month, m: Moment, app: App, close: () -> Unit) = Shee
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("كل شهر", monthly, Modifier.testTag("bill_monthly")) { monthly = true }; Chip("مرة وحدة", !monthly, Modifier.testTag("bill_once")) { monthly = false } }
     if (d?.paid != true) Since(now) { now = it }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("bill_save"), enabled = name.isNotBlank() && amount(sum) > 0) { if (!saved) { saved = true; app.saveBill(d, name.trim(), amount(sum), monthly, now); ask(); close() } }
-    if (d != null && d.paid && d.monthly) Remove("وقفها", "bill_stop", "توقف ${d.name}؟", "ما تنزل لك الشهر الجاي، واللي دفعته هالشهر يبقى محسوب. لو سجلتها بالغلط، شيل علامة الدفع وبعدها احذفها.", "وقفها") { app.stopBill(d); close() }
-    else if (d != null) Remove("احذف الفاتورة", "bill_remove", "تحذف ${d.name}؟", if (d.month < 0) "ما تنزل لك مع راتبك الجاي." else "يرجع مبلغها لـ«آمن للصرف»، وما تنزل لك الشهر الجاي.") { app.dropDue(d); close() }
+    if (d != null && d.paid && d.monthly) Remove("وقّفها", "bill_stop", "توقّف «${d.name}»؟", "ما تنزل لك الشهر الجاي، واللي دفعته هالشهر يبقى محسوب. لو سجلتها بالغلط، شيل علامة الدفع وبعدها احذفها.", "وقّفها") { app.stopBill(d); close() }
+    else if (d != null) Remove("احذف الفاتورة", "bill_remove", "تحذف «${d.name}»؟", if (d.month < 0) "ما تنزل لك مع راتبك الجاي." else "يرجع مبلغها لـ«آمن للصرف»، وما تنزل لك الشهر الجاي.") { app.dropDue(d); close() }
 }
 
 @Composable
@@ -110,15 +110,15 @@ fun PlanSheet(b: Money, p: Plan?, kind: Int, mo: Month, m: Moment, app: App, clo
         MoneyField(start, { start = it }, if (goal) "وفّرت منه شي قبل؟ (اختياري)" else "سددت منه شي قبل؟ (اختياري)", "plan_start")
         if (mine?.paid != true && amount(monthly) > 0) Since(since) { since = it }
         MainButton("احفظ", Modifier.fillMaxWidth().testTag("plan_save"), enabled = name.isNotBlank() && amount(target) > 0) { if (!saved) { saved = true; app.savePlan(p, kind, name.trim(), amount(target), amount(start), amount(monthly), since); if (!goal) ask(); close() } }
-        if (p != null) Remove(if (goal) "احذف الهدف" else "احذف الدين", "plan_remove", "تحذف ${p.name}؟", if (b.reached(p) > p.start) "اللي ${if (goal) "ادخرته" else "سددته"} من قبل يبقى محسوب في شهوره، وينفك حجز هالشهر لو ما دفعته." else "وينفك المبلغ المحجوز له هالشهر.") { app.dropPlan(p); close() }
+        if (p != null) Remove(if (goal) "احذف الهدف" else "احذف الدين", "plan_remove", "تحذف «${p.name}»؟", if (b.reached(p) > p.start) "اللي ${if (goal) "وفّرته" else "سددته"} من قبل يبقى محسوب في شهوره، وينفك حجز هالشهر لو ما دفعته." else "وينفك المبلغ المحجوز له هالشهر.") { app.dropPlan(p); close() }
     }
 }
 
 @Composable
-fun MoreSheet(b: Money, p: Plan, mo: Month, app: App, close: () -> Unit, say: Say) = Sheet(close, "more_sheet", if (p.kind == Due.GOAL) "أضف لـ«${p.name}»" else "سدد زيادة من ${p.name}") {
+fun MoreSheet(b: Money, p: Plan, mo: Month, app: App, close: () -> Unit, say: Say) = Sheet(close, "more_sheet", if (p.kind == Due.GOAL) "أضف لـ«${p.name}»" else "سدّد زيادة من «${p.name}»") {
     var sum by rememberSaveable { mutableStateOf("") }; var saved by remember { mutableStateOf(false) }
     val late = b.lateOf(p, mo.id); val rest = (p.target - b.reached(p) - late).coerceAtLeast(0); val a = amount(sum); val over = a > rest
-    Text(if (over) "باقي ${money(rest)} بس" + if (late > 0) "، غير ${money(late)} من الشهر اللي فات" else " ويكمل" else "ينقص من «آمن للصرف» وينضاف له.", Modifier.testTag("more_says"), style = t.bodyMedium, color = if (over) c.error else c.onSurfaceVariant); MoneyField(sum, { sum = it }, "كم؟", "more_amount", big = true)
+    Text(if (over) "باقي ${money(rest)} بس" + if (late > 0) "، غير ${money(late)} من الشهر اللي فات" else ". اكتبها أو أقل." else "ينقص من «آمن للصرف» وينضاف له.", Modifier.testTag("more_says"), style = t.bodyMedium, color = if (over) c.error else c.onSurfaceVariant); MoneyField(sum, { sum = it }, "كم؟", "more_amount", big = true)
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("more_save"), enabled = a > 0 && !over) { if (!saved) { saved = true; val e = Due(Ids.next(), mo.id, p.kind, p.id, p.name, a, false, Clock.now()); app.addToPlan(p, e); say("انضاف ${money(a)} لـ«${p.name}»", "تراجع") { app.dropExtra(p, e) }; close() } }
 }
 
@@ -132,7 +132,7 @@ fun CategorySheet(b: Money, x: Category?, app: App, close: () -> Unit, say: Say)
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, maxItemsInEachRow = 7) { moneyColors.indices.forEach { i -> Box(Modifier.size(40.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton) { color = i }.semantics { contentDescription = "لون ${i + 1}" }, Alignment.Center) { Box(Modifier.size(if (i == color) 36.dp else 28.dp).clip(CircleShape).background(moneyColor(i)).then(if (i == color) Modifier.border(3.dp, c.onSurface, CircleShape) else Modifier)) } } }
     if (x?.rare == true) Text("هذا للأشياء النادرة، مثل شراء جوال أو سلفة لصديق. ينحسب من فلوسك، وما يدخل في توقع آخر الشهر.", style = t.bodyMedium, color = c.onSurfaceVariant)
     else FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), maxItemsInEachRow = 6) {
-        moneyIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "أيقونة ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
+        moneyIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
         repeat((6 - moneyIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) }
     }
     Text("بنوده (اختياري)", style = t.titleSmall, color = c.onSurfaceVariant)
@@ -151,14 +151,14 @@ fun PutSheet(b: Money, mo: Month, at: MoneySheet.Put, app: App, m: Moment, daySt
     Sheet(close, "put_sheet", if (at.item == 0L) name else "$name (${cat.name})") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("صرفت", !back, Modifier.testTag("put_out")) { back = false }; Chip("رجع لي مبلغ", back, Modifier.testTag("put_back")) { back = true } }
         MoneyField(sum, { sum = it }, if (back) "كم رجع لك؟" else "كم صرفت؟", "put_amount", big = true); Field(note, { note = it.cut(40) }, if (back) "وش رجّعت؟ (اختياري)" else "ملاحظة (اختياري)", "put_note")
-        if (a > 0) Text(when { tooMuch -> "صرفت على $name هالشهر ${money(all.coerceAtLeast(0))} بس. لو اللي رجّعته من شهر فات، عادي سجّله."; back -> "$name يصير ${money(all - a)}، ويبقى لك ${money(free + a)}"; else -> "$name يصير ${money(all + a)}، ويبقى لك ${money(free - a)}" }, Modifier.testTag("put_says"), style = t.bodyMedium, color = if (!back && free - a < 0) c.error else c.onSurfaceVariant)
+        if (a > 0) Text(when { tooMuch -> "صرفت على $name هالشهر ${money(all.coerceAtLeast(0))} بس. لو اللي رجّعته من شهر فات، عادي سجّله."; back -> "مجموع $name يصير ${money(all - a)}، ويبقى لك ${money(free + a)}"; else -> "مجموع $name يصير ${money(all + a)}، ويبقى لك ${money(free - a)}" }, Modifier.testTag("put_says"), style = t.bodyMedium, color = if (!back && free - a < 0) c.error else c.onSurfaceVariant)
         MainButton(if (back) "سجّل الاسترجاع" else "سجّلها", Modifier.fillMaxWidth().testTag("put_save"), enabled = a > 0) {
             if (!saved) { saved = true; val l = listOf(Spend(Ids.next(), mo.id, at.category, at.item, if (back) -a else a, Clock.now(), note.trim())); app.spend(l); say(if (back) "رجع لك ${money(a)} من $name" else "انسجلت ${money(a)} على $name", "تراجع") { app.dropSpends(l) }; close() }
         }
         if (here.isNotEmpty()) {
             Text("سجل $name هالشهر", style = t.titleSmall, color = c.onSurfaceVariant)
             here.take(60).forEach { s -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.surfaceContainerHigh).padding(start = 14.dp).heightIn(min = 56.dp).testTag("spend_${abs(s.amount) / 100}"), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text((if (s.amount < 0) "+" else "") + money(abs(s.amount)), style = t.titleSmall, color = if (s.amount < 0) c.tertiary else c.onSurface); Text(listOfNotNull("استرجاع".takeIf { s.amount < 0 }, s.note.ifBlank { null }, b.nameOf(0, s.item).ifBlank { null }?.takeIf { at.item == 0L }, ago(s.at, m.today, dayStart)).joinToString("، "), style = t.bodySmall, color = c.onSurfaceVariant) }
+                Column(Modifier.weight(1f)) { Text((if (s.amount < 0) "\u200E+" else "") + money(abs(s.amount)), style = t.titleSmall, color = if (s.amount < 0) c.tertiary else c.onSurface); Text(listOfNotNull("استرجاع".takeIf { s.amount < 0 }, s.note.ifBlank { null }, b.nameOf(0, s.item).ifBlank { null }?.takeIf { at.item == 0L }, ago(s.at, m.today, dayStart)).joinToString("، "), style = t.bodySmall, color = c.onSurfaceVariant) }
                 IconButton({ editing = s }, Modifier.testTag("mend_${abs(s.amount) / 100}")) { Icon(Icons.Pencil, "عدّل ${money(abs(s.amount))}", Modifier.size(18.dp), tint = c.onSurfaceVariant) }
             } }
         }
@@ -171,5 +171,5 @@ fun MendSheet(b: Money, s: Spend, app: App, close: () -> Unit) = Sheet(close, "m
     var sum by rememberSaveable { mutableStateOf(plain(abs(s.amount))) }; var note by rememberSaveable { mutableStateOf(s.note) }; var place by remember { mutableStateOf(s.category to s.item) }
     MoneyField(sum, { sum = it }, "المبلغ", "mend_amount", big = true); Field(note, { note = it.cut(40) }, "ملاحظة (اختياري)", "mend_note"); Text("في أي تصنيف؟", style = t.titleSmall, color = c.onSurfaceVariant); Places(b, place) { place = it }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("mend_save"), enabled = amount(sum) > 0) { app.spend(listOf(s.copy(amount = if (s.amount < 0) -amount(sum) else amount(sum), note = note.trim(), category = place.first, item = place.second))); close() }
-    Remove("امسحها", "mend_remove", "تمسح ${money(abs(s.amount))}؟", if (s.amount < 0) "ينشال الاسترجاع كأنه ما صار." else "يرجع المبلغ لـ«آمن للصرف» كأنه ما انصرف.") { app.dropSpends(listOf(s)); close() }
+    Remove("احذفها", "mend_remove", "تحذف ${money(abs(s.amount))}؟", if (s.amount < 0) "ينشال الاسترجاع كأنه ما صار." else "يرجع المبلغ لـ«آمن للصرف» كأنه ما انصرف.") { app.dropSpends(listOf(s)); close() }
 }

@@ -65,7 +65,7 @@ fun DiaryPage(all: All, m: Moment, app: App, back: () -> Unit) {
                 repeat(7 - row.size) { Spacer(Modifier.weight(1f)) }
             } }
             val moods = all.moods.filter { it.day in first until first + month.lengthOfMonth() }
-            if (moods.isNotEmpty()) Text("أكثر شي كان ${moods.groupBy { it.level }.maxBy { it.value.size }.key.let { "«${moodNames[it - 1]}»" }}، من ${days(moods.size)} سجلتها", Modifier.padding(top = 10.dp).testTag("month_mood"), style = t.bodyMedium, color = c.onSurfaceVariant)
+            if (moods.isNotEmpty()) Text("أغلب مزاجك ${moods.groupBy { it.level }.maxBy { it.value.size }.key.let { "«${moodNames[it - 1]}»" }}، سجّلته ${days(moods.size)}", Modifier.padding(top = 10.dp).testTag("month_mood"), style = t.bodyMedium, color = c.onSurfaceVariant)
         }
         key(day) { DayCard(all, day, m, app) }
     }

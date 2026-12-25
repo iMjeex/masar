@@ -51,7 +51,7 @@ fun CarePage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) = Column
 
 /** A circle to breathe with: four seconds in, six out. */
 @Composable
-private fun Breath() = Card(Modifier.fillMaxWidth(), pad = 20) {
+private fun Breath() = Card(Modifier.fillMaxWidth()) {
     var minutes by rememberSaveable { mutableIntStateOf(1) }; var going by remember { mutableStateOf(false) }; var ended by remember { mutableStateOf(false) }; var second by remember { mutableIntStateOf(0) }; val size = remember { Animatable(0f) }; val feel = LocalHapticFeedback.current; val view = LocalView.current
     val inward = second % (BREATH_IN + BREATH_OUT) < BREATH_IN; val left = minutes * 60 - second
     DisposableEffect(going) { view.keepScreenOn = going; onDispose { view.keepScreenOn = false } }
@@ -67,7 +67,7 @@ private fun Breath() = Card(Modifier.fillMaxWidth(), pad = 20) {
         }
         Text(if (!going) (if (ended) "أحسنت" else "جاهز؟") else if (inward) "شهيق" else "زفير", Modifier.testTag("breath"), style = t.headlineMedium, color = if (dark) Color(0xFF16210F) else Color(0xFF2C1F12))
     }
-    if (going) { Text("باقي ${Days.span(left)}", Modifier.fillMaxWidth(), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); QuietButton("وقف", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_stop")) { going = false } }
+    if (going) { Text("باقي ${Days.span(left)}", Modifier.fillMaxWidth(), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); QuietButton("وقّف", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_stop")) { going = false } }
     else {
         FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) { listOf(1, 3, 5).forEach { n -> Chip(minutes(n), minutes == n, Modifier.testTag("breath_$n")) { minutes = n } } }
         MainButton("ابدأ", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_go"), Icons.Play) { ended = false; going = true }
@@ -82,7 +82,7 @@ private fun SleepCards(all: All, m: Moment, app: App, say: Say) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
             if (at > 0) {
                 Text("نمت الساعة ${Days.clock(Clock.minuteOfDay(at))}. نوم العافية.", style = t.bodyLarge); MainButton("صحيت", Modifier.fillMaxWidth().testTag("woke"), Icons.Sunrise) { val from = at; app.wakeUp(); if (m.now - from > 16 * 3_600_000L) say("طوّلت؟ عدّل الوقت من آخر نومة", null) {} }
-                TextButton({ app.wakeUp(false) }, Modifier.fillMaxWidth().testTag("not_asleep")) { Text("ما نمت، الغها", style = t.titleSmall, color = c.onSurfaceVariant) }
+                TextButton({ app.wakeUp(false) }, Modifier.fillMaxWidth().testTag("not_asleep")) { Text("ما نمت، ألغها", style = t.titleSmall, color = c.onSurfaceVariant) }
             } else {
                 MainButton("بنام الحين", Modifier.fillMaxWidth().testTag("sleep_now"), Icons.Moon) { app.goToSleep() }
                 QuietButton("سجّل نومة فاتت", Modifier.fillMaxWidth().testTag("sleep_add"), Icons.Plus) { new = true }

@@ -1,5 +1,8 @@
 package com.imjeex.masar.ui
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.asImageBitmap
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -90,6 +93,28 @@ fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, pad: Int 
         Column((if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(pad.dp), content = content)
     }
 
+/** How far a round button of 48 comes down to stand on the line of a page's title. */
+@Composable fun titleDrop() = with(LocalDensity.current) { 20.dp + t.headlineLarge.lineHeight.toDp() / 2 - 24.dp }
+
+/** A card's title with a word to press at its end. The word may be touched all around, but takes no more room than it is seen to take. */
+@Composable
+fun CardHead(title: String, word: String, tag: String, onClick: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    CardTitle(title, Modifier.weight(1f)); TextButton(onClick, Modifier.layout { m, k -> val p = m.measure(k); val out = 12.dp.roundToPx(); layout(p.width - out, 0) { p.placeRelative(0, -p.height / 2) } }.testTag(tag)) { Text(word, style = t.titleSmall, color = c.tertiary) }
+}
+
+/** The last line of a list: adds another. Its plus stands under the ticks above, its words under theirs. */
+@Composable
+fun AddLine(text: String, tag: String, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().layout { m, k -> val p = m.measure(k); layout(p.width, p.height - 8.dp.roundToPx()) { p.place(0, 0) } }.heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.width(48.dp), Alignment.Center) { Icon(Icons.Plus, null, Modifier.size(20.dp), tint = c.tertiary) }; Text(text, Modifier.padding(start = 8.dp), style = t.titleSmall, color = c.tertiary)
+}
+
+/** A picture drawn much smaller than it is painted has rough edges: it is halved until it is near its size. */
+@Composable
+fun rememberSmall(id: Int, height: androidx.compose.ui.unit.Dp): androidx.compose.ui.graphics.painter.Painter {
+    val ctx = LocalContext.current; val px = with(LocalDensity.current) { height.roundToPx() }
+    return remember(id, px) { var b = android.graphics.BitmapFactory.decodeResource(ctx.resources, id); while (b.height >= px * 2) b = android.graphics.Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true); androidx.compose.ui.graphics.painter.BitmapPainter(b.asImageBitmap(), filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
+}
+
 @Composable fun CardTitle(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = t.titleLarge, color = c.secondary)
 
 @Composable
@@ -118,9 +143,12 @@ fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, icon: ImageVe
 fun Stepper(label: String, value: Int, shown: String, range: IntRange, step: Int, tag: String, onChange: (Int) -> Unit) =
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = t.bodyLarge)
-        IconButton({ onChange((value - step).coerceAtLeast(range.first)) }, Modifier.testTag("${tag}_less"), enabled = value > range.first) { Icon(Icons.Minus, "أقل", Modifier.size(20.dp)) }
-        Text(shown, Modifier.widthIn(min = 72.dp), style = t.titleMedium, textAlign = TextAlign.Center)
-        IconButton({ onChange((value + step).coerceAtMost(range.last)) }, Modifier.testTag("${tag}_more"), enabled = value < range.last) { Icon(Icons.Plus, "أكثر", Modifier.size(20.dp)) }
+        // the sign of the last button, and not the air around it, ends where the card's words end
+        Row(Modifier.offset(x = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton({ onChange((value - step).coerceAtLeast(range.first)) }, Modifier.testTag("${tag}_less"), enabled = value > range.first) { Icon(Icons.Minus, "$label: أقل", Modifier.size(20.dp)) }
+            Text(shown, Modifier.widthIn(min = 72.dp), style = t.titleMedium, textAlign = TextAlign.Center)
+            IconButton({ onChange((value + step).coerceAtMost(range.last)) }, Modifier.testTag("${tag}_more"), enabled = value < range.last) { Icon(Icons.Plus, "$label: أكثر", Modifier.size(20.dp)) }
+        }
     }
 
 @Composable

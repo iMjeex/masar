@@ -56,7 +56,7 @@ fun TreePage(all: All, m: Moment, back: () -> Unit) {
             Row(Modifier.fillMaxWidth().height(280.dp), verticalAlignment = Alignment.Bottom) {
                 // the last one he grew stands beside the new seed
                 if (g.done.isNotEmpty() && now) Image(painterResource(trees.last()), "شجرة اكتملت", Modifier.weight(1f).height(230.dp).graphicsLayer { transformOrigin = TransformOrigin(.5f, 1f); rotationZ = .4f * sin(live.seconds.floatValue * .7f + 1f) }.testTag("grown"), Alignment.BottomCenter)
-                Box(Modifier.weight(1.2f), Alignment.BottomCenter) {
+                Box(Modifier.weight(1f), Alignment.BottomCenter) {
                 // what it is on its way to be
                 if (now && g.done.isEmpty()) Image(painterResource(trees.last()), null, Modifier.fillMaxSize().alpha(if (dark) .10f else .08f), Alignment.BottomCenter, colorFilter = ColorFilter.tint(c.onSurface))
                 Crossfade(at, Modifier.fillMaxSize(), animationSpec = tween(400), label = "shape") { s -> Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
@@ -64,19 +64,22 @@ fun TreePage(all: All, m: Moment, back: () -> Unit) {
                 } }
                 }
             }
-            Text(shapeNames[at], Modifier.fillMaxWidth().padding(top = 12.dp).testTag("shape_name"), style = t.titleLarge, color = c.secondary, textAlign = TextAlign.Center)
-            Text("الشكل ${at + 1} من ${trees.size}", Modifier.fillMaxWidth(), style = t.labelMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+            // each name under its own tree
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                if (g.done.isNotEmpty() && now) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text(shapeNames.last(), style = t.titleLarge, color = c.secondary, textAlign = TextAlign.Center); Text("اكتملت", style = t.labelMedium, color = c.onSurfaceVariant) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text(shapeNames[at], Modifier.testTag("shape_name"), style = t.titleLarge, color = c.secondary, textAlign = TextAlign.Center); Text("الشكل ${at + 1} من ${trees.size}", style = t.labelMedium, color = c.onSurfaceVariant) }
+            }
             Slider(slide, { if (it.roundToInt() != slide.value.roundToInt()) feel.performHapticFeedback(HapticFeedbackType.SegmentTick); slide.value = it }, Modifier.testTag("tree_slider").semantics { contentDescription = "أشكال شجرتك" }, thumb = { Box(Modifier.size(28.dp).shadow(3.dp, CircleShape).background(c.tertiary, CircleShape).padding(8.dp).background(c.surfaceContainer, CircleShape)) },
                 track = { s -> SliderDefaults.Track(s, Modifier.height(8.dp), colors = SliderDefaults.colors(activeTrackColor = c.tertiary, inactiveTrackColor = c.surfaceContainerHighest, activeTickColor = c.onTertiary.copy(alpha = .5f), inactiveTickColor = c.outline.copy(alpha = .6f)), drawStopIndicator = null, thumbTrackGapSize = 0.dp) })
             Text(when { now -> treeSays(g); at > g.shape -> "تصير كذا بعد ${fullDays(g.left(at))}"; else -> "كذا كانت عند ${if (at == 0) "البداية" else fullDays(shapeDays[at])}" }, Modifier.fillMaxWidth().testTag("tree_says"), style = t.titleSmall, textAlign = TextAlign.Center)
-            if (now) Bar(g.way, Modifier.padding(top = 10.dp, bottom = 4.dp)) else TextButton({ slide.value = g.shape.toFloat() }, Modifier.align(Alignment.CenterHorizontally).testTag("tree_now")) { Text("ارجع لشجرتك الحين", style = t.titleSmall, color = c.tertiary) }
-            Text("اليوم الكامل إنك تخلص كل مجالاتك، ولو خلصت بعضها ينحسب لك جزء منه. ولو غبت تبقى على شكلها.", Modifier.fillMaxWidth().padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+            Box(Modifier.fillMaxWidth().height(48.dp), Alignment.Center) { if (now) Bar(g.way, Modifier.padding(horizontal = 14.dp)) else TextButton({ slide.value = g.shape.toFloat() }, Modifier.testTag("tree_now")) { Text("ارجع لشجرتك الحين", style = t.titleSmall, color = c.tertiary) } }
+            Text(if (all.learning.isEmpty()) "أضف أول كورس أو مجال من التعلّم، وتبدأ شجرتك تكبر." else "اليوم الكامل إنك تكمل جلسة في كل مجال عندك، ولو كملت بعضها ينحسب لك جزء. ولو غبت، شجرتك ما تنقص.", Modifier.fillMaxWidth(), style = t.bodySmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (g.done.isNotEmpty()) Card(Modifier.fillMaxWidth().testTag("grove")) {
             CardTitle("أشجارك المكتملة")
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) { g.done.forEachIndexed { i, d -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Image(painterResource(trees.last()), null, Modifier.height(132.dp)); Text("شجرة ${i + 1}", Modifier.padding(top = 6.dp), style = t.titleSmall); Text(LocalDate.ofEpochDay(d).let { "${it.dayOfMonth} ${Days.month(d)} ${it.year}" }, style = t.bodySmall, color = c.onSurfaceVariant) } } }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) { g.done.forEachIndexed { i, d -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Image(rememberSmall(trees.last(), 132.dp), null, Modifier.height(132.dp)); Text("شجرة ${i + 1}", Modifier.padding(top = 6.dp), style = t.titleSmall); Text(LocalDate.ofEpochDay(d).let { "${it.dayOfMonth} ${Days.month(d)} ${it.year}" }, style = t.bodySmall, color = c.onSurfaceVariant) } } }
         }
-        val y = yearSoFar(all, m.today); Text("سنة ${LocalDate.ofEpochDay(m.today).year} للحين", Modifier.padding(start = 6.dp, top = 8.dp), style = t.titleLarge, color = c.secondary)
+        val y = yearSoFar(all, m.today); Text("سنة ${LocalDate.ofEpochDay(m.today).year} للحين", Modifier.padding(start = 16.dp, top = 8.dp), style = t.titleLarge, color = c.secondary)
         val facts = listOf(days(y.active) to "أنجزت فيها", booksCount(y.books) to "خلصت", pagesCount(y.pages) to "قريت", (if (y.learned == 0) "0 د" else time(y.learned)) to "تعلّم", "${y.habits}" to "مرات العادات", "${y.lines}" to "سطور يومياتك")
         facts.chunked(2).forEach { p -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { p.forEach { (a, b) -> Card(Modifier.weight(1f).fillMaxHeight(), pad = 14) { Text(a, style = t.titleLarge, color = c.secondary); Text(b, style = t.bodySmall, color = c.onSurfaceVariant) } } } }
     }

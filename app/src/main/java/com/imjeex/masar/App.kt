@@ -93,10 +93,10 @@ class App : Application() {
     private suspend fun end(r: Run) {
         val left = r.left(Clock.now()); val spent = r.total - left
         if (spent >= 60 || left == 0) dao.putSessions(listOf(Session(r.startedAt, Days.of(if (left == 0) minOf(Clock.now(), r.endAt) else Clock.now(), prefsNow().dayStart), r.field, spent, left == 0)))
-        prefs { it.copy(run = null) }; ring(null); if (left == 0) candleLit.tryEmit(Unit)
+        prefs { it.copy(run = null) }; ring(null); if (left == 0) candleLit.tryEmit(r.field)
     }
-    /** Said once for every candle, for the open screen. */
-    val candleLit = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Said once for every candle, for the open screen: whose it is. */
+    val candleLit = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
     private fun ring(at: Long?) {
         val am = getSystemService(AlarmManager::class.java)
