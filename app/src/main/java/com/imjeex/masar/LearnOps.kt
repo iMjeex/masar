@@ -7,7 +7,7 @@ suspend fun App.settle() {
     val p = prefsNow(); val today = com.imjeex.masar.logic.Days.of(com.imjeex.masar.logic.Clock.now(), if (p.ver < 4 && p.dayStart == 900) 0 else p.dayStart)
     if (p.fields.isNotEmpty()) {
         val known = dao.courseList().filter { it.open }.map { it.name }; val sessions = dao.sessionList()
-        dao.putCourses(p.fields.distinct().filter { it !in known }.map { f -> val from = sessions.firstOrNull { it.field == f }?.day ?: today; Course(Ids.next(), f, "study", 0, from, from) })
+        dao.putCourses(p.fields.distinct().filter { it !in known }.map { f -> val from = sessions.filter { it.field == f }.minOfOrNull { it.day } ?: today; Course(Ids.next(), f, "study", 0, from, from) })
     }
     if (p.fields.isNotEmpty() || p.ver < 4) prefs { it.copy(fields = emptyList(), ver = 4, dayStart = if (it.ver < 4 && it.dayStart == 900) 0 else it.dayStart) }
     if (p.medals == null) { val now = All(true, prefsNow(), dao.habitList(), dao.doneList().toSet(), dao.sessionList(), dao.moodList(), moneyNow(), lifeNow(), dao.courseList()); prefs { it.copy(medals = earned(now).toSet()) } }

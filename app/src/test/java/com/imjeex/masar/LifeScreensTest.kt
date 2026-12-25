@@ -52,7 +52,7 @@ class LifeScreensTest {
     private fun aside() { rule.onNodeWithTag("message").performTouchInput { swipeLeft() }; rule.waitForIdle() }
     private fun until(what: String, f: (Life) -> Boolean) { try { rule.waitUntil(10_000) { f(app.all.value.life) } } catch (e: Throwable) { shot("fail_until"); throw AssertionError("$what: ${app.all.value.life}", e) }; rule.waitForIdle() }
     /** What he earned comes before him, and goes when he has seen it. */
-    private fun prize(title: String, name: String) { see("prize"); text("prize_title", title); shot(name); tap("prize_ok"); gone("prize") }
+    private fun prize(title: String, name: String) { see("prize"); text("prize_title", title); shot(name); tap("prize_ok"); rule.waitUntil(5000) { rule.onAllNodes(hasTestTag("prize_title") and hasText(title), true).fetchSemanticsNodes().isEmpty() } }
     private fun text(tag: String, s: String) = rule.onAllNodesWithTag(tag, true).onFirst().assertTextEquals(s)
     private fun open(at: String, page: String? = null, p: Prefs = Prefs(true, "مجيد", 900, 900, kinds = 2, ver = 4)) { now = ms(at); runBlocking { app.dao.putSettings(p.rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); if (page != null) { tap("tab_ME"); tapDown("go_$page") } }
 
@@ -138,7 +138,7 @@ class LifeScreensTest {
     }
     @Test fun quietHours() {
         lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); tapDown("set_quiet"); see("quiet_sheet"); tap("quiet_on"); rule.waitUntil(5000) { app.all.value.prefs.quiet }; shot("s0_quiet"); val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); val alarm = shadowOf(app.getSystemService(AlarmManager::class.java))
-        runBlocking { app.saveEvent(Event(30, "مكالمة البنك", day("2027-01-06"), 1, 13 * 60)).join() }; assertTrue("woken at the end of them", runBlocking { missed(app.lifeNow(), now, app.prefsNow().hush) }.keys == setOf(ms("2027-01-06T15:00:00")))
+        runBlocking { app.saveEvent(Event(30, "مكالمة البنك", day("2027-01-06"), 1, 13 * 60)).join() }; assertTrue("woken at the end of them", runBlocking { missed(app.lifeNow(), now, app.prefsNow().hush) }.entries.first().let { (k, v) -> k == ms("2027-01-06T15:00:00") && v.single().id == 30L })
         now = ms("2027-01-06T12:30:01"); runBlocking { app.sayEvents(ms("2027-01-06T12:30:00")) }; assertEquals("nothing rings", 0, nm.size()); runBlocking { app.ringEvents() }; assertTrue(alarm.scheduledAlarms.any { it.triggerAtMs == ms("2027-01-06T15:00:00") })
         now = ms("2027-01-06T15:00:01"); runBlocking { app.sayEvents(ms("2027-01-06T15:00:00")) }; assertEquals(1, nm.size()); assertEquals("فاتك في وقت الهدوء", shadowOf(nm.allNotifications.last()).contentTitle.toString()); assertEquals("مكالمة البنك، 1:00 م", shadowOf(nm.allNotifications.last()).contentText.toString())
     }
