@@ -118,7 +118,7 @@ private fun TodayCard(all: All, day: Long, m: Moment, app: App) {
     Card(Modifier.fillMaxWidth()) {
         Head(day, m.today, mood); val j = w.now
         if (j.goods.isNotEmpty()) Goods("نِعَم يومك", j.goods)
-        if (mood == null || j.goods.size < 3) Text(if (mood == null && j.goods.isEmpty()) "مزاجك ونِعَم يومك تسجّلها من الرئيسية، وتطلع لك هنا." else if (mood == null) "مزاجك تسجّله من الرئيسية، ويطلع لك هنا." else "نِعَم يومك تسجّلها من الرئيسية، وتطلع لك هنا.", Modifier.padding(top = 10.dp).testTag("from_today"), style = t.bodyMedium, color = c.onSurfaceVariant)
+        if (mood == null || j.goods.isEmpty()) Text(if (mood == null && j.goods.isEmpty()) "مزاجك ونِعَم يومك تسجّلها من الرئيسية، وتطلع لك هنا." else if (mood == null) "مزاجك تسجّله من الرئيسية، ويطلع لك هنا." else "نِعَم يومك تسجّلها من الرئيسية، وتطلع لك هنا.", Modifier.padding(top = 10.dp).testTag("from_today"), style = t.bodyMedium, color = c.onSurfaceVariant)
         if (!mood?.note.isNullOrBlank()) Text("«${mood?.note}»", Modifier.padding(top = 8.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
     }
     Card(Modifier.fillMaxWidth()) {
