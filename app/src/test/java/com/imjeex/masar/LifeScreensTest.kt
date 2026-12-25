@@ -90,7 +90,7 @@ class LifeScreensTest {
     @Test fun aSayingForEachDay() {
         val all = Sayings.all(app); val first = day("2027-01-01"); val letters = Regex("[\u0621-\u0652 ،.:؟!]+")
         assertEquals("one for each day of the year", 365, all.size); assertEquals("none comes twice in a year", 365, (0L..364L).map { Sayings.of(app, first + it).halves }.toSet().size); assertEquals(Sayings.of(app, first), Sayings.of(app, first + 365)); Sayings.of(app, first - 7)
-        all.forEach { s -> val w = s.halves.joinToString(" "); assertTrue(w, s.halves.size <= 2 && w.length in 8..140 && s.by.length in 3..40 && s.book.length in 3..40 && (s.halves + s.by + s.book).all { it == it.trim() && letters.matches(it) }) }
+        all.forEach { s -> val w = s.halves.joinToString(" "); assertTrue(w, s.halves.size <= 2 && w.length in 8..110 && s.by.length in 3..40 && s.book.length in 3..40 && (s.halves + s.by + s.book).all { it == it.trim() && letters.matches(it) }) }
         all.zipWithNext().forEach { (a, b) -> assertTrue("${a.by} two days running", a.by != b.by) }
         saying(0, "s0_first"); saying(all.indices.maxBy { all[it].halves.sumOf { h -> h.length } }, "s1_long"); saying(all.indices.filter { all[it].halves.size == 2 }.maxBy { all[it].halves.maxOf { h -> h.length } }, "s2_verse"); saying(all.indices.minBy { all[it].halves[0].length }, "s3_short")
     }

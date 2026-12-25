@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
@@ -163,7 +164,7 @@ private fun HabitsCard(all: All, m: Moment, app: App, onHabits: () -> Unit) = Ca
 /** A saying for the day. The two halves of a verse stand as they are written: one from the right, one from the left. */
 @Composable
 private fun SayingCard(day: Long) {
-    val ctx = LocalContext.current; val s = remember(day) { Sayings.of(ctx, day) }; val style = t.headlineSmall.copy(lineHeight = 34.sp, fontWeight = FontWeight.Medium)
+    val ctx = LocalContext.current; val s = remember(day) { Sayings.of(ctx, day) }; val style = t.headlineSmall.copy(lineHeight = 34.sp, fontWeight = FontWeight.Medium, lineBreak = LineBreak.Heading)     // lines of like length, no word left alone
     Card(Modifier.fillMaxWidth().testTag("saying").semantics(mergeDescendants = true) {}) {
         if (s.halves.size == 1) Text(s.halves[0], Modifier.fillMaxWidth(), style = style, textAlign = TextAlign.Center)
         else { Text(s.halves[0], Modifier.fillMaxWidth(), style = style); Text(s.halves[1], Modifier.fillMaxWidth(), style = style, textAlign = TextAlign.End) }
