@@ -75,7 +75,7 @@ fun LearnScreen(all: All, m: Moment, app: App, wish: MutableState<String>, lengt
                 Medal(habitIcon(x.icon), 1f, x.id, Modifier.height(56.dp)); Column(Modifier.weight(1f)) { Text(x.name, style = t.titleMedium); Text(record(x, all), style = t.bodySmall, color = c.onSurfaceVariant) }
             } }
         }
-        back?.let { x -> Ask("ترجّع «${x.name}» لمجالاتك؟", "يرجع ينحسب من تعلّمك كل يوم، وترجع ميداليته رمادية لين تخلصه.", "رجّعه", { back = null }) { app.reopenCourse(x) } }
+        back?.let { x -> Ask("ترجّع «${x.name}» لمجالاتك؟", "يرجع ينحسب من تعلّمك كل يوم، وترجع ميداليته رمادية لين تخلصه.", "رجّعه", { back = null }, loses = false) { app.reopenCourse(x) } }
     }
     if (adding) CourseSheet(null, all, app, say, { adding = false }) { wish.value = it }
 }
@@ -106,7 +106,7 @@ private fun FieldTile(x: Course, times: Int, going: Float?, picked: Boolean, mod
             Text(x.name, style = t.titleSmall, color = ink, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (done) Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).clip(CircleShape).background(c.tertiary), Alignment.Center) { Icon(Icons.Check, null, Modifier.size(14.dp), tint = c.onTertiary) }
-        if (times > 1) Text("×$times", Modifier.align(Alignment.TopEnd).padding(6.dp).clip(CircleShape).background(c.tertiary).padding(7.dp, 2.dp).testTag("again_${x.name}"), style = t.labelMedium, color = c.onTertiary)
+        if (times > 1) Text("\u2066×$times\u2069", Modifier.align(Alignment.TopEnd).padding(6.dp).clip(CircleShape).background(c.tertiary).padding(7.dp, 2.dp).testTag("again_${x.name}"), style = t.labelMedium, color = c.onTertiary)
     }
 }
 
@@ -122,7 +122,7 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, say: S
     }
     if (full) {
         Text("كملت ${days(x.length)} اللي حددتها. خلصت الكورس؟", Modifier.padding(top = 10.dp).testTag("course_full"), style = t.titleSmall)
-        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { MainButton("إيه، خلصته", Modifier.weight(1f).testTag("course_yes"), Icons.Check) { ending = true }; QuietButton("مدّد المدة", Modifier.weight(1f).testTag("course_more")) { edit = true } }
+        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { MainButton("إيه، خلصته", Modifier.weight(1f).testTag("course_yes"), Icons.Check) { app.finishCourse(x) }; QuietButton("مدّد المدة", Modifier.weight(1f).testTag("course_more")) { edit = true } }
     }
     Stepper("مدة الجلسة", minutes, minutes(minutes), 5..180, 5, "minutes") { length.intValue = it }
     if (all.sessions.isNotEmpty()) Unheard()     // before the first session he has not been asked yet
@@ -132,7 +132,7 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, say: S
     }
     if (!full && been > 0) TextButton({ ending = true }, Modifier.fillMaxWidth().testTag("course_done")) { Icon(Icons.Trophy, null, Modifier.size(18.dp), tint = c.tertiary); Spacer(Modifier.width(8.dp)); Text("خلصت الكورس", style = t.titleSmall, color = c.tertiary) }
     if (edit) CourseSheet(x, all, app, say, { edit = false }) {}
-    if (ending) reward(x, all.sessions).let { gift -> Ask("خلصت «${x.name}»؟", "تصير ميداليته ذهبية، وتكبر شجرتك ${fullDays(gift)}، ويطلع من مجالاتك اليومية. وتقدر ترجّعه بعدين.", "إيه، خلصته", { ending = false }, "باقي لي") { app.finishCourse(x) } }
+    if (ending) reward(x, all.sessions).let { gift -> Ask("خلصت «${x.name}»؟", "تصير ميداليته ذهبية، وتكبر شجرتك ${fullDays(gift)}، ويطلع من مجالاتك اليومية. وتقدر ترجّعه بعدين.", "إيه، خلصته", { ending = false }, "باقي لي", false) { app.finishCourse(x) } }
 }
 /** How much of a course's medal has its colour. */
 fun courseShare(x: Course, all: All): Float = if (x.doneDay > 0) 1f else if (x.length > 0) (learnedDays(x, all.sessions) / x.length.toFloat()).coerceAtMost(1f) else 0f

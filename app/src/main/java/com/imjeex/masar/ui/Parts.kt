@@ -145,8 +145,8 @@ fun Sheet(onDismiss: () -> Unit, tag: String, title: String, content: @Composabl
     }
 
 @Composable
-fun Ask(title: String, text: String, yes: String, onDismiss: () -> Unit, no: String = "إلغاء", onYes: () -> Unit) = AlertDialog(onDismiss, containerColor = c.surfaceContainer,
-    confirmButton = { TextButton({ onDismiss(); onYes() }, Modifier.testTag("yes")) { Text(yes, style = t.labelLarge, color = c.error) } }, dismissButton = { TextButton(onDismiss) { Text(no, style = t.labelLarge, color = c.onSurface) } },
+fun Ask(title: String, text: String, yes: String, onDismiss: () -> Unit, no: String = "إلغاء", loses: Boolean = true, onYes: () -> Unit) = AlertDialog(onDismiss, containerColor = c.surfaceContainer,
+    confirmButton = { TextButton({ onDismiss(); onYes() }, Modifier.testTag("yes")) { Text(yes, style = t.labelLarge, color = if (loses) c.error else c.tertiary) } }, dismissButton = { TextButton(onDismiss) { Text(no, style = t.labelLarge, color = c.onSurface) } },
     title = { Text(title, style = t.titleLarge, color = c.secondary) }, text = { Text(text, style = t.bodyLarge, color = c.onSurface) })
 
 /** Picks a time of day. [value] in minutes after midnight. */

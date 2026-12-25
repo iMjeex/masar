@@ -168,7 +168,7 @@ private fun MonthGrid(l: Life, month: YearMonth, today: Long, onMonth: (Int) -> 
     Text(if (held == 0) "ما فيه شي بهالشهر. اضغط يوم وأضف له." else "عندك ${eventsCount(held)} بهالشهر. اضغط اليوم ويفتح لك أسبوعه.", Modifier.padding(6.dp, 10.dp, 6.dp, 4.dp).testTag("month_says"), style = t.bodySmall, color = c.onSurfaceVariant)
     // what lies in a later month would not be seen from here
     val later = l.events.filter { !it.again && it.day >= first + month.lengthOfMonth() && it.day >= today && !l.isDone(it, it.day) }.sortedBy { it.day }
-    if (later.isNotEmpty()) TextButton({ onMonth(LocalDate.ofEpochDay(later.first().day).let { it.year * 12 + it.monthValue - 1 }) }, Modifier.testTag("month_later")) { Text("وبعده ${eventsCount(later.size)}، أقربها ${Days.dayDate(later.first().day)}", style = t.titleSmall, color = c.tertiary) }
+    if (later.isNotEmpty()) TextButton({ onMonth(LocalDate.ofEpochDay(later.first().day).let { it.year * 12 + it.monthValue - 1 }) }, Modifier.testTag("month_later")) { Text("وبعده ${eventsCount(later.size)}${if (later.size > 1) "، أقربها" else ":"} ${Days.dayDate(later.first().day)}", style = t.titleSmall, color = c.tertiary) }
 }
 private fun short(day: Long) = LocalDate.ofEpochDay(day).let { "${it.dayOfMonth}/${it.monthValue}" }
 
@@ -213,7 +213,7 @@ fun EventSheet(e: Event?, day0: Long, part0: Int, today: Long, l: Life, app: App
     }
     Text("يتكرر؟", style = t.titleSmall, color = c.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(ONCE to ("مرة وحدة" to "event_once"), Event.DAY to ("كل يوم" to "event_daily"), Event.WEEK to ("كل أسبوع" to "event_weekly"), Event.MONTH to ("كل شهر" to "event_monthly")).forEach { (k, v) -> Chip(v.first, every == k, Modifier.testTag(v.second)) { every = k } }
+        listOf(ONCE to ("مرة" to "event_once"), Event.DAY to ("كل يوم" to "event_daily"), Event.WEEK to ("كل أسبوع" to "event_weekly"), Event.MONTH to ("كل شهر" to "event_monthly")).forEach { (k, v) -> Chip(v.first, every == k, Modifier.testTag(v.second)) { every = k } }
     }
     if (again) Text(when (every) { Event.DAY -> "من ${dayName(day, today)}، كل يوم."; Event.MONTH -> LocalDate.ofEpochDay(day).dayOfMonth.let { n -> "كل شهر يوم $n." + if (n > 28) " والشهر الأقصر يجي في آخر يوم منه." else "" }; else -> "كل ${Days.weekday(day)}." }, Modifier.testTag("event_when"), style = t.bodySmall, color = c.onSurfaceVariant)
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { listOf(1, 0, 4, 3, 5, 6, 2).forEach { i -> Box(Modifier.size(44.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton) { color = i }.semantics { contentDescription = "لون ${i + 1}" }, Alignment.Center) { Box(Modifier.size(if (i == color) 36.dp else 28.dp).clip(CircleShape).background(moneyColor(i)).then(if (i == color) Modifier.border(3.dp, c.onSurface, CircleShape) else Modifier)) } } }

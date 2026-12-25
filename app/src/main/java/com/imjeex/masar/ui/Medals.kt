@@ -76,7 +76,7 @@ private const val RIBBON = .36f          // and where its ribbon ends
 /** The painted medal, whatever its size: the picture's own shape rules, so the sign always lies in the middle of the disc. [share]: how much of it has its gold, from below. [kind]: which colour its ribbon has; 0 is the painted one. */
 @Composable
 fun Medal(icon: ImageVector, share: Float, kind: Long, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.aspectRatio(WIDE, matchHeightConstraintsFirst = true)) {
-    val w = maxWidth; val h = maxHeight; val art = painterResource(R.drawable.medal); val ribbon = remember(kind) { if (kind == 0L) null else turned(listOf(0f, 95f, 165f, 215f, 265f, 320f)[Math.floorMod(kind, 6L).toInt()]) }
+    val w = maxWidth; val h = maxHeight; val art = painterResource(if (h > 130.dp) R.drawable.medal_big else R.drawable.medal); val ribbon = remember(kind) { if (kind == 0L) null else turned(listOf(0f, 95f, 165f, 215f, 265f, 320f)[Math.floorMod(kind, 6L).toInt()]) }
     if (share < 1f) Image(art, null, Modifier.fillMaxSize().alpha(.42f), contentScale = ContentScale.FillBounds, colorFilter = grey)
     if (share > 0f) {
         Image(art, null, Modifier.fillMaxSize().drawWithContent { clipRect(top = size.height * maxOf(1 - share, if (ribbon != null) RIBBON else 0f)) { this@drawWithContent.drawContent() } }, contentScale = ContentScale.FillBounds)
@@ -104,8 +104,8 @@ fun MedalsPage(all: All, back: () -> Unit) {
         Card(Modifier.fillMaxWidth().testTag("course_medals")) {
             CardTitle("كورساتي"); if (courses.isEmpty()) Text("كل كورس تضيفه في التعلّم تنصنع له ميدالية باسمه هنا.", style = t.bodyMedium, color = c.onSurfaceVariant)
             Row3(courses.map { x -> val been = learnedDays(x, all.sessions); val share = courseShare(x, all)
-                Triple(Told(habitIcon(x.icon), share, x.id, x.name, if (x.doneDay > 0) record(x, all) else if (x.length > 0) "ميدالية كورسك. تتلون مع كل يوم تتعلمه، وتصير ذهبية كاملة لما تضغط «خلصت الكورس»." else "ميدالية مجالك. ما حددت له مدة، فتبقى رمادية لين تضغط «خلصت الكورس» في التعلّم.", if (x.doneDay > 0) "أخذتها" else if (x.length > 0) "$been من ${days(x.length)}" else "تعلمته ${days(been)}"),
-                    if (x.doneDay > 0) "أخذتها" else if (x.length > 0) "$been من ${days(x.length)}" else days(been), "medal_${x.name}") })
+                Triple(Told(habitIcon(x.icon), share, x.id, x.name, if (x.doneDay > 0) record(x, all) else if (x.length > 0) "ميدالية كورسك. تتلون مع كل يوم تتعلمه، وتصير ذهبية كاملة لما تضغط «خلصت الكورس»." else "ميدالية مجالك. ما حددت له مدة، فتبقى رمادية لين تضغط «خلصت الكورس» في التعلّم.", if (x.doneDay > 0) "أخذتها" else if (x.length > 0) "$been من ${days(x.length)}" else if (been == 0) "ما بديته للحين" else "تعلمته ${days(been)}"),
+                    if (x.doneDay > 0) "أخذتها" else if (x.length > 0) "$been من ${days(x.length)}" else if (been == 0) "ما بديته" else days(been), "medal_${x.name}") })
         }
         Card(Modifier.fillMaxWidth().testTag("badges")) {
             CardTitle("شاراتك"); Text("${l.count { it.got }} من ${l.size}، محسوبة من أول ما بديت", style = t.bodyMedium, color = c.onSurfaceVariant)
@@ -145,7 +145,7 @@ fun Celebration(all: All, app: App) {
         LaunchedEffect(Unit) { fall.animateTo(1f, spring(.62f, Spring.StiffnessLow)) }
         LaunchedEffect(Unit) { feel.performHapticFeedback(HapticFeedbackType.LongPress); time.animateTo(7f, tween(((7f - time.value) * 1000).toInt(), easing = LinearEasing)) }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(420); feel.performHapticFeedback(HapticFeedbackType.Confirm) }
-        Box(Modifier.fillMaxSize().background(Color(0xF20E1626)).clickable(null, null) {}.testTag("prize"), Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Color(0xFD0E1626)).clickable(null, null) {}.testTag("prize"), Alignment.Center) {
             val glow = Color(0xFFFFC93C)
             Canvas(Modifier.fillMaxSize()) {
                 val mid = Offset(size.width / 2, size.height * .40f); val r = size.width * (.78f + .05f * sin(live.seconds.floatValue * 1.6f)) * fall.value.coerceIn(0f, 1.2f)

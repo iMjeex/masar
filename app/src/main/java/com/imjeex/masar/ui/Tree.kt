@@ -14,7 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -54,9 +56,13 @@ fun TreePage(all: All, m: Moment, back: () -> Unit) {
             Row(Modifier.fillMaxWidth().height(280.dp), verticalAlignment = Alignment.Bottom) {
                 // the last one he grew stands beside the new seed
                 if (g.done.isNotEmpty() && now) Image(painterResource(trees.last()), "شجرة اكتملت", Modifier.weight(1f).height(230.dp).graphicsLayer { transformOrigin = TransformOrigin(.5f, 1f); rotationZ = .4f * sin(live.seconds.floatValue * .7f + 1f) }.testTag("grown"), Alignment.BottomCenter)
-                Crossfade(at, Modifier.weight(1.2f), animationSpec = tween(400), label = "shape") { s -> Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+                Box(Modifier.weight(1.2f), Alignment.BottomCenter) {
+                // what it is on its way to be
+                if (now && g.done.isEmpty()) Image(painterResource(trees.last()), null, Modifier.fillMaxSize().alpha(if (dark) .10f else .08f), Alignment.BottomCenter, colorFilter = ColorFilter.tint(c.onSurface))
+                Crossfade(at, Modifier.fillMaxSize(), animationSpec = tween(400), label = "shape") { s -> Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
                     Image(painterResource(trees[s]), null, Modifier.fillMaxWidth().fillMaxHeight(grown).graphicsLayer { transformOrigin = TransformOrigin(.5f, 1f); rotationZ = .5f * sin(live.seconds.floatValue * .8f) }.semantics { contentDescription = "${shapeNames[s]}، الشكل ${s + 1} من ${trees.size}" }, Alignment.BottomCenter)
                 } }
+                }
             }
             Text(shapeNames[at], Modifier.fillMaxWidth().padding(top = 12.dp).testTag("shape_name"), style = t.titleLarge, color = c.secondary, textAlign = TextAlign.Center)
             Text("الشكل ${at + 1} من ${trees.size}", Modifier.fillMaxWidth(), style = t.labelMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
