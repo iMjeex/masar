@@ -299,7 +299,7 @@ class LifeScreensTest {
     /** Begun a minute before midnight and ended in the morning: it is the day's on which it was begun. */
     @Test fun aSessionBelongsToItsBeginning() {
         lived(); open("2027-01-05T23:59:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4)); val d = day("2027-01-05"); see("greeting"); runBlocking { app.startSession("إنجليزي", 6 * 3600).join() }; rule.waitForIdle(); now = ms("2027-01-06T06:00:00"); runBlocking { app.finishIfDue() }; rule.waitUntil(5000) { app.all.value.sessions.any { it.field == "إنجليزي" } }; assertEquals(d, app.all.value.sessions.first { it.field == "إنجليزي" }.day)
-        rule.waitUntil(8000) { rule.onAllNodes(hasText("ضوّيت شمعة إنجليزي، وانحسبت ليوم الثلاثاء"), true).fetchSemanticsNodes().isNotEmpty() }; runBlocking { app.startSession("إنجليزي", 1800).join() }; now += 300_000; runBlocking { app.stopSession().join() }; assertEquals(d + 1, app.dao.let { runBlocking { it.sessionList() } }.maxBy { it.id }.day)
+        try { rule.waitUntil(8000) { rule.onAllNodes(hasText("ضوّيت شمعة إنجليزي، وانحسبت ليوم الثلاثاء"), true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_message"); throw AssertionError("${app.candleLit.subscriptionCount.value} listen; " + rule.onAllNodes(hasTestTag("message"), true).fetchSemanticsNodes().map { it.children.map { c -> c.config.toString() } }, e) }; runBlocking { app.startSession("إنجليزي", 1800).join() }; now += 300_000; runBlocking { app.stopSession().join() }; assertEquals(d + 1, app.dao.let { runBlocking { it.sessionList() } }.maxBy { it.id }.day)
     }
     /** From the second stage, as it is on his phone now. */
     @Test fun theUpdateKeepsHisMoney() = update(2)
