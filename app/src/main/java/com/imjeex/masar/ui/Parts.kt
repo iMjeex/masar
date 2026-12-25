@@ -1,5 +1,7 @@
 package com.imjeex.masar.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
 import com.imjeex.masar.app
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -179,7 +181,7 @@ fun Draft?.touching(f: () -> Unit): () -> Unit = if (this == null) f else ({ tou
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheet(onDismiss: () -> Unit, tag: String, title: String, scroll: Boolean = true, guard: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    val draft = rememberSaveable(saver = Saver({ it.touched }, { Draft().apply { touched = it } })) { Draft() }
+    val draft = rememberSaveable(saver = Saver<Draft, Boolean>({ it.touched }, { Draft().apply { touched = it } })) { Draft() }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true) { to -> if (guard && to == SheetValue.Hidden && draft.touched && draft.keeps) { draft.asking = true; false } else true }, containerColor = c.background, contentColor = c.onSurface) {
         // a sheet is a window of its own: it has to be told the direction again
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDraft provides draft) {
