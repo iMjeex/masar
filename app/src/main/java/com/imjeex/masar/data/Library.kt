@@ -1,0 +1,141 @@
+package com.imjeex.masar.data
+
+import android.content.Context
+import androidx.room3.withWriteTransaction
+import com.imjeex.masar.logic.Clock
+import com.imjeex.masar.pdf.TextLayer
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import java.io.File
+import kotlin.math.abs
+
+/** Everything that is done with books. Each change is one transaction: it happens whole or not at all. */
+class Library(private val db: MasarDb, val filesDir: File) {
+    val dao = db.books()
+
+    // ---------- files
+    fun folder(id: Long) = File(File(filesDir, "books"), "$id")
+    fun pdf(id: Long) = File(folder(id), "book.pdf")
+    fun cover(id: Long) = File(folder(id), "cover.png")
+
+    // ---------- books
+    suspend fun updateBook(id: Long, change: (Book) -> Book) = db.withWriteTransaction { dao.book(id)?.let { dao.putBook(change(it)) }; Unit }
+
+    /** Removes the book with its text, marks and words. The days it was read stay in the year's count. */
+    suspend fun deleteBook(id: Long) {
+        db.withWriteTransaction { dao.dropBook(id); dao.dropPages(id); dao.dropHighlights(id); dao.dropWords(id) }
+        folder(id).deleteRecursively()
+    }
+
+    /** He opened it: from now on it is a book he is reading. */
+    suspend fun opened(id: Long, day: Long) = updateBook(id) { if (it.state == Book.WANT) it.copy(state = Book.READING, startedDay = if (it.startedDay == 0L) day else it.startedDay) else it }
+    suspend fun setState(id: Long, state: Int, day: Long) = updateBook(id) { b -> if (b.state == state) b else b.copy(state = state, startedDay = if (state != Book.WANT && b.startedDay == 0L) day else b.startedDay, doneDay = if (state == Book.DONE) day else 0) }
+
+    // ---------- shelves
+    suspend fun addShelf(name: String): Long = db.withWriteTransaction { val l = dao.shelfList(); l.firstOrNull { it.name == name }?.id ?: Ids.next().also { dao.putShelves(listOf(Shelf(it, name, (l.maxOfOrNull { s -> s.position } ?: -1) + 1))) } }
+    suspend fun moveShelf(id: Long, by: Int) = db.withWriteTransaction {
+        val list = dao.shelfList().toMutableList(); val from = list.indexOfFirst { it.id == id }; val to = from + by
+        if (from >= 0 && to in list.indices) { list.add(to, list.removeAt(from)); dao.putShelves(list.mapIndexed { i, s -> s.copy(position = i) }) }
+    }
+    suspend fun dropShelf(id: Long) = db.withWriteTransaction { dao.offShelf(id); dao.deleteShelf(id) }
+
+    // ---------- choices and what was read
+    suspend fun prefs(change: (ReadPrefs) -> ReadPrefs) = db.withWriteTransaction {
+        val old = ReadPrefs.of(db.dao().settingList()); val was = old.rows().toSet(); db.dao().putSettings(change(old).rows().filter { it !in was })
+    }
+    suspend fun addReading(bookId: Long, seconds: Long, pages: Int, day: Long) {
+        if (seconds <= 0 && pages <= 0) return
+        db.withWriteTransaction { val old = dao.readingOn(day, bookId); dao.putReading(old?.copy(seconds = old.seconds + seconds, pages = old.pages + pages) ?: Reading(Ids.next(), bookId, day, pages, seconds)) }
+    }
+
+    // ---------- marks
+    /** Highlights [start, end). Over words already highlighted it joins them into one instead of stacking a second. */
+    suspend fun highlight(bookId: Long, page: Int, start: Int, end: Int, note: String = "", words: String? = null): Highlight? = db.withWriteTransaction {
+        val text = dao.pageText(bookId, page) ?: return@withWriteTransaction null
+        val at = if (words == null) start else place(text, words, start).also { if (it < 0) return@withWriteTransaction null }
+        var s = at.coerceIn(0, text.length); var e = (at + end - start).coerceIn(s, text.length)
+        while (s < e && text[s].isWhitespace()) s++
+        while (e > s && text[e - 1].isWhitespace()) e--
+        if (e == s) return@withWriteTransaction null
+        val under = dao.highlightsOn(bookId, page).filter { it.start < e && it.end > s && it.end <= text.length && text.substring(it.start, it.end) == it.text }
+        s = minOf(s, under.minOfOrNull { it.start } ?: s); e = maxOf(e, under.maxOfOrNull { it.end } ?: e)
+        under.drop(1).forEach { dao.deleteHighlight(it.id) }
+        val base = under.firstOrNull() ?: Highlight(Ids.next(), bookId, page, s, e, "")
+        base.copy(start = s, end = e, text = text.substring(s, e), tags = under.flatMap { it.tags }.distinct(), note = (under.map { it.note } + note).filter { it.isNotBlank() }.distinct().joinToString("\n")).also { dao.putHighlights(listOf(it)) }
+    }
+
+    /** Where the [words] he touched stand: a word may have been corrected while the page was on the screen. -1 when they are gone. */
+    private fun place(text: String, words: String, at: Int): Int =
+        if (text.startsWith(words, at)) at else generateSequence(text.indexOf(words)) { i -> text.indexOf(words, i + 1) }.takeWhile { it >= 0 }.minByOrNull { abs(it - at) } ?: -1
+
+    suspend fun setNail(bookId: Long, nail: Nail?) = updateBook(bookId) { it.copy(nail = nail) }
+    /** Drops the nail on a word of the text. */
+    suspend fun nailText(bookId: Long, page: Int, offset: Int, words: String = "") {
+        val text = dao.pageText(bookId, page).orEmpty()       // a page with a picture only holds the nail too
+        val at = (if (words.isEmpty()) offset else place(text, words, offset).takeIf { it >= 0 } ?: offset).coerceIn(0, text.length)
+        setNail(bookId, Nail(page, true, at, 0f, text.drop(at).take(NAIL_WORDS), Clock.now()))
+    }
+
+    // ---------- the text of a book
+    /** The text of every page, "" where there is none. */
+    suspend fun texts(bookId: Long): List<String> {
+        val count = dao.book(bookId)?.pages ?: return emptyList(); val by = dao.pages(bookId).associate { it.page to it.text }
+        return List(count) { by[it].orEmpty() }
+    }
+
+    /** Replaces [word], where it stands as a whole word, on every page. Returns how many places changed. */
+    suspend fun replaceWord(bookId: Long, word: String, with: String): Int = db.withWriteTransaction {
+        dao.pagesWith(bookId, word).sumOf { p -> val edits = TextEdits.ofWord(p.text, word, with); if (edits.count > 0) edit(p, edits); edits.count }
+    }
+
+    /** Text, highlights, nail and the place he is at move together. */
+    private suspend fun edit(p: PageText, edits: TextEdits) {
+        val text = edits.apply(p.text); dao.putPages(listOf(p.copy(text = text)))
+        dao.putHighlights(dao.highlightsOn(p.bookId, p.page).map {
+            // a highlight whose words are not on the page any more keeps the words it was made with
+            val onItsWords = it.end <= p.text.length && it.start <= it.end && p.text.substring(it.start, it.end) == it.text
+            val s = edits.start(it.start).coerceAtMost(text.length); val e = edits.end(it.end).coerceIn(s, text.length)
+            it.copy(start = s, end = e, text = if (onItsWords) text.substring(s, e) else it.text)
+        })
+        val b = dao.book(p.bookId) ?: return
+        dao.putBook(b.copy(lastOffset = if (b.lastPage == p.page) edits.start(b.lastOffset) else b.lastOffset,
+            nail = b.nail?.let { n -> if (!n.inText || n.page != p.page) n else edits.start(n.offset).let { at -> n.copy(offset = at, snippet = text.drop(at).take(NAIL_WORDS)) } }))
+    }
+
+    /** Takes the words out of the book's own file, all its pages at once. A book of pictures keeps its pages as they are. */
+    suspend fun takeText(ctx: Context, id: Long) {
+        val file = pdf(id); if (!file.exists()) return
+        // the reader of files is not ours, and could bring the app down with it: a file that did so twice is left as pictures
+        val tries = File(folder(id), "tries"); val before = runCatching { tries.readText().toInt() }.getOrDefault(0)
+        if (before >= 2) { tries.delete(); return updateBook(id) { it.copy(text = Book.PICTURES) } }
+        tries.writeText("${before + 1}")
+        val texts = try { if (!TextLayer.bookHasText(ctx, file)) null else { updateBook(id) { it.copy(text = Book.TAKING) }; TextLayer(ctx, file).use { words(it) } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("masar", "no text", e); null }
+        tries.delete()
+        db.withWriteTransaction {
+            val b = dao.book(id) ?: return@withWriteTransaction          // deleted meanwhile
+            dao.dropPages(id); if (texts != null) dao.putPages(texts.mapIndexed { p, t -> PageText(id, p, t) })
+            dao.putBook(b.copy(text = if (texts == null) Book.PICTURES else Book.TEXT))
+        }
+    }
+
+    private suspend fun words(layer: TextLayer): List<String> {
+        val job = currentCoroutineContext()
+        var lines = List(layer.count) { p -> job.ensureActive(); runCatching { layer.lines(p) }.getOrDefault(emptyList()) }
+        // Arabic typeset in InDesign gives its lam-alef ligatures back broken: only such books get them repaired,
+        // and they read best from the PDF's own lines and spaces (glyph boxes split their words and lines)
+        val ligatures = lines.sumOf { pg -> pg.sumOf { l -> TextLayer.LIG_SIGN.findAll(l.text).count() } } >= 5
+        if (ligatures) lines = List(layer.count) { p -> job.ensureActive(); runCatching { layer.rawLines(p) }.getOrDefault(emptyList()) }
+        // repeated first and last lines (the book's title, a printer's code) are not the book's words
+        val headers = TextLayer.findHeaders(lines.map { it.firstOrNull()?.text }) + TextLayer.findHeaders(lines.map { it.lastOrNull()?.text })
+        val known = if (ligatures) TextLayer.wordsOf(lines.map { TextLayer.pageText(it, headers, true) }) else emptySet()
+        return lines.map { l -> if (l.isEmpty()) "" else TextLayer.pageText(l, headers, ligatures).let { if (ligatures) TextLayer.splitGlued(it, known) else it }.let { if (TextLayer.garbled(it)) "" else it } }
+    }
+
+    /** What the files on this phone say about every book: after a backup came back, a book may be without its file, or its file without its text. */
+    suspend fun settle(books: List<Book>) = books.forEach { b ->
+        val file = pdf(b.id).exists(); val should = if (!file) Book.NOT_LOOKED else if (b.text == Book.TEXT && dao.pagesOf(b.id) == 0) Book.NOT_LOOKED else b.text
+        if (should != b.text) updateBook(b.id) { it.copy(text = should) }
+    }
+
+    companion object { const val NAIL_WORDS = 60 }
+}

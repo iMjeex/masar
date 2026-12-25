@@ -165,11 +165,11 @@ fun digits(s: String): String = s.map { when (it) { in '٠'..'٩' -> '0' + (it -
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(onDismiss: () -> Unit, tag: String, title: String, content: @Composable ColumnScope.() -> Unit) =
+fun Sheet(onDismiss: () -> Unit, tag: String, title: String, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) =
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.background, contentColor = c.onSurface) {
         // a sheet is a window of its own: it has to be told the direction again
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().imePadding().testTag(tag), Arrangement.spacedBy(GAP)) {
+            Column(Modifier.fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().imePadding().testTag(tag), Arrangement.spacedBy(GAP)) {
                 Text(title, Modifier.semantics { heading() }, style = t.headlineSmall, color = c.secondary); content()
             }
         }

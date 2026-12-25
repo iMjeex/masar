@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -57,13 +58,25 @@ class MainActivity : ComponentActivity() {
 
     /** The page a notification asks for. */
     private var wanted by mutableStateOf<String?>(null)
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); wanted = intent.getStringExtra("tab") }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); wanted = intent.getStringExtra("tab"); arrive(intent) }
+
+    /** Books that another app opened with this one, or shared to it. */
+    private var arrived by mutableStateOf<List<Uri>>(emptyList())
+    private fun arrive(i: Intent) {
+        @Suppress("DEPRECATION")
+        when (i.action) {
+            Intent.ACTION_VIEW -> arrived = listOfNotNull(i.data)
+            Intent.ACTION_SEND -> arrived = listOfNotNull(i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+            Intent.ACTION_SEND_MULTIPLE -> arrived = i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+        }
+    }
 
     override fun onResume() { super.onResume(); app.seen = true; app.back(); getSystemService(NotificationManager::class.java).cancel(1) }
     override fun onPause() { app.seen = false; super.onPause() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState); if (savedInstanceState == null) wanted = intent.getStringExtra("tab"); app.scope.launch { app.rearm() }
+        super.onCreate(savedInstanceState); if (savedInstanceState == null) { wanted = intent.getStringExtra("tab"); if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) arrive(intent) }     // coming back from the list of open apps repeats the old one
+        app.scope.launch { app.rearm() }; app.takeTexts()
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
@@ -92,9 +105,11 @@ class MainActivity : ComponentActivity() {
         var fromToday by rememberSaveable { mutableStateOf(false) }     // a page of his own that he opened from the first one leads back there
         var left by rememberSaveable { mutableStateOf(false) }     // and is not to be found open afterwards
         LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) { tab = Tab.MONEY; page.value = "bills" }; if (wanted == "WEEK") { tab = Tab.ME; mine.value = "week"; fromToday = false; left = false }; wanted = null }
+        val books = rememberSaveable(saver = Nav.Saver) { Nav() }; val reading = tab == Tab.BOOKS && books.reading     // an open book has the whole screen, and says itself how the phone's bars look
         BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
+        LaunchedEffect(arrived) { val l = arrived; if (l.isNotEmpty()) { arrived = emptyList(); tab = Tab.BOOKS; books.home(); app.bringIn(l, tell = { say(it, null) {} }) { books.home(); books.go(Screen.BookPage(it.id)) } } }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
-        Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
+        if (!reading) Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
         // a session that ended while the app was away, or on another tab
         val run = all.prefs.run
         LaunchedEffect(run, m.now) { if (run != null && run.pausedLeft == null) { val wait = run.endAt - com.imjeex.masar.logic.Clock.now(); if (wait > 0) kotlinx.coroutines.delay(wait); app.finishIfDue() } }
@@ -102,12 +117,12 @@ class MainActivity : ComponentActivity() {
             feel.performHapticFeedback(HapticFeedbackType.Confirm); kotlinx.coroutines.withTimeoutOrNull(2000) { app.all.first { it.prefs.run == null && x in it.sessions } }; val a = app.all.value; val here = Days.of(com.imjeex.masar.logic.Clock.now(), a.prefs.dayStart); val lit = a.times(here)
             say(if (x.day < here) "ضوّيت شمعة ${x.field}، وانحسبت ليوم ${Days.weekday(x.day)}" else if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "ضوّيت شمعة ${x.field}", null) {}
         } } }
-        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
-            bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; if (left || fromToday) { mine.value = "home"; left = false }; fromToday = false; tab = it } }) { p ->
+        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.then(if (reading) Modifier.navigationBarsPadding() else Modifier).padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
+            bottomBar = { if (!reading) Tabs(tab) { if (it == Tab.BOOKS && tab == it) books.home(); if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; if (left || fromToday) { mine.value = "home"; left = false }; fromToday = false; tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).imePadding(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
                     Tab.TODAY -> Today(all, m, app, say, { mine.value = "habits"; fromToday = true; left = false; tab = Tab.ME }, { tab = Tab.LEARN }, { p -> mine.value = p; fromToday = true; left = false; tab = Tab.ME }) { covered = it }
-                    Tab.BOOKS -> BooksPage(all, m, app, say)
+                    Tab.BOOKS -> BooksTab(all, m, app, books, say)
                     Tab.LEARN -> LearnScreen(all, m, app, wish, length, say)
                     Tab.MONEY -> MoneyScreen(all, m, app, page, say)
                     Tab.ME -> MeScreen(all, m, app, mine, say) { if (fromToday) { fromToday = false; left = true; tab = Tab.TODAY } else mine.value = "home" }

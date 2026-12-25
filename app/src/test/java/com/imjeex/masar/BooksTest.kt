@@ -1,0 +1,173 @@
+package com.imjeex.masar
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.imjeex.masar.data.*
+import com.imjeex.masar.pdf.Chapters
+import com.imjeex.masar.pdf.Contents
+import com.imjeex.masar.ui.Turn
+import com.imjeex.masar.ui.around
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** What the library does with books, without a screen. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class BooksTest {
+    private lateinit var db: MasarDb
+    private lateinit var lib: Library
+    private val text = "كان الضوء يسقط على الكتاب، وكان الرجل يقرأ في الضوء كل مساء"
+    @Before fun open() = runBlocking { val ctx = ApplicationProvider.getApplicationContext<Application>(); db = MasarDb.open(ctx); lib = Library(db, ctx.filesDir); book(1, text, "صفحة بدون الكلمة المطلوبة", "") }
+    @After fun close() = db.close()
+
+    private suspend fun book(id: Long, vararg pages: String) { lib.dao.putBook(Book(id, "كتاب $id", "", pages.size, 0, 0, Book.WANT, hash = "h$id", text = Book.TEXT)); lib.dao.dropPages(id); lib.dao.putPages(pages.mapIndexed { i, s -> PageText(id, i, s) }) }
+    private fun mark(id: Long, words: String) = text.indexOf(words).let { Highlight(id, 1, 0, it, it + words.length, words) }
+
+    @Test fun changingAWordMovesEverythingOnThePage() = runBlocking {
+        lib.dao.putHighlights(listOf(mark(1, "يقرأ في الضوء"), mark(2, "كل مساء"))); val nail = text.indexOf("الرجل"); val stop = text.indexOf("كل")
+        lib.dao.setPlace(1, 5, 0, stop, "كل مساء"); lib.nailText(1, 0, nail); assertEquals(2, lib.replaceWord(1, "الضوء", "النور الخافت"))
+        val new = lib.dao.pageText(1, 0)!!; assertEquals("كان النور الخافت يسقط على الكتاب، وكان الرجل يقرأ في النور الخافت كل مساء", new)
+        val hs = lib.dao.highlightsOn(1, 0).associateBy { it.id }; assertEquals("يقرأ في النور الخافت", hs.getValue(1).text); hs.values.forEach { assertEquals(it.text, new.substring(it.start, it.end)) }
+        val b = lib.dao.book(1)!!; assertTrue(new.startsWith("الرجل", b.nail!!.offset)); assertTrue(b.nail!!.snippet.startsWith("الرجل")); assertTrue(new.startsWith("كل", b.lastOffset)); assertEquals("صفحة بدون الكلمة المطلوبة", lib.dao.pageText(1, 1))
+    }
+    @Test fun aHighlightThatLostItsPlaceKeepsItsWords() = runBlocking {
+        lib.dao.putHighlights(listOf(Highlight(1, 1, 0, 4, 9, "كلام قديم"), Highlight(2, 1, 0, 900, 950, "كلام بعد آخر الصفحة"))); lib.replaceWord(1, "الرجل", "الشيخ")
+        val hs = lib.dao.highlightsOn(1, 0).associateBy { it.id }; assertEquals("كلام قديم", hs.getValue(1).text); assertEquals("كلام بعد آخر الصفحة", hs.getValue(2).text); assertTrue(hs.getValue(2).end <= lib.dao.pageText(1, 0)!!.length)
+    }
+    @Test fun highlightsJoinInsteadOfStacking() = runBlocking {
+        book(2, "واحد اثنين ثلاثة أربعة خمسة"); lib.highlight(2, 0, 0, 10, "أول"); lib.highlight(2, 0, 5, 16)
+        val h = lib.dao.highlightsOn(2, 0).single(); assertEquals("واحد اثنين ثلاثة", h.text); assertEquals("أول", h.note); assertNull("spaces are nothing to highlight", lib.highlight(2, 0, 16, 17)); lib.highlight(2, 0, 17, 22); assertEquals(2, lib.dao.highlightsOn(2, 0).size)
+    }
+    @Test fun wordsMarkedWhileThePageChangesAreStillTheWordsTouched() = runBlocking {
+        val seen = "كان الكتاب على الرف القديم"; book(2, "مقدمة جديدة. $seen"); val at = seen.indexOf("الرف")
+        assertEquals("الرف", lib.highlight(2, 0, at, at + 4, words = "الرف")!!.text); assertNull(lib.highlight(2, 0, 0, 5, words = "راحت")); lib.nailText(2, 0, at, "الرف القديم"); assertTrue(lib.dao.book(2)!!.nail!!.snippet.startsWith("الرف"))
+        assertEquals("deleting a word everywhere", 1, lib.replaceWord(2, "القديم", "")); assertTrue(lib.dao.pageText(2, 0)!!.endsWith("الرف "))
+    }
+    @Test fun deletingABookTakesItsMarksButKeepsTheDaysRead() = runBlocking {
+        lib.dao.putHighlights(listOf(mark(1, "الكتاب"))); lib.dao.putWords(listOf(Word(1, 1, "الضوء", "", "", 0))); lib.folder(1).mkdirs(); lib.pdf(1).writeText("x"); lib.addReading(1, 60, 2, 20800); lib.addReading(1, 30, 1, 20800); lib.deleteBook(1)
+        assertNull(lib.dao.book(1)); assertNull(lib.dao.pageText(1, 0)); assertEquals(0, lib.dao.highlightList().size + lib.dao.wordList().size); assertFalse(lib.folder(1).exists()); assertEquals(listOf(90L to 3), db.dao().readingList().map { it.seconds to it.pages })
+    }
+    @Test fun shelves() = runBlocking {
+        listOf("أ", "ب", "ج", "أ").forEach { lib.addShelf(it) }; val (a, b, c) = lib.dao.shelfList(); assertEquals("a name is a shelf once", 3, lib.dao.shelfList().size)
+        lib.moveShelf(c.id, -2); lib.moveShelf(b.id, 5); assertEquals("the second one leads nowhere", listOf("ج", "أ", "ب"), lib.dao.shelfList().map { it.name })
+        lib.updateBook(1) { it.copy(shelfId = a.id) }; lib.dropShelf(a.id); assertEquals("the book stays, without a shelf", 0L, lib.dao.book(1)!!.shelfId)
+    }
+    @Test fun aBookGoesFromWantToDone() = runBlocking {
+        lib.opened(1, 20800); lib.dao.setPlace(1, 5, 1, 14, "كلمات"); lib.dao.book(1)!!.let { assertEquals(Book.READING, it.state); assertEquals(20800L, it.startedDay); assertEquals(2, it.page); assertEquals(1, it.lastPage); assertEquals(66, it.percent) }
+        lib.setState(1, Book.DONE, 20805); lib.dao.book(1)!!.let { assertEquals(20805L, it.doneDay); assertEquals(100, it.percent); assertEquals("and he is where he was", 1, it.lastPage) }
+        lib.opened(1, 20900); assertEquals("looking into a finished book does not begin it again", Book.DONE, lib.dao.book(1)!!.state); lib.setState(1, Book.READING, 20900); lib.dao.book(1)!!.let { assertEquals(0L, it.doneDay); assertEquals(20800L, it.startedDay); assertEquals(66, it.percent) }
+    }
+    /** A backup has no files in it: the books come back and say that they wait for them; and a file whose words are gone is read again. */
+    @Test fun afterABackupTheFilesDecide() = runBlocking {
+        lib.settle(db.dao().bookList()); assertEquals("no file", Book.NOT_LOOKED, lib.dao.book(1)!!.text); lib.folder(1).mkdirs(); lib.pdf(1).writeText("x"); lib.updateBook(1) { it.copy(text = Book.TEXT) }; lib.settle(db.dao().bookList()); assertEquals(Book.TEXT, lib.dao.book(1)!!.text)
+        lib.dao.dropPages(1); lib.settle(db.dao().bookList()); assertEquals("its words are taken again", Book.NOT_LOOKED, lib.dao.book(1)!!.text)
+    }
+    @Test fun choicesAndMinutes() = runBlocking {
+        val p = ReadPrefs(Look.SPINES, Order.NAME, "ar", "Literata", 27f, fold = false, hiddenTools = setOf("a", "b"), voiceSpeed = 1.25f, voice = ""); assertEquals(p, ReadPrefs.of(p.rows())); assertEquals(ReadPrefs(), ReadPrefs.of(emptyList())); assertEquals("beside the app's own", Prefs(), Prefs.of(p.rows()))
+        lib.prefs { p }; assertEquals(p, ReadPrefs.of(db.dao().settingList()))
+        val b = Book(3, "أ", "ب", 90, 12, 2, Book.READING, 5, 0, "en", 7, listOf("س", "ص"), "h", 9, true, 8, 11, 4, "كلمة", Book.TEXT, Nail(3, true, 5, .25f, "هنا", 6)); val l = Life(books = listOf(b, b.copy(id = 4, nail = null)), readings = listOf(Reading(1, 3, 20800, 4, 300)), shelves = listOf(Shelf(7, "رف", 0)), marks = listOf(Highlight(1, 3, 2, 4, 9, "كلام", listOf("م"), "ملاحظة", 7)), words = listOf(Word(1, 3, "ك", "جملة", "معنى", 2, 9)))
+        assertEquals(l, Backup.read(Backup.write(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), life = l)))!!.life)
+        assertEquals("DOC WA0003", BookImporter.cleanName("DOC-WA0003.pdf")); assertNull(BookImporter.languageOf("DOC-WA0003")); assertEquals("ar", BookImporter.languageOf("النظرات pdf")); val tx = "واحد اثنين ثلاثة أربعة"; assertEquals("اثنين ثلاثة أربعة", around(tx, 11, 16, 7)); assertEquals("ثلاثة", around(tx, 11, 16, 4))
+        val day = 20800L; val short = Life(readings = listOf(Reading(1, 1, day, 0, 20))); assertTrue("a glance is not a day of reading", short.activeDays(0).isEmpty()); assertEquals(setOf(day), short.copy(readings = listOf(Reading(1, 1, day, 0, 60))).activeDays(0))
+    }
+    /** The near side of the book goes with the finger, whichever way it goes; and it comes back to where it stood. */
+    @Test fun theBookTurnsEveryWay() {
+        fun near(q: Turn) = q.matrix().let { Triple(it[2], it[5], it[8]) }
+        near(Turn.drag(20f, 0f)).let { (x, y, _) -> assertTrue("right", x > .3f); assertEquals(0f, y, .01f) }; near(Turn.drag(0f, 20f)).let { (x, y, _) -> assertTrue("down", y > .3f); assertEquals(0f, x, .01f) }
+        var q = Turn.rest(true); repeat(9) { q = Turn.drag(20f, 0f) * q }; assertTrue("half round, its back is seen", q.matrix()[8] < 0); q = Turn.rest(true); repeat(9) { q = Turn.drag(0f, 20f) * q }; assertTrue("over its head too", q.matrix()[8] < 0)
+        val back = q.toward(Turn.rest(true), 1f).matrix(); Turn.rest(true).matrix().forEachIndexed { i, v -> assertEquals(v, back[i], .01f) }
+    }
+
+    @Test fun gluedWordsArePartedOnlyWhenBothAreWordsOfTheBook() {
+        val words = com.imjeex.masar.pdf.TextLayer.wordsOf(listOf("نعلم أننا الغش أثناء بال أمس الم أوى"))
+        fun fix(s: String) = com.imjeex.masar.pdf.TextLayer.splitGlued(s, words)
+        assertEquals("ونعلم أننا في الغش أثناء ذلك", fix("ونعلمأننا في الغشأثناء ذلك")); assertEquals("ولا أدري، لا أعرف", fix("ولاأدري، لاأعرف"))
+        for (right in listOf("بالأمس", "المأوى", "والتأليف", "سألأ")) assertEquals(right, fix(right))
+    }
+
+    @Test fun chapterHeadings() {
+        val list = Chapters.headings(listOf("المحتويات\nالفصل الأول\nالفصل الثاني\nالفصل الثالث", "الفصل الأول\n\nفلورندا والملك\n\nكان يا مكان في قديم الزمان رجل يقرأ كل يوم.", "كلام عادي يذكر الفصل الأول من الكتاب في وسط السطر.", "الفصل الثاني\n\nكلام كثير"))
+        assertEquals(listOf(1, 3), list.map { it.page })
+    }
+
+    /** Lines as they come out of real books: dots, titles on two lines, a chapter's number after its colon, small titles between. */
+    @Test fun theContentsPageGivesTheChapters() {
+        val toc = listOf("المحتويات", "الفصل :1 أثر العقل على المادة ........................... 1", "5 عقبات ذهنية قد تحول دون تحقيق الانضباط", "الذاتي .............. 7", "التوجه الزمني ........ 24", "الفصل :2 افهم الدوامة ....... 41",
+            "دوامة الكسل ...... 43", "شعور بعدم الارتياح", "51 ..............", "الفصل :3 نعم أم لا؟ ........ 87", "خاتمة ..... 95")
+        val e = Contents.entries(toc)
+        assertEquals(listOf(1, 7, 24, 41, 43, 51, 87, 95), e.map { it.printed }); assertEquals("5 عقبات ذهنية قد تحول دون تحقيق الانضباط الذاتي", e[1].title); assertEquals("الفصل 1: أثر العقل على المادة", e[0].title)
+        // the book's page 1 is the file's page 10
+        val pages = List(110) { p -> if (p == 7) toc else listOf("كلام في وسط الصفحة لا يدل على شيء") + if (p >= 9) listOf("${p - 8}") else emptyList() }
+        val f = Contents.find(110) { pages[it] }!!; assertEquals(listOf(7), f.pages)
+        val ch = Contents.place(f, 110, pages.indices.mapNotNull { p -> if (p == 7) null else Contents.footer(pages[p])?.let { p to it } }.toMap()) { p -> pages[p].map(Contents::norm) }
+        assertEquals(listOf("الفصل 1: أثر العقل على المادة" to 9, "الفصل 2: افهم الدوامة" to 49, "الفصل 3: نعم أم لا؟" to 95, "خاتمة" to 103), ch.map { it.title to it.page })
+    }
+
+    @Test fun contentsInOtherShapes() {
+        // the number first, in Arabic digits; all the numbers and then all the titles; two entries on a line
+        assertEquals(listOf(9 to "مقدمة الطبعة الجديدة", 13 to "كلمة تحذيرية", 15 to "الفصل الأول"), Contents.entries(listOf("المحتويات", "٩ مقدمة الطبعة الجديدة", "١٣ | كلمة تحذيرية", "١٥ الفصل الأول")).map { it.printed to it.title })
+        assertEquals(listOf(9 to "مقدمة", 13 to "الغد", 15 to "الكأس الأولى"), Contents.entries(listOf("9", "13", "15", "مقدمة", "الغد", "الكأس الأولى")).map { it.printed to it.title })
+        assertEquals(listOf(11, 13, 37), Contents.entries(listOf("المقدمة .... 11 الغد ..... 13 الكأس الأولى ..... 37")).map { it.printed })
+        // a list of names at the back is not the contents, nor is a page of a story with a year in it
+        assertNull(Contents.find(40) { p -> if (p == 38) listOf("فهرس الأعلام", "أحمد 212", "بدر 14", "جمال 90", "حسن 3", "خالد 77", "داود 5") else if (p == 5) listOf("ولد في عام 1934", "ومات في عام 1986", "ثم جاء 3 رجال") else listOf("كلام") })
+        // a ruled line read as a digit is put right by the order of the page
+        assertEquals(listOf(165, 193, 207), Contents.inOrder(listOf(Contents.Entry("أ", 165), Contents.Entry("ب", 1193), Contents.Entry("ج", 207)), 275).map { it.printed })
+        assertEquals(listOf(5, 8, 14), Contents.settle(listOf(listOf(5 to 0.9f), listOf(3 to 0.8f, 8 to 0.7f), listOf(14 to 0.9f))))
+    }
+
+    /** Sources, numbered lists and figures are lists too; and converted text holds a paragraph in one line. */
+    @Test fun otherListsAreNotTheContents() {
+        val toc = listOf("Contents", "Preface ix") + (1..9).map { "Chapter name ${'a' + it} ........ ${it * 18}" }; val figures = listOf("List of Figures") + (1..30).map { "Figure of thing ${'a' + it % 26} ........ ${it * 5}" }
+        val sources = (1..24).map { "$it. أحمد أمين، فجر الإسلام، مكتبة النهضة" }; val prose = listOf("كلمة أخرى في هذا الكتاب ".repeat(90) + "سنة 1934 (12)")
+        fun book(contents: Boolean) = { p: Int -> if (p == 4 && contents) toc else if (p == 5 && contents) figures else if (p in 190..192) sources else prose }
+        val t = System.nanoTime()
+        assertEquals("Chapter name b" to 9, Contents.find(200, book(true))!!.entries.let { it.first().title to it.size }); assertNull(Contents.find(200, book(false)))
+        assertTrue("slow", System.nanoTime() - t < 3_000_000_000)
+    }
+
+    @Test fun aChapterOpensAtItsOwnLine() {
+        val texts = listOf("آخر الفصل السابق.\n\nمناجاة القمر\n\nأيها الكوكب المطل من علياء سمائه", "كلام")
+        assertEquals(texts[0].indexOf("مناجاة"), Chapters.settle(listOf(com.imjeex.masar.pdf.Chapter("مُناجاة القَمر", 0)), texts).single().offset)
+    }
+
+    @Test fun theVoiceRestsWhereTheTextDoes() {
+        val p = com.imjeex.masar.audio.Pieces(listOf("الفصل الأول\n\nهل سمعت هذا؟ لم يجبه أحد! ثم مضى.", "", "نهاية"), 0, 0); val all = generateSequence { p.next() }.toList()
+        assertEquals(listOf("الفصل الأول.", "هل سمعت هذا؟", "لم يجبه أحد!", "ثم مضى.", "نهاية."), all.map { it.text }); assertTrue(all[0].pause > all[1].pause); assertEquals(listOf(false, false, false, false, true), all.map { it.last }); assertEquals(2, all.last().page)
+        // a sentence that goes on, over the page or because it is long, is not closed
+        val long = "وكان الرجل يمشي في الطريق الطويل بين البيوت القديمة ".repeat(4) + "ثم وقف، " + "ونظر إلى الكتب التي لم يقرأها بعد ".repeat(4)
+        val q = com.imjeex.masar.audio.Pieces(listOf("قال شيئاً. ثم مشى وهو يفكر في", "كل ما مضى.", long), 0, 0); val on = generateSequence { q.next() }.toList()
+        assertEquals("ثم مشى وهو يفكر في،", on[1].text); assertTrue(on[1].pause < 100); assertTrue(on[3].text, on[3].text.endsWith("ثم وقف،")); assertTrue(on.last().text.endsWith("بعد."))
+    }
+
+    /** From his book: a letter lost, a ruled line read as 1, a hamza left out. A number that says something else stays. */
+    @Test fun chapterNumbersAreSpelledRight() {
+        assertEquals(listOf("كلمة تحذيرية", "الفصل الأول", "الفصل الثاني", "الفصل الثالث", "الفصل الرابع", "الفصل الخامس", "الفصل الحادي عشر"),
+            Chapters.spelled(listOf("كلمة تحذيرية", "الفصل الاول", "الفصل الا ني", "الفصل خخ", "1 الفصل الرابع", "الفصل الخامس", "الفصل الحادى عشر")))
+        for (right in listOf("الفصل الأخير", "القسم العملي", "الفصل 3: كلام", "الفصل الثاني: ثاني اثنين", "الجزء الأول", "الباب الحادي والعشرون", "الفصل الثاني عمر بن الخطاب", "الفصل الثالث عصر الخلفاء", "الفصل الرابع عشق", "القسم الثانوي", "الفصل السابق")) assertEquals(right, Chapters.spelled(listOf(right)).single())
+    }
+
+    @Test fun chaptersWithoutNamesTellWhatTheyAreAbout() {
+        val body = "كلام طويل ".repeat(60); val texts = MutableList(60) { body }; fun ch(t: String, p: Int) = com.imjeex.masar.pdf.Chapter(t, p)
+        texts[3] = "المحتويات\nالفصل الأول\nالفصل الثاني\nالفصل الثالث"; texts[8] = "الفصل الأول\n\nأبين فيه ما أعنيه بهذا الكتاب.\n\nقراءة العقل!؟\n\n$body"; texts[24] = "الفصل الثاني\n\nنبحث فيه ركوب\nالدراجات.\n\nالعلاقة\n\n$body"; texts[40] = ""
+        // the printed contents was a few pages off: the title on top of a page near by decides
+        val list = Chapters.settle(Chapters.onTheirPages(listOf(ch("مقدمة", 4), ch("الفصل الأول", 8), ch("الفصل الثاني", 20), ch("الفصل الثالث", 40)), texts), texts)
+        assertEquals(listOf(4, 8, 24, 40), list.map { it.page }); assertEquals(listOf("", "أبين فيه ما أعنيه بهذا الكتاب.", "نبحث فيه ركوب الدراجات.", ""), list.map { it.about })
+        // a title on two lines, and whole on top of the pages after it: the chapter stays
+        val two = MutableList(12) { body }; two[4] = "الفصل الثاني\nنشأة الدولة العثمانية\n\n$body"; two[6] = "الفصل الثاني نشأة الدولة العثمانية\n\n$body"
+        assertEquals(4, Chapters.onTheirPages(listOf(ch("الفصل الثاني نشأة الدولة العثمانية", 4)), two).single().page)
+        // a novel that begins one chapter with a short line has no such sentences
+        assertTrue(Chapters.about(listOf(ch("الفصل الأول", 0), ch("الفصل الثاني", 1), ch("الفصل الثالث", 2)), listOf("الفصل الأول\n\nوداعاً يا صديقي القديم.\n\n$body", "الفصل الثاني\n\n$body", "الفصل الثالث\n\n$body")).all { it.about.isEmpty() })
+    }
+
+    @Test fun chaptersThatAreOnlyNumbers() {
+        assertEquals(listOf(false, false, false, false, true, true, true), listOf("11111222333", "www.alexandra.com", "alexandra.com", "part.pdf", "12", "البداية", "Chapter 2: ASP.NET Basics").map(Chapters::named))
+        assertEquals(listOf("الفصل 1" to 5, "الفصل 2" to 17), Chapters.numbered(List(60) { p -> if (p % 12 == 5) "${p / 12 + 1}" else "كلام" }, false).take(2).map { it.title to it.page })
+        assertTrue("page numbers are no chapters", Chapters.numbered(List(60) { "${it + 1}" }, false).isEmpty())
+    }
+}

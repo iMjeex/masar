@@ -17,7 +17,7 @@ import com.imjeex.masar.logic.Days
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-suspend fun App.lifeNow() = Life(dao.eventList(), dao.eventDoneList().toSet(), dao.focusList(), dao.reviewList(), dao.bookList(), dao.readingList(), dao.journalList(), dao.aimList(), dao.stepList(), dao.sleepList())
+suspend fun App.lifeNow() = Life(dao.eventList(), dao.eventDoneList().toSet(), dao.focusList(), dao.reviewList(), dao.bookList(), dao.readingList(), dao.journalList(), dao.aimList(), dao.stepList(), dao.sleepList(), library.dao.shelfList(), library.dao.highlightList(), library.dao.wordList())
 
 // ---------------------------------------------------------------- the week
 /** What was said about it no longer holds. */
@@ -34,21 +34,6 @@ fun App.saveFocus(f: Focus) = write { dao.putFocus(listOf(f)) }
 fun App.carryFocus(text: String, day: Long) = write { val l = dao.focusList().filter { it.day == day }; if (l.size < 3 && l.none { it.text == text }) dao.putFocus(listOf(Focus(Ids.next(), day, text))) }
 fun App.dropFocus(f: Focus) = write { dao.dropFocus(f.id) }
 fun App.saveReview(r: Review) = write { dao.putReviews(listOf(r)) }
-
-// ---------------------------------------------------------------- books
-fun App.saveBook(b: Book) = write { dao.putBooks(listOf(b)) }
-fun App.dropBook(b: Book) = write { dao.dropBook(b.id); dao.dropReadings(b.id) }
-/** He is at [page] now. The last page ends the book. */
-fun App.readTo(b: Book, page: Int, day: Long) = write {
-    val now = dao.bookList().firstOrNull { it.id == b.id } ?: return@write; val at = page.coerceIn(0, now.pages); val more = at - now.page
-    if (more > 0) dao.putReadings(listOf(Reading(Ids.next(), b.id, day, more)))
-    // a page corrected downwards takes back what was written too much, the last first
-    if (more < 0) { var back = -more; for (r in dao.readingList().filter { it.book == b.id }.sortedByDescending { it.id }) { if (back <= 0) break; val cut = minOf(back, r.pages); back -= cut; if (cut == r.pages) dao.dropReading(r.id) else dao.putReadings(listOf(r.copy(pages = r.pages - cut))) } }
-    dao.putBooks(listOf(now.copy(page = at, state = if (at >= now.pages) Book.DONE else Book.READING, startedDay = if (now.startedDay == 0L) day else now.startedDay, doneDay = if (at >= now.pages) (if (now.state == Book.DONE) now.doneDay else day) else 0)))
-}
-
-/** The book and its days as they were before the last line. */
-fun App.unread(b: Book, days: List<Reading>) = write { dao.dropReadings(b.id); dao.putReadings(days); dao.putBooks(listOf(b)) }
 
 // ---------------------------------------------------------------- journal, goals, sleep
 fun App.saveJournal(j: Journal) = write { if (j.empty) dao.dropJournal(j.day) else dao.putJournal(listOf(j)) }

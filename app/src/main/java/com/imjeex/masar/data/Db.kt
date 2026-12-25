@@ -2,6 +2,7 @@ package com.imjeex.masar.data
 
 import android.content.Context
 import androidx.room3.AutoMigration
+import androidx.room3.ColumnTypeConverters
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
@@ -152,19 +153,62 @@ interface MasarDao {
     /** What was ticked goes with its event to a new place. */
     @Query("DELETE FROM event_done WHERE event = :id") suspend fun dropTicks(id: Long)
     @Query("DELETE FROM focus WHERE id = :id") suspend fun dropFocus(id: Long)
-    @Query("DELETE FROM book WHERE id = :id") suspend fun dropBook(id: Long)
-    @Query("DELETE FROM reading WHERE id = :id") suspend fun dropReading(id: Long)
-    @Query("DELETE FROM reading WHERE book = :book") suspend fun dropReadings(book: Long)
     @Query("DELETE FROM journal WHERE day = :day") suspend fun dropJournal(day: Long)
     @Query("DELETE FROM step WHERE id = :id") suspend fun dropStep(id: Long)
     @Query("DELETE FROM sleep WHERE start = :start") suspend fun dropSleep(start: Long)
 }
 
-/** 2: money came. 3: the week, books, journal, goals and sleep. 4: courses, and how an activity comes back and sounds. Each version is written down in app/schemas, so an update keeps what is there. */
+/** The library: what the readers write while a book is open, and what is kept beside it. */
+@Dao
+interface BooksDao {
+    @Query("SELECT * FROM shelf ORDER BY position") fun shelves(): Flow<List<Shelf>>
+    @Query("SELECT * FROM shelf ORDER BY position") suspend fun shelfList(): List<Shelf>
+    @Query("SELECT * FROM highlight ORDER BY bookId, page, start") fun highlights(): Flow<List<Highlight>>
+    @Query("SELECT * FROM highlight ORDER BY bookId, page, start") suspend fun highlightList(): List<Highlight>
+    @Query("SELECT * FROM word ORDER BY createdAt DESC") fun words(): Flow<List<Word>>
+    @Query("SELECT * FROM word ORDER BY createdAt DESC") suspend fun wordList(): List<Word>
+
+    @Query("SELECT * FROM book WHERE id = :id") suspend fun book(id: Long): Book?
+    @Query("SELECT * FROM book WHERE hash = :hash LIMIT 1") suspend fun bookWithHash(hash: String): Book?
+    @Query("SELECT * FROM page_text WHERE bookId = :id ORDER BY page") suspend fun pages(id: Long): List<PageText>
+    @Query("SELECT COUNT(*) FROM page_text WHERE bookId = :id") suspend fun pagesOf(id: Long): Int
+    @Query("SELECT text FROM page_text WHERE bookId = :id AND page = :page") suspend fun pageText(id: Long, page: Int): String?
+    @Query("SELECT * FROM page_text WHERE bookId = :id AND instr(text, :word) > 0 ORDER BY page") suspend fun pagesWith(id: Long, word: String): List<PageText>
+    @Query("SELECT * FROM highlight WHERE bookId = :id AND page = :page") suspend fun highlightsOn(id: Long, page: Int): List<Highlight>
+    @Query("SELECT * FROM highlight WHERE id = :id") suspend fun highlight(id: Long): Highlight?
+    @Query("SELECT * FROM reading WHERE day = :day AND book = :id ORDER BY id DESC LIMIT 1") suspend fun readingOn(day: Long, id: Long): Reading?
+
+    @Upsert suspend fun putBook(b: Book)
+    @Upsert suspend fun putPages(l: List<PageText>)
+    @Upsert suspend fun putShelves(l: List<Shelf>)
+    @Upsert suspend fun putHighlights(l: List<Highlight>)
+    @Upsert suspend fun putWords(l: List<Word>)
+    @Upsert suspend fun putReading(r: Reading)
+
+    /** One page turn writes one row and nothing else. */
+    @Query("UPDATE book SET lastOpenedAt = :at, page = :page + 1, lastOffset = :offset, lastSnippet = :snippet WHERE id = :id") suspend fun setPlace(id: Long, at: Long, page: Int, offset: Int, snippet: String)
+
+    @Query("DELETE FROM book WHERE id = :id") suspend fun dropBook(id: Long)
+    @Query("DELETE FROM page_text WHERE bookId = :id") suspend fun dropPages(id: Long)
+    @Query("DELETE FROM highlight WHERE bookId = :id") suspend fun dropHighlights(id: Long)
+    @Query("DELETE FROM word WHERE bookId = :id") suspend fun dropWords(id: Long)
+    @Query("DELETE FROM highlight WHERE id = :id") suspend fun deleteHighlight(id: Long)
+    @Query("DELETE FROM word WHERE id = :id") suspend fun deleteWord(id: Long)
+    @Query("DELETE FROM shelf WHERE id = :id") suspend fun deleteShelf(id: Long)
+    @Query("UPDATE book SET shelfId = 0 WHERE shelfId = :id") suspend fun offShelf(id: Long)
+    @Query("DELETE FROM shelf") suspend fun wipeShelves()
+    @Query("DELETE FROM highlight") suspend fun wipeHighlights()
+    @Query("DELETE FROM word") suspend fun wipeWords()
+}
+
+/** 2: money came. 3: the week, books, journal, goals and sleep. 4: courses, and how an activity comes back and sounds. 5: books that are read here, with their shelves, marks and words. Each version is written down in app/schemas, so an update keeps what is there. */
 @Database(entities = [Habit::class, Done::class, Session::class, Mood::class, Setting::class, Month::class, Income::class, Due::class, Plan::class, Category::class, Item::class, Spend::class,
-    Event::class, EventDone::class, Focus::class, Review::class, Book::class, Reading::class, Journal::class, Aim::class, Step::class, Sleep::class, Course::class], version = 4, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4)])
+    Event::class, EventDone::class, Focus::class, Review::class, Book::class, Reading::class, Journal::class, Aim::class, Step::class, Sleep::class, Course::class,
+    Shelf::class, PageText::class, Highlight::class, Word::class], version = 5, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5)])
+@ColumnTypeConverters(Lists::class)
 abstract class MasarDb : RoomDatabase() {
     abstract fun dao(): MasarDao
+    abstract fun books(): BooksDao
 
     /** A backup takes the place of everything, or of nothing. */
     suspend fun replaceAll(b: BackupData) = withWriteTransaction {
@@ -175,6 +219,7 @@ abstract class MasarDb : RoomDatabase() {
             b.money.run { putMonths(months); putIncomes(incomes); putDues(dues); putPlans(plans); putCategories(everyCategory); putItems(everyItem); putSpends(spends) }
             wipeEvents(); wipeEventsDone(); wipeFocus(); wipeReviews(); wipeBooks(); wipeReadings(); wipeJournal(); wipeAims(); wipeSteps(); wipeSleeps()
             b.life.run { putEvents(events); putEventsDone(eventsDone.toList()); putFocus(focus); putReviews(reviews); putBooks(books); putReadings(readings); putJournal(journal); putAims(aims); putSteps(steps); putSleeps(sleeps) }
+            books().run { wipeShelves(); wipeHighlights(); wipeWords(); b.life.run { putShelves(shelves); putHighlights(marks); putWords(words) } }
         }
     }
     suspend fun swap(old: Series, new: Series) = withWriteTransaction { dao().run { old.events.forEach { dropEvent(it.id); dropTicks(it.id) }; putEvents(new.events); putEventsDone(new.done.toList()) } }

@@ -17,9 +17,25 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 9.6.0, cache-read-only: false }
+      - name: Fonts for reading
+        run: tools/assets.sh
+      # the voice that reads aloud: its engine is built once, its model and voices are on the branch "voice"
+      - uses: actions/cache@v4
+        id: voice
+        with: { path: phonon-libs, key: "phonon-engine-3b4ddd91ecbe79fe7b85de8564cad4bc15d2f6ad" }
+      - name: Build the voice engine
+        if: steps.voice.outputs.cache-hit != 'true'
+        run: |
+          git clone -q https://github.com/gradium-ai/xn-ptts /tmp/xn && cd /tmp/xn && git checkout -q 3b4ddd91ecbe79fe7b85de8564cad4bc15d2f6ad
+          rustup toolchain install stable --profile minimal > /dev/null && rustup default stable && cargo install -q cargo-ndk
+          ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME ./android/build.sh 2>&1 | tail -4 && cp -r android/jniLibs $GITHUB_WORKSPACE/phonon-libs
+      - name: Voice
+        run: |
+          mkdir -p app/src/main/jniLibs && cp -r phonon-libs/* app/src/main/jniLibs/
+          git fetch -q --depth 1 origin voice && git archive FETCH_HEAD phonon | tar x -C app/src/main/assets; ls -la app/src/main/assets/phonon app/src/main/jniLibs/*
       - name: Build and test
         run: |
-          mkdir -p res; (sleep 540; for p in $(pgrep -f GradleWorkerMain); do jstack $p >> res/stuck.txt; kill $p; done) &     # a test that never ends says where it stands
+          mkdir -p res; (sleep 900; for p in $(pgrep -f GradleWorkerMain); do jstack $p >> res/stuck.txt; kill $p; done) &     # a test that never ends says where it stands
           VERSION_CODE=${{ github.run_number }} gradle --no-daemon --continue testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest 2>&1 | tee build.txt; exit ${PIPESTATUS[0]}
       - uses: actions/upload-artifact@v4
         if: always()
@@ -36,7 +52,8 @@ jobs:
                   print('FAIL' if bad is not None else 'ok  ', c.get('classname').split('.')[-1], c.get('name'), c.get('time'))
                   if bad is not None: print((bad.text or '')[:2500])
           P
-          cp app/build/outputs/apk/release/app-release-unsigned.apk res/ 2>/dev/null || true
+          # GitHub takes no file above 100 MB: the app goes up in parts, and tools/results.sh joins them
+          split -b 90M app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk res/app-release-unsigned.apk. || true
           cp $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/lib/apksigner.jar res/ || true
           cp -r app/schemas res/ 2>/dev/null || true
           echo "${{ github.sha }} run ${{ github.run_number }} ${{ job.status }}" > res/RUN.txt

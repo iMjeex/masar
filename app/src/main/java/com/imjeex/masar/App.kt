@@ -14,7 +14,12 @@ import androidx.core.app.NotificationCompat
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
+import com.imjeex.masar.pdf.Chapter
+import com.imjeex.masar.pdf.ChapterFinder
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,16 +40,19 @@ class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val db by lazy { MasarDb.open(this) }
     val dao get() = db.dao()
+    val library by lazy { Library(db, filesDir) }
+    val importer by lazy { BookImporter(this, library) }
     private val writing = Mutex()
 
     val all: StateFlow<All> by lazy {
-        val life = combine(dao.habits(), dao.done(), dao.sessions(), dao.moods(), dao.settings()) { h, d, s, m, p -> All(true, Prefs.of(p), h, d.toSet(), s, m) }
+        val life = combine(dao.habits(), dao.done(), dao.sessions(), dao.moods(), dao.settings()) { h, d, s, m, p -> All(true, Prefs.of(p), h, d.toSet(), s, m, read = ReadPrefs.of(p)) }
         val plans = combine(dao.months(), dao.incomes(), dao.dues(), dao.plans()) { m, i, d, p -> Money(m, i, d, p) }
         val money = combine(plans, dao.categories(), dao.items(), dao.spends()) { m, c, i, s -> m.copy(everyCategory = c, everyItem = i, spends = s) }
         val week = combine(dao.events(), dao.eventsDone(), dao.focus(), dao.reviews()) { e, d, f, r -> Life(e, d.toSet(), f, r) }
         val pages = combine(dao.books(), dao.readings(), dao.journal()) { b, r, j -> Life(books = b, readings = r, journal = j) }
         val more = combine(week, pages, dao.aims(), dao.steps(), dao.sleeps()) { w, p, a, s, z -> w.copy(books = p.books, readings = p.readings, journal = p.journal, aims = a, steps = s, sleeps = z) }
-        combine(life, money, more, dao.courses()) { l, m, o, k -> l.copy(money = m, life = o, courses = k) }
+        val shelf = combine(library.dao.shelves(), library.dao.highlights(), library.dao.words(), ::Triple)
+        combine(life, money, more, shelf, dao.courses()) { l, m, o, (s, h, w), k -> l.copy(money = m, life = o.copy(shelves = s, marks = h, words = w), courses = k) }
             .stateIn(scope, SharingStarted.Eagerly, All())
     }
 
@@ -53,6 +61,26 @@ class App : Application() {
     suspend fun prefsNow() = Prefs.of(dao.settingList())
     suspend fun prefs(f: (Prefs) -> Prefs) = dao.putSettings(f(prefsNow()).rows())
     suspend fun today() = Days.of(Clock.now(), prefsNow().dayStart)
+
+    // ---------------------------------------------------------------- books
+    /** A change in the library, in line with every other. */
+    fun shelve(f: suspend Library.() -> Unit) = write { library.f() }
+
+    private val taking = Mutex()
+    /** Books that came in and were not looked at yet, or whose look was cut off: their words are taken out of the file, one book after the other. */
+    fun takeTexts() = scope.launch { taking.withLock {
+        library.settle(dao.bookList())
+        dao.bookList().filter { it.text < Book.TEXT && library.pdf(it.id).exists() }.sortedByDescending { it.addedAt }.forEach { b -> runCatching { library.takeText(this@App, b.id) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; android.util.Log.w("masar", "text of a book", it) } }
+    } }
+
+    private val finder by lazy { ChapterFinder(this, library) }
+    private val looking = ConcurrentHashMap<String, Deferred<List<Chapter>>>()
+    /** The book's chapters. They are looked for once, and it goes on when the screen is left. */
+    suspend fun chapters(b: Book): List<Chapter> {
+        val key = "${b.id}:${b.text}:${b.language}"; val job = looking.getOrPut(key) { scope.async(Dispatchers.IO) { finder.find(b) } }
+        job.invokeOnCompletion { looking.remove(key, job) }
+        return job.await()
+    }
 
     // ---------------------------------------------------------------- habits
     fun toggle(h: Habit, day: Long) = write { if (dao.undo(h.id, day) == 0) dao.putDone(listOf(Done(h.id, day))) }
@@ -120,7 +148,7 @@ class App : Application() {
 
     // ---------------------------------------------------------------- backup
     suspend fun backup(): String = writing.withLock { Backup.write(BackupData(dao.habitList(), dao.doneList(), dao.sessionList(), dao.moodList(), dao.settingList(), moneyNow(), lifeNow(), dao.courseList())) }
-    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0, summed = Clock.now(), since = Clock.now(), later = emptyList(), turn = 0).rows())); ring(null); settle(); freshen(); remind(); ringEvents() }
+    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0, summed = Clock.now(), since = Clock.now(), later = emptyList(), turn = 0).rows() + ReadPrefs.of(b.settings).rows())); takeTexts(); ring(null); settle(); freshen(); remind(); ringEvents() }
 
     companion object { private const val CHANNEL = "session" }
 }

@@ -1,0 +1,162 @@
+package com.imjeex.masar
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.imjeex.masar.audio.Speaking
+import com.imjeex.masar.audio.Voice
+import com.imjeex.masar.data.*
+import com.imjeex.masar.logic.Clock
+import com.imjeex.masar.scene.Art
+import com.imjeex.masar.ui.Live
+import com.imjeex.masar.ui.oneLine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.TimeZone
+
+/** His books, used as he would use them. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ar-w393dp-h852dp-xhdpi")
+@OptIn(ExperimentalRoborazziApi::class)
+class BookScreensTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private lateinit var scene: ActivityScenario<MainActivity>
+    private val app get() = ApplicationProvider.getApplicationContext<App>()
+    private var now = 0L
+    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
+    @After fun after() { Voice.stop(); if (::scene.isInitialized) scene.close(); app.db.close() }
+    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
+    private fun see(tag: String) { try { rule.waitUntil(12_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_$tag"); throw AssertionError("not seen: $tag", e) } }
+    private fun gone(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isEmpty() } }
+    private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
+    private fun tapDown(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performClick(); rule.waitForIdle() }
+    private fun type(tag: String, s: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performTextReplacement(s); rule.waitForIdle() }
+    private fun down(tag: String) { rule.onNodeWithTag("books").performScrollToNode(hasTestTag(tag)); rule.waitForIdle() }
+    private fun back() { scene.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+    /** The phone's back button closes a sheet by itself. */
+    private fun close(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
+    private fun until(what: String, f: (All) -> Boolean) { try { rule.waitUntil(10_000) { f(app.all.value) } } catch (e: Throwable) { shot("fail_until"); throw AssertionError("$what: ${app.all.value.life.books}", e) }; rule.waitForIdle() }
+    private fun book(id: Long) = app.all.value.library.book(id)!!
+
+    /** A made-up library: nothing in it is his. */
+    private val pages = List(40) { p -> if (p == 3) "" else (if (p % 8 == 0) "الفصل ${listOf("الأول", "الثاني", "الثالث", "الرابع", "الخامس")[p / 8]}\n" else "") +
+        "كان الكتاب على الرف القديم في صفحة ${p + 1}، وكان الضوء يسقط عليه كل مساء كأنه يناديه. مدّ يده وفتحه بهدوء، فوجد على الورقة الأولى اسم جده بخط صغير.\n" +
+        "SMART هي طريقة لكتابة الأهداف، وكل حرف منها يذكّرك بشرط: أن يكون الهدف محدداً، وأن تقدر تقيسه، وأن يكون له موعد تعرفه من البداية.\n" +
+        "ومن يقرأ كل يوم يجد في الكتب أصدقاء لا يتعبون من الحديث، ولا يملّون من السؤال نفسه إذا تكرر. ثم جلس قرب النافذة وقرأ حتى غاب الضوء.\n" +
+        "وفي الصباح عاد إلى المكان نفسه، فوجد الصفحة مفتوحة حيث تركها، والقهوة باردة على الطاولة، والبيت ساكناً كأن الليل لم ينته بعد." }
+    private fun cover(id: Long, a: Long, z: Long) {
+        val b = Bitmap.createBitmap(360, 520, Bitmap.Config.ARGB_8888); Canvas(b).apply { drawRect(0f, 0f, 360f, 520f, Paint().apply { shader = LinearGradient(0f, 0f, 200f, 520f, z.toInt(), a.toInt(), Shader.TileMode.CLAMP) }); drawCircle(180f, 210f, 80f, Paint(1).apply { color = 0x55FFFFFF }) }
+        app.library.folder(id).mkdirs(); app.library.cover(id).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; app.library.pdf(id).writeText("x")
+    }
+    private fun open(night: Boolean = false, full: Boolean = true) {
+        now = LocalDateTime.parse(if (night) "2027-01-05T22:00:00" else "2027-01-05T15:00:00").atZone(Clock.zone).toInstant().toEpochMilli(); val t = LocalDate.parse("2027-01-05").toEpochDay(); val hour = 3_600_000L; val lib = app.library
+        runBlocking {
+            app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 5, medals = setOf("book:1")).rows())
+            if (full) {
+                val at = pages[17].indexOf("ومن يقرأ"); lib.dao.putShelves(listOf(Shelf(1, "تطوير الذات", 0), Shelf(2, "أدب", 1), Shelf(3, "تاريخ", 2)))
+                app.dao.putBooks(listOf(
+                    Book(1, "ضوء على الرف", "سالم المهدي", 40, 18, 0, Book.READING, t - 9, 0, "ar", 2, listOf("مقالات"), "a", now - 99 * hour, false, 1, now - hour, at, "ومن يقرأ كل يوم يجد في الكتب أصدقاء", Book.TEXT, Nail(17, true, at, 0f, "ومن يقرأ كل يوم يجد في الكتب أصدقاء", now)),
+                    Book(2, "عادات صغيرة تكبر مع الأيام والسنين", "نورة العتيبي", 212, 81, 1, Book.READING, t - 20, 0, "ar", 1, hash = "b", addedAt = now - 90 * hour, coverAt = 1, lastOpenedAt = now - 48 * hour, text = Book.PICTURES),
+                    Book(3, "رسائل إلى مدينة بعيدة", "هند الشمري", 150, 0, 2, Book.WANT, shelfId = 2, hash = "c", addedAt = now - 20 * hour, coverAt = 1, text = Book.PICTURES),
+                    Book(4, "دفتر المسافر", "", 96, 96, 3, Book.DONE, t - 40, t - 3, shelfId = 2, hash = "d", addedAt = now - 80 * hour, lastOpenedAt = now - 70 * hour, text = Book.PICTURES),
+                    Book(5, "A Quiet Shelf", "Rami Noor", 688, 0, 4, Book.WANT, language = "en", shelfId = 1, hash = "e", addedAt = now - 70 * hour, text = Book.PICTURES),
+                    Book(6, "كتاب كتبته بيدي", "بدون ملف", 320, 118, 5, Book.READING, t - 30)))
+                lib.dao.putPages(pages.mapIndexed { i, s -> PageText(1, i, s) }); cover(1, 0xFF6B4A2F, 0xFFB98A56); cover(2, 0xFF35523F, 0xFF8FB08E); cover(3, 0xFF274060, 0xFF7FA3C7); listOf(4L, 5L).forEach { app.library.folder(it).mkdirs(); app.library.pdf(it).writeText("x") }
+                lib.highlight(1, 17, at, at + 48); val m = pages[5].indexOf("مدّ يده"); lib.dao.putHighlights(listOf(lib.highlight(1, 5, m, m + 20)!!.copy(note = "أرجع لها بعدين", tags = listOf("مهم")))); lib.dao.putWords(listOf(Word(1, 1, "ساكناً", "والبيت ساكناً كأن الليل لم ينته بعد", "هادئ", 5)))
+                app.dao.putReadings(listOf(Reading(1, 1, t - 1, 12, 1500), Reading(2, 2, t - 2, 20, 2400), Reading(3, 6, t, 13)))
+            }
+            kotlinx.coroutines.withTimeout(20_000) { app.all.first { it.ready && it.prefs.onboarded && (!full || (it.life.books.size == 6 && it.life.readings.size == 3 && it.life.marks.size == 2)) } }
+        }
+        scene = ActivityScenario.launch(MainActivity::class.java); tap("tab_BOOKS"); see("books")
+    }
+
+    private fun walk(night: Boolean) { val n = if (night) "night" else "day"
+        open(night); see("now_ضوء على الرف"); Thread.sleep(600); shot("b01_shelves_$n"); down("shelf_أدب"); shot("b02_shelves_$n"); rule.onNodeWithTag("books").performScrollToIndex(0)
+        tap("look"); see("look_sheet"); shot("b03_look_$n"); tap("view_SPINES"); close("look_sheet"); until("spines") { it.read.look == Look.SPINES }; down("shelf_أدب"); shot("b04_spines_$n"); rule.onNodeWithTag("books").performScrollToIndex(0); tap("look"); tap("view_LIST"); close("look_sheet"); until("list") { it.read.look == Look.LIST }; down("shelf_أدب"); shot("b05_list_$n"); rule.onNodeWithTag("books").performScrollToIndex(0)
+        tap("kept_open"); see("kept"); shot("b06_marks_$n"); tap("kept_WORDS"); shot("b07_words_$n"); tap("kept_NAILS"); shot("b08_nails_$n"); back(); see("books")
+        tap("now_ضوء على الرف"); see("book_page"); Thread.sleep(900); shot("b09_book_$n"); tap("edit_book"); see("edit_sheet"); shot("b10_edit_$n"); close("edit_sheet"); tapDown("chapters"); see("chapters_sheet"); see("chapter_2"); shot("b11_chapters_$n"); close("chapters_sheet")
+        tapDown("read"); see("text_pager"); see("page_label"); shot("b12_reader_$n"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); assertTrue("the whole screen is the book's", rule.onAllNodesWithTag("tab_BOOKS").fetchSemanticsNodes().isEmpty())
+        tap("font_btn"); see("display_sheet"); shot("b13_font_$n"); tap("display_tab_COLOURS"); shot("b14_paper_$n"); tap("display_tab_PAGE"); shot("b15_page_$n"); tap("display_close"); gone("display_sheet")
+        tap("tool_btn_sounds"); see("sounds_sheet"); shot("b16_sounds_$n"); close("sounds_sheet"); tap("search_btn"); see("search_sheet"); rule.onNodeWithTag("find_field").performTextInput("النافذة"); rule.waitUntil(5000) { rule.onAllNodesWithText("النتائج: 39").fetchSemanticsNodes().isNotEmpty() }; shot("b17_search_$n"); close("search_sheet")
+        tap("reader_more"); see("more_sheet"); shot("b18_more_$n"); tap("to_tools"); see("tools_sheet"); shot("b19_tools_$n"); close("tools_sheet"); tap("marker_btn"); see("marker_done"); shot("b20_marker_$n"); tap("marker_done"); tap("pin_btn"); until("no nail") { it.library.book(1)!!.nail == null }; tap("pin_btn"); see("nail_cancel"); shot("b21_nailing_$n"); tap("nail_cancel")
+    }
+    @Test fun byDay() = walk(false)
+    @Test fun atNight() = walk(true)
+
+    @Test fun shelvesOfHisOwn() {
+        open(); tap("state_${Book.DONE}"); see("book_دفتر المسافر"); assertTrue(rule.onAllNodesWithTag("book_رسائل إلى مدينة بعيدة", true).fetchSemanticsNodes().isEmpty()); tap("state_-1")
+        tap("search"); type("search_field", "مقالات"); see("book_ضوء على الرف"); assertTrue("a tag is found", rule.onAllNodesWithTag("shelf_تطوير الذات", true).fetchSemanticsNodes().isEmpty()); back(); see("shelf_تطوير الذات")
+        down("new_shelf"); tap("new_shelf"); type("line_field", "روايات"); shot("b30_new_shelf"); tapDown("line_save"); gone("line_sheet"); until("a shelf") { a -> a.life.shelves.map { it.name } == listOf("تطوير الذات", "أدب", "تاريخ", "روايات") }
+        down("head_أدب"); tap("head_أدب"); see("shelf_sheet"); shot("b31_shelf"); tap("shelf_up"); gone("shelf_sheet"); until("first") { it.life.shelves.first().name == "أدب" }
+        rule.onNodeWithTag("books").performScrollToIndex(0); tap("now_ضوء على الرف"); tap("edit_book"); type("edit_title", "ضوء على الرف القديم"); tapDown("edit_shelf_روايات"); tapDown("edit_color_6"); tapDown("edit_save"); gone("edit_sheet"); until("changed") { a -> a.library.book(1)!!.let { b -> b.title == "ضوء على الرف القديم" && b.color == 6 && a.life.shelves.first { it.id == b.shelfId }.name == "روايات" && b.nail != null } }
+        back(); down("head_أدب"); tap("head_أدب"); tap("shelf_remove"); tap("yes"); until("the books stay") { a -> a.life.shelves.size == 3 && a.life.books.size == 6 && a.life.books.none { it.shelfId == 2L } }
+        down("add_book"); shot("b32_foot"); rule.onNodeWithTag("books").performScrollToIndex(0); tap("look"); tapDown("credits"); see("credits_sheet"); shot("b33_credits")
+    }
+
+    /** The book in the hand: turned to its spine, its back, its head and its foot, and opened by a touch. */
+    @Test fun theBookIsTurnedAndOpened() {
+        open(); tap("now_ضوء على الرف"); see("book_page"); Thread.sleep(900); rule.waitForIdle(); rule.mainClock.autoAdvance = false
+        listOf("side" to Offset(.32f, 0f), "back" to Offset(.42f, 0f), "top" to Offset(0f, .30f), "under" to Offset(0f, -.62f)).forEach { (name, d) ->
+            rule.onNodeWithTag("book3d").performTouchInput { down(center); repeat(12) { moveBy(Offset(width * d.x / 12, height * d.y / 12)) }; repeat(8) { advanceEventTime(40); move() }; up() }; rule.mainClock.advanceTimeBy(300); shot("b40_$name")
+        }
+        rule.mainClock.advanceTimeBy(6000); shot("b41_stands_again"); rule.mainClock.autoAdvance = true; assertEquals("turning it opens nothing", 1, rule.onAllNodesWithTag("book_page").fetchSemanticsNodes().size); tap("book3d"); see("text_pager")
+    }
+
+    @Test fun pagesTurnAndThePlaceIsKept() {
+        open(); tap("read_now"); see("text_pager"); see("page_label")
+        repeat(4) { rule.onNodeWithTag("text_pager").performTouchInput { swipeRight(startX = width * .15f, endX = width * .9f) }; rule.waitForIdle(); Thread.sleep(400); rule.waitForIdle(); see("page_label") }; shot("b50_turned")
+        rule.onNodeWithTag("text_pager").performTouchInput { click(center.copy(y = height * .4f)) }; gone("page_label"); back(); see("books"); Thread.sleep(600); val b = runBlocking { app.library.dao.book(1)!! }
+        assertTrue("went on from page 18, now ${b.page}", b.lastPage > 17); assertEquals(oneLine(pages[b.lastPage].drop(b.lastOffset).take(90)), b.lastSnippet); assertTrue("today's reading is written down", app.all.value.life.readings.any { it.book == 1L && it.day == LocalDate.parse("2027-01-05").toEpochDay() })
+        rule.onNodeWithTag("page_ضوء على الرف").assertTextContains("صفحة ${b.page} من 40")
+    }
+
+    @Test fun aFontChangeKeepsTheWords() {
+        open(); tap("read_now"); see("text_pager"); Thread.sleep(700); val before = runBlocking { app.library.dao.book(1)!!.let { it.lastPage to it.lastOffset } }
+        for (size in listOf(34f, 16f, 27f)) { app.shelve { prefs { it.copy(fontSize = size) } }; Thread.sleep(900); rule.waitForIdle() }; Thread.sleep(600); assertEquals(before, runBlocking { app.library.dao.book(1)!!.let { it.lastPage to it.lastOffset } })
+        tap("font_btn"); see("display_sheet"); tap("font_Vazirmatn"); Thread.sleep(1500); rule.waitForIdle(); see("display_sheet"); assertEquals("Vazirmatn", app.all.value.read.font)
+    }
+
+    /** The last page asks whether the book is finished, and he says so himself. */
+    @Test fun theLastPageEndsTheBook() {
+        open(); runBlocking { app.library.dao.setPlace(1, now, 39, 0, "كلمة"); app.library.setNail(1, null) }; until("near its end") { it.library.book(1)!!.page == 40 }; tap("read_now"); see("finished"); shot("b51_last"); tap("finished"); until("done") { a -> a.library.book(1)!!.let { it.state == Book.DONE && it.doneDay == LocalDate.parse("2027-01-05").toEpochDay() } }; gone("finished"); back(); see("books"); shot("b52_done")
+    }
+
+    @Test fun marksOpenAtTheirWords() {
+        open(); tap("kept_open"); rule.onAllNodesWithText("مدّ يده", substring = true).onFirst().performClick(); see("text_pager"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 6 من 40"); back(); see("kept"); tap("quote"); see("quote_sheet"); shot("b53_quote")
+    }
+
+    @Test fun theSleepTimer() {
+        open(); tap("read_now"); see("page_label"); Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("listen_bar"); shot("b54_listening"); tap("listen_sleep"); see("sleep_sheet"); shot("b55_sleep"); tap("sleep_60"); gone("sleep_sheet"); assertTrue(Voice.sleep.value!!.at > 0)
+        rule.waitUntil(5000) { rule.onAllNodesWithText("يوقف بعد ساعة", substring = true).fetchSemanticsNodes().isNotEmpty() }; tap("listen_sleep"); type("sleep_minutes", "٤٥"); tapDown("sleep_own"); gone("sleep_sheet"); rule.waitUntil(5000) { rule.onAllNodesWithText("45 د", substring = true).fetchSemanticsNodes().isNotEmpty() }; shot("b56_sleeping")
+        // the end of the chapter: page 18 is in the third one, the fourth begins on page 25
+        tap("listen_sleep"); tap("sleep_chapter"); gone("sleep_sheet"); assertEquals(24, Voice.sleep.value!!.page); tap("listen_sleep"); tap("sleep_off"); gone("sleep_sheet"); assertNull(Voice.sleep.value)
+    }
+
+    /** A book of pictures, one that waits for its file, and one that goes. */
+    @Test fun otherBooks() {
+        open(); down("shelf_none"); tap("book_كتاب كتبته بيدي"); see("choose_file"); Thread.sleep(900); shot("b60_waits"); back(); rule.onNodeWithTag("books").performScrollToIndex(0); down("shelf_تطوير الذات"); tap("book_عادات صغيرة تكبر مع الأيام والسنين"); see("pictures"); Thread.sleep(900); shot("b61_pictures"); assertEquals(38, book(2).percent)
+        tapDown("set_${Book.DONE}"); until("done") { it.library.book(2)!!.state == Book.DONE }; tapDown("done_day"); shot("b62_day"); back(); tapDown("delete_book"); shot("b63_delete"); tap("yes"); until("gone") { it.library.book(2) == null }; see("books"); assertTrue("its days stay", app.all.value.life.readings.any { it.book == 2L })
+    }
+
+    @Test fun nothingYet() { open(full = false); shot("b70_empty") }
+    @Test @Config(fontScale = 1.5f) fun bigLetters() { open(); Thread.sleep(600); shot("b80_shelves"); down("shelf_أدب"); shot("b81_shelves"); rule.onNodeWithTag("books").performScrollToIndex(0); tap("now_ضوء على الرف"); see("book_page"); Thread.sleep(900); shot("b82_book"); tapDown("read"); see("page_label"); shot("b83_reader"); tap("font_btn"); shot("b84_font") }
+    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { open(); Thread.sleep(600); shot("b85_shelves"); down("shelf_أدب"); shot("b86_shelves"); rule.onNodeWithTag("books").performScrollToIndex(0); tap("now_ضوء على الرف"); see("book_page"); Thread.sleep(900); shot("b87_book"); tapDown("read"); see("page_label"); shot("b88_reader"); tap("font_btn"); shot("b89_font") }
+}

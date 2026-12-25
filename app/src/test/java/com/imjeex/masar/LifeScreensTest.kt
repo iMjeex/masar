@@ -107,12 +107,6 @@ class LifeScreensTest {
         lived(); open("2027-01-05T18:00:00"); see("today"); rule.onNodeWithTag("focus").performScrollTo(); shot("f0_today"); tapDown("focus_أرتب ملفات الجامعة"); until("done") { l -> l.focus.first { it.id == 2L }.done }; tapDown("carry_أرد على الإيميل"); until("carried") { l -> l.focusOn(day("2027-01-05")).size == 3 }
         tapDown("did_موعد أسنان"); until("went") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone }; rule.onNodeWithTag("events").performScrollTo(); shot("f1_today"); tapDown("to_week"); see("week"); tap("tab_ME"); see("me"); shot("f2_me"); rule.onNodeWithTag("me").performTouchInput { swipeUp(startY = height * .8f, endY = height * .2f) }; shot("f3_me")
     }
-    @Test fun books() {
-        lived(); open("2027-01-05T18:00:00", "books"); see("books"); shot("g0_books"); tap("log_العادات الذرية"); see("log_sheet"); tap("log_20"); shot("g1_log"); tapDown("log_save"); gone("log_sheet"); until("read on") { l -> l.books.first { it.id == 1L }.page == 138 && l.readings.sumOf { it.pages } == 137 }; aside()
-        tap("log_العادات الذرية"); type("log_page", "130"); tapDown("log_save"); gone("log_sheet"); until("corrected") { l -> l.books.first { it.id == 1L }.page == 130 && l.readings.sumOf { it.pages } == 129 }; aside(); tap("log_العادات الذرية"); tap("log_all"); tapDown("log_save"); gone("log_sheet"); until("finished") { l -> l.books.first { it.id == 1L }.let { it.state == Book.DONE && it.doneDay == day("2027-01-05") } }; prize("5 كتب", "g2a_prize"); see("spine_العادات الذرية"); shot("g2_finished"); aside()
-        tap("spine_العادات الذرية"); tapDown("book_again"); type("book_at", "125"); shot("g4_again"); tapDown("book_save"); gone("book_sheet"); until("read again") { l -> l.books.first { it.id == 1L }.let { it.page == 125 && it.state == Book.READING && it.doneDay == 0L } && l.readings.sumOf { it.pages } == 124 }
-        rule.onNodeWithTag("books").performScrollToNode(hasTestTag("add_book")); tap("add_book"); type("book_title", "ساق البامبو"); type("book_pages", "٣٩٦"); shot("g3_new"); tapDown("book_save"); gone("book_sheet"); until("new") { l -> l.books.last().let { it.pages == 396 && it.state == Book.READING } }
-    }
     @Test fun diary() {
         lived(); open("2027-01-05T18:00:00", "diary"); see("diary"); shot("h0_diary"); type("good_3", "نمت زين"); until("good") { it.journalOn(day("2027-01-05"))?.good3 == "نمت زين" }; rule.onNodeWithTag("diary_text").performScrollTo(); shot("h1_diary"); rule.onNodeWithTag("diary").performTouchInput { swipeDown(startY = height * .1f, endY = height * .95f) }; tapDown("day_1"); type("diary_text", "كتبتها بعدين"); until("another day") { it.journalOn(day("2027-01-01"))?.text == "كتبتها بعدين" }; type("diary_text", ""); until("nothing written, nothing kept") { it.journalOn(day("2027-01-01")) == null }
         tapDown("month_before"); see("month_mood"); shot("h2_december"); assertEquals("written days stay", 2, app.all.value.life.journal.size)
@@ -315,6 +309,7 @@ class LifeScreensTest {
     @Test fun theUpdateKeepsHisMoney() = update(2)
     /** And from the third, with its week. */
     @Test fun theUpdateKeepsHisWeek() = update(3)
+    @Test fun theUpdateKeepsHisBooks() = update(4)
     private fun update(from: Int) {
         val f = app.getDatabasePath("masar.db").apply { parentFile!!.mkdirs(); delete() }; val o = JSONObject(File("schemas/com.imjeex.masar.data.MasarDb/$from.json").readText()).getJSONObject("database")
         SQLiteDatabase.openOrCreateDatabase(f, null).use { d ->
@@ -322,8 +317,10 @@ class LifeScreensTest {
             o.getJSONArray("setupQueries").let { a -> repeat(a.length()) { d.execSQL(a.getString(it)) } }; d.version = from
             d.execSQL("INSERT INTO money_month VALUES (1,5,25000,20814,NULL)"); d.execSQL("INSERT INTO money_category VALUES (3,'قهوة وشاهي','coffee',2,2,0,0)"); d.execSQL("INSERT INTO money_spend VALUES (9,1,3,0,1500,6,'قهوة')"); d.execSQL("INSERT INTO mood VALUES (20810,4,'زين')")
             if (from >= 3) { d.execSQL("INSERT INTO event VALUES (1,'نادي',20820,2,1200,1,3,0)"); d.execSQL("INSERT INTO event_done VALUES (1,20820)"); d.execSQL("INSERT INTO session VALUES (7,20810,'إكسل',1500,1)") }
+            if (from >= 4) { d.execSQL("INSERT INTO book VALUES (5,'كتاب','مؤلف',300,120,2,1,20800,0)"); d.execSQL("INSERT INTO book VALUES (6,'ثاني','',90,90,0,2,20700,20750)"); d.execSQL("INSERT INTO reading VALUES (8,5,20810,30)") }
         }
         runBlocking { val m = app.moneyNow(); assertEquals(listOf(Month(1, 5, 250_00, 20814)), m.months); assertEquals(listOf(Spend(9, 1, 3, 0, 15_00, 6, "قهوة")), m.spends); assertEquals(1, m.everyCategory.size); assertEquals(listOf(Mood(20810, 4, "زين")), app.dao.moodList()); if (from >= 3) { assertEquals(listOf(Event(1, "نادي", 20820, 2, 1200, true, 3)), app.lifeNow().events); assertTrue(app.lifeNow().events[0].on(20827)); assertEquals(1, app.dao.sessionList().size); assertEquals(1, app.dao.eventDoneList().size) } else assertEquals(Life(), app.lifeNow())
-            app.saveBook(Book(1, "ك", "", 10, 0, 0, 1)).join(); val text = app.backup(); val l = app.lifeNow(); app.dropBook(l.books[0]).join(); app.restore(Backup.read(text)!!); assertEquals(l, app.lifeNow()); assertEquals(m.spends, app.moneyNow().spends) }
+            if (from >= 4) { val l = app.lifeNow(); assertEquals("his typed books stay as they were", listOf(Book(5, "كتاب", "مؤلف", 300, 120, 2, Book.READING, 20800, 0), Book(6, "ثاني", "", 90, 90, 0, Book.DONE, 20700, 20750)), l.books); assertEquals(listOf(Reading(8, 5, 20810, 30)), l.readings) }
+            app.dao.putBooks(listOf(Book(1, "ك", "", 10, 0, 0, 1))); val text = app.backup(); val l = app.lifeNow(); app.library.deleteBook(1); app.restore(Backup.read(text)!!); assertEquals(l, app.lifeNow()); assertEquals(m.spends, app.moneyNow().spends) }
     }
 }

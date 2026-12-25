@@ -4,3 +4,7 @@ local.properties
 *.jks
 *.keystore
 .idea/
+# fetched or built by the workflow: the fonts, and the voice with its engine
+app/src/main/assets/fonts/
+app/src/main/assets/phonon/
+app/src/main/jniLibs/

@@ -1,6 +1,8 @@
 package com.imjeex.masar.data
 
 import androidx.room3.ColumnInfo
+import androidx.room3.ColumnTypeConverter
+import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
@@ -44,14 +46,41 @@ data class Focus(@PrimaryKey val id: Long, val day: Long, val text: String, val 
 @Entity(tableName = "review")
 data class Review(@PrimaryKey val week: Long, val good: String, val later: String, val next: String)
 
-@Entity(tableName = "book")
-data class Book(@PrimaryKey val id: Long, val title: String, val author: String, val pages: Int, val page: Int, val color: Int, val state: Int, val startedDay: Long = 0, val doneDay: Long = 0) {
-    val share get() = if (pages <= 0) 0f else (page.toFloat() / pages).coerceIn(0f, 1f)
-    companion object { const val WANT = 0; const val READING = 1; const val DONE = 2 }
+/** One book. Its PDF and its cover are files in a folder of its own; a book he had typed in by hand waits for its file ([hash] is empty).
+ *  [page]: the page he is on, counted from 1, or 0 when it was never opened. [text]: whether its words could be taken out of the file. */
+@Entity(tableName = "book", indices = [Index("shelfId"), Index("hash")])
+data class Book(@PrimaryKey val id: Long, val title: String, val author: String, val pages: Int, val page: Int, val color: Int, val state: Int, val startedDay: Long = 0, val doneDay: Long = 0,
+    @ColumnInfo(defaultValue = "ar") val language: String = "ar", @ColumnInfo(defaultValue = "0") val shelfId: Long = 0, @ColumnInfo(defaultValue = "") val tags: List<String> = emptyList(),
+    @ColumnInfo(defaultValue = "") val hash: String = "", @ColumnInfo(defaultValue = "0") val addedAt: Long = 0, @ColumnInfo(defaultValue = "0") val customCover: Boolean = false, @ColumnInfo(defaultValue = "0") val coverAt: Long = 0,
+    @ColumnInfo(defaultValue = "0") val lastOpenedAt: Long = 0, @ColumnInfo(defaultValue = "0") val lastOffset: Int = 0, @ColumnInfo(defaultValue = "") val lastSnippet: String = "",
+    @ColumnInfo(defaultValue = "0") val text: Int = NOT_LOOKED, @Embedded(prefix = "nail_") val nail: Nail? = null) {
+    val share get() = if (state == DONE) 1f else if (pages <= 0) 0f else (page.toFloat() / pages).coerceIn(0f, 1f)
+    val percent get() = if (state == DONE) 100 else if (pages <= 0) 0 else (page * 100 / pages).coerceIn(0, 100)
+    /** Counted from 0, as the readers count. */
+    val lastPage get() = (page - 1).coerceAtLeast(0)
+    val started get() = page > 0
+    val hasFile get() = hash.isNotEmpty()
+    val hasText get() = text == TEXT
+    companion object { const val WANT = 0; const val READING = 1; const val DONE = 2; const val NOT_LOOKED = 0; const val TAKING = 1; const val TEXT = 2; const val PICTURES = 3 }
 }
-/** Pages read at one sitting. */
+/** The stop mark: on a word ([inText], [offset]) or at a height of the original page ([fraction]). */
+data class Nail(val page: Int, val inText: Boolean, val offset: Int, val fraction: Float, val snippet: String, val at: Long)
+/** A shelf of the library, under the name he gave it. */
+@Entity(tableName = "shelf")
+data class Shelf(@PrimaryKey val id: Long, val name: String, val position: Int)
+@Entity(tableName = "page_text", primaryKeys = ["bookId", "page"])
+data class PageText(val bookId: Long, val page: Int, val text: String)
+@Entity(tableName = "highlight", indices = [Index("bookId", "page")])
+data class Highlight(@PrimaryKey val id: Long, val bookId: Long, val page: Int, val start: Int, @ColumnInfo(name = "endAt") val end: Int, val text: String, val tags: List<String> = emptyList(), val note: String = "", val createdAt: Long = Clock.now())
+@Entity(tableName = "word", indices = [Index("bookId")])
+data class Word(@PrimaryKey val id: Long, val bookId: Long, val word: String, val sentence: String, val meaning: String, val page: Int, val createdAt: Long = Clock.now())
+class Lists {
+    @ColumnTypeConverter fun toText(l: List<String>): String = l.joinToString("\n")
+    @ColumnTypeConverter fun toList(s: String): List<String> = if (s.isEmpty()) emptyList() else s.split("\n")
+}
+/** What was read in a book on a day. */
 @Entity(tableName = "reading", indices = [Index("day")])
-data class Reading(@PrimaryKey val id: Long, val book: Long, val day: Long, val pages: Int)
+data class Reading(@PrimaryKey val id: Long, val book: Long, val day: Long, val pages: Int, @ColumnInfo(defaultValue = "0") val seconds: Long = 0)
 
 /** What he wrote on a day, and its three good things. */
 @Entity(tableName = "journal")
@@ -75,6 +104,7 @@ data class Life(
     val events: List<Event> = emptyList(), val eventsDone: Set<EventDone> = emptySet(), val focus: List<Focus> = emptyList(), val reviews: List<Review> = emptyList(),
     val books: List<Book> = emptyList(), val readings: List<Reading> = emptyList(), val journal: List<Journal> = emptyList(),
     val aims: List<Aim> = emptyList(), val steps: List<Step> = emptyList(), val sleeps: List<Sleep> = emptyList(),
+    val shelves: List<Shelf> = emptyList(), val marks: List<Highlight> = emptyList(), val words: List<Word> = emptyList(),
 ) {
     fun on(day: Long) = events.filter { it.on(day) }.sortedBy { it.order }
     fun isDone(e: Event, day: Long) = EventDone(e.id, day) in eventsDone
@@ -85,7 +115,7 @@ data class Life(
     /** Days on which something here was done. An activity stands on the calendar's day; before the hour at which his day begins it still belongs to the day before. */
     fun activeDays(dayStart: Int): Set<Long> {
         val by = events.associateBy { it.id }; val went = eventsDone.map { d -> val m = by[d.event]?.let { if (it.minute >= 0) it.minute else partHour[it.part] * 60 } ?: dayStart; if (m < dayStart) d.day - 1 else d.day }
-        return (readings.map { it.day } + journal.filter { !it.empty }.map { it.day } + focus.filter { it.done }.map { it.day } + went).toSet()
+        return (readings.filter { it.pages > 0 || it.seconds >= 60 }.map { it.day } + journal.filter { !it.empty }.map { it.day } + focus.filter { it.done }.map { it.day } + went).toSet()
     }
 }
 

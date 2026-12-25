@@ -31,7 +31,10 @@ android {
             it.systemProperties["roborazzi.test.record"] = "true"
         }
     } }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    // the voice's engine is made for these two: his phone, and the emulator of the tests
+    splits { abi { isEnable = true; reset(); include("arm64-v8a", "x86_64"); isUniversalApk = false } }
+    androidResources { noCompress += listOf("gguf", "safetensors") }
+    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"; jniLibs.useLegacyPackaging = true }
 }
 
 room3 { schemaDirectory("$projectDir/schemas") }
@@ -46,6 +49,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("androidx.room3:room3-runtime:3.0.3")
+    implementation("io.legere:pdfiumandroid:1.0.24")      // the words and the outline inside a PDF
+    implementation("net.java.dev.jna:jna:5.17.0@aar")      // the voice's engine is called through it
     ksp("androidx.room3:room3-compiler:3.0.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

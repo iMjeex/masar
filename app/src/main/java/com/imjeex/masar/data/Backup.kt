@@ -7,7 +7,7 @@ data class BackupData(val habits: List<Habit>, val done: List<Done>, val session
 
 /** The backup file: plain text, so it can be read again by any later version. */
 object Backup {
-    private const val VERSION = 4     // 2: money, 3: the week, books, journal, goals, sleep, 4: courses
+    private const val VERSION = 5     // 2: money, 3: the week, books, journal, goals, sleep, 4: courses, 5: shelves, marks and words
 
     fun write(b: BackupData): String = JSONObject().put("app", "masar").put("version", VERSION)
         .put("habits", JSONArray(b.habits.map { JSONObject().put("id", it.id).put("name", it.name).put("icon", it.icon).put("position", it.position).put("createdDay", it.createdDay).put("hidden", it.hidden) }))
@@ -28,8 +28,11 @@ object Backup {
             .put("eventsDone", rows(eventsDone.toList()) { listOf(it.event, it.day) })
             .put("focus", rows(focus) { listOf(it.id, it.day, it.text, it.done) })
             .put("reviews", rows(reviews) { listOf(it.week, it.good, it.later, it.next) })
-            .put("books", rows(books) { listOf(it.id, it.title, it.author, it.pages, it.page, it.color, it.state, it.startedDay, it.doneDay) })
-            .put("readings", rows(readings) { listOf(it.id, it.book, it.day, it.pages) })
+            .put("books", rows(books) { listOf(it.id, it.title, it.author, it.pages, it.page, it.color, it.state, it.startedDay, it.doneDay, it.language, it.shelfId, JSONArray(it.tags), it.hash, it.addedAt, it.customCover, it.coverAt, it.lastOpenedAt, it.lastOffset, it.lastSnippet, it.text) + (it.nail?.run { listOf(page, inText, offset, fraction.toDouble(), snippet, at) } ?: emptyList()) })
+            .put("readings", rows(readings) { listOf(it.id, it.book, it.day, it.pages, it.seconds) })
+            .put("shelves", rows(shelves) { listOf(it.id, it.name, it.position) })
+            .put("marks", rows(marks) { listOf(it.id, it.bookId, it.page, it.start, it.end, it.text, JSONArray(it.tags), it.note, it.createdAt) })
+            .put("words", rows(words) { listOf(it.id, it.bookId, it.word, it.sentence, it.meaning, it.page, it.createdAt) })
             .put("journal", rows(journal) { listOf(it.day, it.text, it.good1, it.good2, it.good3) })
             .put("aims", rows(aims) { listOf(it.id, it.title, it.icon, it.pin, it.plan, it.doneDay, it.hidden) })
             .put("steps", rows(steps) { listOf(it.id, it.aim, it.text, it.done) })
@@ -37,6 +40,7 @@ object Backup {
         .put("courses", rows(b.courses) { listOf(it.id, it.name, it.icon, it.length, it.day, it.since, it.doneDay, it.goneDay) })
         .toString(1)
     private fun <T> rows(l: List<T>, f: (T) -> List<Any>) = JSONArray(l.map { JSONArray(f(it)) })
+    private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else List(length()) { getString(it) }
 
     /** Null when the file is not one of ours or is cut off. Nothing is written before the whole file has been understood. */
     fun read(text: String): BackupData? = runCatching {
@@ -70,13 +74,16 @@ object Backup {
                     all("eventsDone") { EventDone(it.getLong(0), it.getLong(1)) }.toSet(),
                     all("focus") { Focus(it.getLong(0), it.getLong(1), it.getString(2), it.getBoolean(3)) },
                     all("reviews") { Review(it.getLong(0), it.getString(1), it.getString(2), it.getString(3)) },
-                    all("books") { Book(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getInt(4), it.getInt(5), it.getInt(6).coerceIn(0, 2), it.getLong(7), it.getLong(8)) },
-                    all("readings") { Reading(it.getLong(0), it.getLong(1), it.getLong(2), it.getInt(3)) },
+                    all("books") { Book(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getInt(4), it.getInt(5), it.getInt(6).coerceIn(0, 2), it.getLong(7), it.getLong(8), it.optString(9, "ar"), it.optLong(10, 0), it.optJSONArray(11).strings(), it.optString(12, ""), it.optLong(13, 0), it.optBoolean(14, false), it.optLong(15, 0), it.optLong(16, 0), it.optInt(17, 0), it.optString(18, ""), it.optInt(19, 0).coerceIn(0, 3),
+                        if (it.length() < 26) null else Nail(it.getInt(20), it.getBoolean(21), it.getInt(22), it.getDouble(23).toFloat(), it.getString(24), it.getLong(25))) },
+                    all("readings") { Reading(it.getLong(0), it.getLong(1), it.getLong(2), it.getInt(3), it.optLong(4, 0)) },
                     all("journal") { Journal(it.getLong(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4)) },
                     all("aims") { Aim(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getLong(4), it.getLong(5), it.getBoolean(6)) },
                     all("steps") { Step(it.getLong(0), it.getLong(1), it.getString(2), it.getBoolean(3)) },
                     all("sleeps") { Sleep(it.getLong(0), it.getLong(1)) },
-                )
+                ).let { l -> if (!p.has("shelves")) l else l.copy(shelves = all("shelves") { Shelf(it.getLong(0), it.getString(1), it.getInt(2)) },
+                    marks = all("marks") { Highlight(it.getLong(0), it.getLong(1), it.getInt(2), it.getInt(3), it.getInt(4), it.getString(5), it.getJSONArray(6).strings(), it.getString(7), it.getLong(8)) },
+                    words = all("words") { Word(it.getLong(0), it.getLong(1), it.getString(2), it.getString(3), it.getString(4), it.getInt(5), it.getLong(6)) }) }
             } ?: Life(),
             o.optJSONArray("courses")?.let { a -> List(a.length()) { i -> a.getJSONArray(i).let { Course(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getLong(4), it.getLong(5), it.getLong(6), it.getLong(7)) } } } ?: emptyList(),
         )
