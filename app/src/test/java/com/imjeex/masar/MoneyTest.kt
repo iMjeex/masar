@@ -44,9 +44,9 @@ class MoneyTest {
     }
     @Test fun aNewSalaryBringsItsBills() {
         val m = base().copy(dues = listOf(Due(1, 100, Due.BILL, 0, "إيجار", 2_000_00, true, 5), Due(2, 100, Due.BILL, 0, "كهرب", 200_00, true), Due(3, 100, Due.BILL, 0, "مخالفة", 150_00, false), Due(4, 100, Due.BILL, 0, "هدية", 100_00, false, 5), Due(5, 100, Due.GOAL, 50, "سفرة", 300_00, true)), plans = listOf(Plan(50, Due.GOAL, "سفرة", 1_000_00, 0, 300_00), Plan(51, Due.DEBT, "قديم", 100_00, 0, 100_00, true)))
-        assertEquals(listOf("كهرب (من شهر فات)" to false, "مخالفة (من شهر فات)" to false, "إيجار" to true, "كهرب" to true, "سفرة" to true), m.next(200, 0).map { it.name to it.monthly }); assertTrue(m.next(200, 0).all { !it.paid && it.month == 200L }); assertEquals("each its own", 5, m.next(200, 0).map { it.id }.toSet().size)
+        assertEquals(listOf("كهرب (من شهر 12)" to false, "مخالفة (من شهر 12)" to false, "إيجار" to true, "كهرب" to true, "سفرة" to true), m.next(200, 0).map { it.name to it.monthly }); assertTrue(m.next(200, 0).all { !it.paid && it.month == 200L }); assertEquals("each its own", 5, m.next(200, 0).map { it.id }.toSet().size)
         val again = m.copy(months = m.months + Month(200, 1, 1, 1), dues = listOf(Due(9, 200, Due.BILL, 0, "كهرب (من شهر فات)", 200_00, false))).let { it.copy(months = it.months.sortedBy { x -> x.id }) }
-        assertEquals("late is said once", listOf("كهرب (من شهر فات)"), again.next(300, 0).filter { it.kind == Due.BILL }.map { it.name })
+        assertEquals("late is said once, and from the salary it was first owed from", listOf("كهرب (من شهر 12)"), again.next(300, 0).filter { it.kind == Due.BILL }.map { it.name })
     }
     @Test fun whatIsLeftGoesOn() {
         val a = Month(100, at("2026-12-24T20:00:00"), 1_000_00, day("2026-12-27"), at("2026-12-27T16:00:00")); val b = Month(200, at("2026-12-27T16:00:00"), 7_500_00, day("2027-01-27")); val old = Due(1, 100, Due.BILL, 0, "زين", 300_00, true)
@@ -58,9 +58,25 @@ class MoneyTest {
     @Test fun anInstalmentLeftUnpaidIsOwedTwice() {
         val loan = Plan(60, Due.DEBT, "قرض", 9_000_00, 0, 800_00); val m = base().copy(plans = listOf(loan), dues = listOf(Due(1, 100, Due.DEBT, 60, "قرض", 800_00, true)))
         fun n(x: Money) = x.next(200, 0).map { it.name to it.amount }
-        assertEquals(listOf("قرض (من شهر فات)" to 800_00L, "قرض" to 800_00L), n(m)); assertEquals("paid is paid", listOf("قرض" to 800_00L), n(m.copy(dues = m.dues.map { it.copy(paidAt = 5) })))
-        val two = m.copy(dues = listOf(Due(1, 100, Due.DEBT, 60, "قرض", 800_00, true), Due(2, 100, Due.DEBT, 60, "قرض (من شهر فات)", 800_00, false))); assertEquals("two months late is one line", listOf("قرض (من شهر فات)" to 1_600_00L, "قرض" to 800_00L), n(two)); assertEquals(1_600_00L - 800_00, two.lateOf(loan, 100))
-        assertEquals("never more than the debt", listOf("قرض (من شهر فات)" to 800_00L, "قرض" to 200_00L), n(m.copy(plans = listOf(loan.copy(target = 1_000_00))))); assertTrue("a goal is not a debt", m.copy(plans = listOf(loan.copy(kind = Due.GOAL)), dues = listOf(Due(1, 100, Due.GOAL, 60, "قرض", 800_00, true))).next(200, 0).none { it.late }); assertEquals("the late part is not an extra", 0, two.extras(two.month!!, loan).size)
+        assertEquals(listOf("قرض (من شهر 12)" to 800_00L, "قرض" to 800_00L), n(m)); assertEquals("paid is paid", listOf("قرض" to 800_00L), n(m.copy(dues = m.dues.map { it.copy(paidAt = 5) })))
+        val two = m.copy(dues = listOf(Due(1, 100, Due.DEBT, 60, "قرض", 800_00, true), Due(2, 100, Due.DEBT, 60, "قرض (من شهر فات)", 800_00, false))); assertEquals("two months late is one line", listOf("قرض (من شهر 12)" to 1_600_00L, "قرض" to 800_00L), n(two)); assertEquals(1_600_00L - 800_00, two.lateOf(loan, 100))
+        assertEquals("never more than the debt", listOf("قرض (من شهر 12)" to 800_00L, "قرض" to 200_00L), n(m.copy(plans = listOf(loan.copy(target = 1_000_00))))); assertTrue("a goal is not a debt", m.copy(plans = listOf(loan.copy(kind = Due.GOAL)), dues = listOf(Due(1, 100, Due.GOAL, 60, "قرض", 800_00, true))).next(200, 0).none { it.late }); assertEquals("the late part is not an extra", 0, two.extras(two.month!!, loan).size)
+    }
+    @Test fun tryingThenTheRealCount() {
+        val car = Plan(60, Due.DEBT, "قرض", 9_000_00, 1_000_00, 800_00); val phone = Plan(50, Due.GOAL, "جوال", 900_00, 0, 300_00)
+        val x = Month(100, at("2026-12-20T10:00:00"), 2_000_00, day("2026-12-27"))
+        val m = Money(listOf(x), incomes = listOf(Income(5, 100, 50_00, "بيع", at("2026-12-22T10:00:00"))), plans = listOf(car, phone),
+            dues = listOf(Due(1, 100, Due.BILL, 0, "إيجار", 1_800_00, true, at("2026-12-21T10:00:00")), Due(2, -100, Due.BILL, 0, "زين", 300_00, true), Due(3, 100, Due.DEBT, 60, "قرض", 800_00, true, at("2026-12-22T10:00:00")), Due(4, 100, Due.DEBT, 60, "قرض", 500_00, false, at("2026-12-23T10:00:00")), Due(5, 100, Due.GOAL, 50, "جوال", 300_00, true, at("2026-12-27T09:00:00"))),
+            spends = listOf(Spend(1, 100, 1, 0, 40_00, at("2026-12-21T12:00:00")), Spend(2, 100, 1, 0, 60_00, at("2026-12-27T08:00:00"))))
+        val f = m.fresh(7_500_00, day("2027-01-27"), at("2026-12-27T16:00:00"), 0)!!
+        assertEquals("the same month, so nothing is carried and there is nothing to go back to", 100L, f.month.id); assertEquals(7_500_00, f.month.salary)
+        assertEquals("only what was tried", listOf(1L), f.spends.map { it.id }); assertEquals(listOf(5L), f.incomes.map { it.id })
+        assertEquals("bills stay, unpaid, and the waiting one begins", listOf("إيجار" to false, "زين" to false), f.dues.filter { it.kind == Due.BILL }.map { it.name to it.paid }); assertTrue(f.dues.all { it.month == 100L })
+        assertEquals("a tried payment and a tried extra are gone", setOf(3L, 4L), f.dropDues.map { it.id }.toSet()); assertEquals(listOf(800_00L), f.dues.filter { it.kind == Due.DEBT }.map { it.amount }); assertTrue("what was saved on the salary's day stays", f.dues.none { it.kind == Due.GOAL } && f.dropDues.none { it.id == 5L })
+        assertEquals("the salary that comes early ends it too: that day's spends are real", listOf(1L), m.fresh(1, day("2027-01-27"), at("2026-12-26T16:00:00"), 0)!!.spends.map { it.id })
+    }
+    @Test fun monthsSinceItBegan() {
+        val today = LocalDate.parse("2026-12-26"); assertEquals(48, Money.monthsSince(12, 2022, today)); assertEquals(0, Money.monthsSince(12, 2026, today)); assertNull(Money.monthsSince(1, 2027, today)); assertNull(Money.monthsSince(13, 2022, today)); assertNull(Money.monthsSince(null, 2022, today))
     }
     @Test fun paydays() {
         assertEquals(listOf(day("2026-12-27"), day("2027-01-27")), Money.paydays(day("2026-12-24"), 27)); assertEquals(listOf(day("2027-01-27"), day("2027-02-27")), Money.paydays(day("2026-12-27"), 27))

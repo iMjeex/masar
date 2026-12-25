@@ -22,6 +22,7 @@ import com.imjeex.masar.*
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
+import java.time.LocalDate
 import kotlin.math.abs
 
 /** An amount in riyals; halalas after a point if he wants them. */
@@ -29,6 +30,11 @@ import kotlin.math.abs
 fun MoneyField(value: String, onChange: (String) -> Unit, label: String, tag: String, modifier: Modifier = Modifier, big: Boolean = false) =
     OutlinedTextField(value, LocalDraft.current.let { d -> { s: String -> val a = amountText(s); if (a != value) d?.touched = true; onChange(a) } }, modifier.fillMaxWidth().testTag(tag), label = { Text(label, style = LocalTextStyle.current) }, suffix = { Text("ريال", style = t.bodyMedium, color = c.onSurfaceVariant) }, singleLine = true,
         textStyle = if (big) number else t.bodyLarge, shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.tertiary, focusedLabelColor = c.tertiary, cursorColor = c.tertiary, unfocusedBorderColor = c.outline))
+
+@Composable
+private fun NumberField(value: String, onChange: (String) -> Unit, label: String, tag: String, modifier: Modifier = Modifier) =
+    OutlinedTextField(value, onChange, modifier.fillMaxWidth().testTag(tag), label = { Text(label, style = LocalTextStyle.current) }, singleLine = true, textStyle = t.bodyLarge, shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.tertiary, focusedLabelColor = c.tertiary, cursorColor = c.tertiary, unfocusedBorderColor = c.outline))
 
 /** From which salary it is held. Near the end of the month most of it is paid already, so the next one is offered. */
@@ -45,7 +51,12 @@ private fun PayDays(from: Long, today: Long, payday: Int, now: Long, onPick: (Lo
 
 @Composable
 fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
-    val calendar = Days.of(m.now, 0); val two = Money.paydays(calendar, all.prefs.payday); val first = all.money.months.isEmpty()
+    val calendar = Days.of(m.now, 0); val first = all.money.months.isEmpty(); val open = all.money.month; val trying = all.prefs.trial && open != null
+    // the salary that is entered before its day is that day's: the next one is a month after it
+    val early = open != null && !trying && calendar < open.nextPay
+    val from = if (early) open!!.nextPay + 14 else calendar
+    val two = Money.paydays(from, all.prefs.payday)
+    var trial by rememberSaveable { mutableStateOf(false) }; var ask by remember { mutableStateOf(false) }
     var next by rememberSaveable { mutableLongStateOf(if (first || two[0] - calendar >= 15) two[0] else two[1]) }
     // beginning late in the month, the salary is mostly gone: what counts is what is left of it
     val rest = first && next - calendar < 15; var salary by rememberSaveable { mutableStateOf(if (all.prefs.salary > 0 && !rest) "${all.prefs.salary}" else "") }
@@ -53,14 +64,24 @@ fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
         MoneyField(salary, { salary = it }, if (rest) "كم باقي معك الحين؟" else "كم نزل راتبك؟", "salary_amount", big = true)
         if (first) Text(if (rest) (if (all.prefs.salary > 0) "راتبك ${money(all.prefs.salary * 100)} محفوظ. " else "") + "وقته قرّب، فنبدأ باللي بقي معك. ولما ينزل سجّله من «نزل الراتب»." else "لو صرفت منه، اكتب اللي باقي معك الحين.", style = t.bodyMedium, color = c.onSurfaceVariant)
-        PayDays(calendar, calendar, all.prefs.payday, next) { next = it }
+        PayDays(from, calendar, all.prefs.payday, next) { next = it }
+        if (first) {
+            Text("من متى نحسب؟", style = t.titleSmall, color = c.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("احسب من الحين", !trial, Modifier.testTag("real_now")) { trial = false }; Chip("أجرّب لين ينزل راتبي", trial, Modifier.testTag("trial_on")) { trial = true } }
+            if (trial) Text("اللي تسجله من مصاريف قبل ${Days.dayDate(next)} ينمسح لما تسجّل راتبك، وفواتيرك وديونك وأهدافك تبقى. تصير مرة وحدة بس.", style = t.bodyMedium, color = c.onSurfaceVariant)
+        }
         sums.indices.forEach { i -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MoneyField(sums[i], { sums[i] = it }, "دخل إضافي، كم؟", "extra_$i", Modifier.weight(1f))
             IconButton({ sums.removeAt(i); names.removeAt(i) }) { Icon(Icons.X, "شيل هالمبلغ", Modifier.size(18.dp), tint = c.onSurfaceVariant) }
         }; Source(names[i], "extra_name_$i") { names[i] = it } }
         QuietButton("مصدر دخل إضافي", Modifier.fillMaxWidth().testTag("extra_add"), Icons.Plus) { sums.add(""); names.add("") }
         if (sums.any { amount(it) > 0 }) Text("المجموع ${money(amount(salary) + sums.sumOf { amount(it) })} ريال", Modifier.testTag("month_sum"), style = t.titleMedium)
-        MainButton("ابدأ الشهر", Modifier.fillMaxWidth().testTag("month_start"), enabled = amount(salary) > 0) { if (!saved) { saved = true; app.startMonth(amount(salary), sums.indices.map { amount(sums[it]) to names[it].trim() }.filter { it.first > 0 }, next); onDone() } }
+        fun begin() { if (!saved) { saved = true; val extra = sums.indices.map { amount(sums[it]) to names[it].trim() }.filter { it.first > 0 }; if (trying) app.beginReal(amount(salary), extra, next) else app.startMonth(amount(salary), extra, next, first && trial); onDone() } }
+        MainButton("ابدأ الشهر", Modifier.fillMaxWidth().testTag("month_start"), enabled = amount(salary) > 0) { if (trying || early) ask = true else begin() }
+        if (ask && open != null) {
+            if (trying) { val n = all.money.tried(open, calendar, all.prefs.dayStart).size; Ask("تبدأ الحساب الحقيقي؟", (if (n == 0) "ما فيه مصاريف تجربة تنمسح." else "ينمسح اللي جربته: ${spendsCount(n)}.") + " وفواتيرك وديونك وأهدافك تبقى.", "ابدأ", { ask = false }, loses = n > 0) { begin() } }
+            else Ask("نزل بدري؟", "موعد راتبك ${Days.dayDate(open.nextPay)}، باقي عليه ${days((open.nextPay - calendar).toInt())}. لو ما نزل للحين، لا تسجّله.", "إيه، نزل", { ask = false }, "لا، ما نزل", loses = false) { begin() }
+        }
     }
 }
 private val texts = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<String>, String>({ it.toList() }, { it.toMutableStateList() })
@@ -71,19 +92,12 @@ fun MonthSheet(all: All, mo: Month, m: Moment, app: App, onUndo: () -> Unit, clo
     MoneyField(salary, { salary = it }, "الراتب", "salary_edit", big = true); PayDays(began, Days.of(m.now, 0), all.prefs.payday, next) { next = it }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("month_save"), enabled = amount(salary) > 0) { app.editMonth(amount(salary), next); close() }
     // for a salary entered by mistake; later there is too much in it to throw away
-    if (Days.of(m.now, 0) - began < 7) Remove("تراجع عن هالشهر", "month_undo", "تتراجع عن هالشهر؟", "ينحذف كل اللي سجلته من ${Days.date(mo.startedAt)}: الراتب والمصاريف والفواتير الجديدة." + if (all.money.months.size > 1) " ويرجع شهرك اللي قبله مفتوح مثل ما كان." else "") { app.undoMonth(); onUndo() }
+    if (all.money.months.size > 1 && Days.of(m.now, 0) - began < 7) Remove("تراجع عن هالشهر", "month_undo", "تتراجع عن هالشهر؟", "ينحذف كل اللي سجلته من ${Days.date(mo.startedAt)}: الراتب والمصاريف والفواتير الجديدة. ويرجع شهرك اللي قبله مفتوح مثل ما كان.") { app.undoMonth(); onUndo() }
 }
 
-/** Where money beside the salary comes from. */
-private val sources = listOf("أرباح أسهم", "بيع سيارة", "بيع جوال")
-/** One of the ready sources, or one in his own words. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Where money beside the salary comes from, in his own words. */
 @Composable
-private fun Source(value: String, tag: String, onChange: (String) -> Unit) {
-    Text("من وين؟", style = t.titleSmall, color = c.onSurfaceVariant)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { sources.forEachIndexed { i, s -> Chip(s, value == s, Modifier.testTag("${tag}_$i")) { onChange(if (value == s) "" else s) } } }
-    Field(if (value in sources) "" else value, { onChange(it.cut(30)) }, "أو اكتبه بنفسك", tag)
-}
+private fun Source(value: String, tag: String, onChange: (String) -> Unit) = Field(value, { onChange(it.cut(30)) }, "من وين؟ (اختياري)", tag)
 
 @Composable
 fun ExtraSheet(app: App, close: () -> Unit, say: Say) = Sheet(close, "extra_sheet", "مصدر دخل إضافي") {
@@ -111,16 +125,42 @@ fun BillSheet(d: Due?, mo: Month, m: Moment, app: App, close: () -> Unit) = Shee
     else if (d != null) Remove("احذف الفاتورة", "bill_remove", "تحذف «${d.name}»؟", if (d.month < 0) "ما تنزل لك مع راتبك الجاي." else "يرجع مبلغها لـ«آمن للصرف»، وما تنزل لك الشهر الجاي.") { app.dropDue(d); close() }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlanSheet(b: Money, p: Plan?, kind: Int, mo: Month, m: Moment, app: App, close: () -> Unit) {
     val goal = kind == Due.GOAL; val mine = p?.let { x -> b.duesOf(mo).firstOrNull { it.kind == kind && it.plan == x.id && it.monthly } }; var since by rememberSaveable { mutableStateOf(if (p == null || p.monthly <= 0) early(mo, m) else mine != null) }
     Sheet(close, "plan_sheet", if (p == null) (if (goal) "هدف جديد" else "دين جديد") else (if (goal) "عدّل الهدف" else "عدّل الدين")) {
         var name by rememberSaveable { mutableStateOf(p?.name.orEmpty()) }; var target by rememberSaveable { mutableStateOf(p?.let { plain(it.target) }.orEmpty()) }; var start by rememberSaveable { mutableStateOf(p?.start?.takeIf { it > 0 }?.let(::plain).orEmpty()) }; var monthly by rememberSaveable { mutableStateOf(p?.monthly?.takeIf { it > 0 }?.let(::plain).orEmpty()) }; var saved by remember { mutableStateOf(false) }; val ask = askNotices()
         Field(name, { name = it.cut(40) }, if (goal) "وش الهدف؟ مثل: لابتوب، سفرة، طوارئ" else "لمين أو وش هو؟ مثل: قرض السيارة", "plan_name")
-        MoneyField(target, { target = it }, if (goal) "كم تبي توصل له؟" else "كم الدين كامل؟", "plan_target"); MoneyField(monthly, { monthly = it }, if (goal) "كم تحجز له من كل راتب؟" else "كم القسط كل شهر؟", "plan_monthly")
-        MoneyField(start, { start = it }, if (goal) "وفّرت منه شي قبل؟ (اختياري)" else "سددت منه شي قبل؟ (اختياري)", "plan_start")
+        MoneyField(target, { target = it }, if (goal) "كم تبي توصل له؟" else "كم الدين كامل؟ (مع الأرباح)", "plan_target"); MoneyField(monthly, { monthly = it }, if (goal) "كم تحجز له من كل راتب؟" else "كم القسط كل شهر؟", "plan_monthly")
+        // what was paid before: as an amount, as a number of months, or counted from when it began
+        var way by rememberSaveable { mutableIntStateOf(0) }; var months by rememberSaveable { mutableStateOf("") }; var from by rememberSaveable { mutableStateOf("") }; var year by rememberSaveable { mutableStateOf("") }
+        val today = LocalDate.ofEpochDay(Days.of(m.now, 0))
+        val counted: Int? = when (way) { 1 -> months.toIntOrNull(); 2 -> Money.monthsSince(from.toIntOrNull(), year.toIntOrNull(), today); else -> null }
+        val before = if (goal || way == 0) amount(start) else counted?.let { minOf(it * amount(monthly), amount(target)) } ?: 0
+        val draft = LocalDraft.current
+        fun digits(s: String, n: Int) = s.mapNotNull { Character.digit(it, 10).takeIf { d -> d >= 0 }?.toString() }.joinToString("").take(n)
+        if (goal) MoneyField(start, { start = it }, "وفّرت منه شي قبل؟ (اختياري)", "plan_start")
+        else {
+            Text("سددت منه شي قبل؟ (اختياري)", style = t.titleSmall, color = c.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { listOf("بالمبلغ", "بعدد الشهور", "من تاريخ البداية").forEachIndexed { i, s -> Chip(s, way == i, Modifier.testTag("paid_way_$i")) { if (i == 0 && way != 0 && counted != null) start = plain(before); way = i } } }
+            when (way) {
+                0 -> MoneyField(start, { start = it }, "كم سددت؟", "plan_start")
+                1 -> NumberField(months, { v -> digits(v, 3).let { if (it != months) draft?.touched = true; months = it } }, "كم شهر سددت؟", "plan_months")
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NumberField(from, { v -> digits(v, 2).let { if (it != from) draft?.touched = true; from = it } }, "بدأ في شهر (1-12)", "plan_from_month", Modifier.weight(1f))
+                    NumberField(year, { v -> digits(v, 4).let { if (it != year) draft?.touched = true; year = it } }, "سنة (مثل ${today.year})", "plan_from_year", Modifier.weight(1f))
+                }
+            }
+            val paid = before + (p?.let { b.reached(it) - it.start } ?: 0); val rest = (amount(target) - paid).coerceAtLeast(0); val each = amount(monthly)
+            if (amount(target) > 0 && each > 0 && (before > 0 || way > 0 && counted != null)) {
+                val left = ((rest + each - 1) / each).toInt(); val first = LocalDate.ofEpochDay(mo.nextPay).minusMonths(if (since) 1 else 0)
+                Note("سددت ${money(paid)}، وباقي ${money(rest)}" + if (left > 0) "، وينتهي في ${Days.month(first.plusMonths(left - 1L).toEpochDay())} ${first.plusMonths(left - 1L).year}" else "", Icons.Info, 2, Modifier.testTag("plan_preview"))
+                if (way > 0) Text("لو الرقم ما يطابق، اختر «بالمبلغ» وعدّله.", style = t.bodySmall, color = c.onSurfaceVariant)
+            }
+        }
         if (mine?.paid != true && amount(monthly) > 0) Since(since) { since = it }
-        MainButton("احفظ", Modifier.fillMaxWidth().testTag("plan_save"), enabled = name.isNotBlank() && amount(target) > 0) { if (!saved) { saved = true; app.savePlan(p, kind, name.trim(), amount(target), amount(start), amount(monthly), since); if (!goal) ask(); close() } }
+        MainButton("احفظ", Modifier.fillMaxWidth().testTag("plan_save"), enabled = name.isNotBlank() && amount(target) > 0) { if (!saved) { saved = true; app.savePlan(p, kind, name.trim(), amount(target), before, amount(monthly), since); if (!goal) ask(); close() } }
         if (p != null) Remove(if (goal) "احذف الهدف" else "احذف الدين", "plan_remove", "تحذف «${p.name}»؟", if (b.reached(p) > p.start) "اللي ${if (goal) "وفّرته" else "سددته"} من قبل يبقى محسوب في شهوره، وينفك حجز هالشهر لو ما دفعته." else "وينفك المبلغ المحجوز له هالشهر.") { app.dropPlan(p); close() }
     }
 }
@@ -141,7 +181,7 @@ fun CategorySheet(b: Money, x: Category?, app: App, close: () -> Unit, say: Say)
     fun add() { val n = new.trim(); if (n.isNotEmpty() && items.none { it.name == n }) items.add(Item(Ids.next(), x?.id ?: 0, n)); new = "" }
     Field(name, { name = it.cut(30) }, "اسم التصنيف", "category_name")
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, maxItemsInEachRow = 7) { moneyColors.indices.forEach { i -> Box(Modifier.size(40.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton, onClick = draft.touching { color = i }).semantics { contentDescription = "لون ${i + 1}" }, Alignment.Center) { Box(Modifier.size(if (i == color) 36.dp else 28.dp).clip(CircleShape).background(moneyColor(i)).then(if (i == color) Modifier.border(3.dp, c.onSurface, CircleShape) else Modifier)) } } }
-    if (x?.rare == true) Text("هذا للأشياء النادرة، مثل شراء جوال أو سلفة لصديق. ينحسب من فلوسك، وما يدخل في توقع آخر الشهر.", style = t.bodyMedium, color = c.onSurfaceVariant)
+    if (x?.rare == true) Text("هذا للأشياء النادرة. ينحسب من فلوسك، وما يدخل في توقع آخر الشهر.", style = t.bodyMedium, color = c.onSurfaceVariant)
     else FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), maxItemsInEachRow = 6) {
         moneyIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton, onClick = draft.touching { icon = k }).semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
         repeat((6 - moneyIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) }

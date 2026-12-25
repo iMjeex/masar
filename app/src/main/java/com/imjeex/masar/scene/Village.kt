@@ -86,8 +86,8 @@ class Village(private val art: Art) {
         Flight(.6f, 7f, -60f, 330f, 520f, 40f, 1340f, 190f, .24f, 0f), Flight(1f, 7.2f, -90f, 370f, 500f, 90f, 1340f, 150f, .21f, .5f), Flight(1.5f, 7.4f, -60f, 410f, 560f, 130f, 1340f, 240f, .23f, .9f),
         Flight(15f, 6.5f, 1340f, 520f, 800f, 260f, -60f, 300f, .32f, .3f), Flight(15.7f, 6.6f, 1350f, 470f, 820f, 230f, -60f, 260f, .28f, .8f),
         // the two that live here: from roof to roof, away, and home again
-        Flight(6f, 2.1f, 352f, 484f, 470f, 340f, 700f, 456f, .25f, .2f), Flight(24f, 2.4f, 700f, 456f, 520f, 330f, 352f, 486f, .25f, .6f),
-        Flight(29f, 3f, 462f, 280f, 700f, 40f, 1340f, 120f, .21f, .1f), Flight(35f, 3f, 1340f, 330f, 800f, 60f, 462f, 281f, .21f, .7f),
+        Flight(6f, 2.1f, 352f, 484f, 470f, 340f, 700f, 456f, .15f, .2f), Flight(24f, 2.4f, 700f, 456f, 520f, 330f, 352f, 486f, .15f, .6f),
+        Flight(29f, 3f, 462f, 280f, 700f, 40f, 1340f, 120f, .13f, .1f), Flight(35f, 3f, 1340f, 330f, 800f, 60f, 462f, 281f, .13f, .7f),
     )
     private val beat = intArrayOf(0, 1, 2, 3, 3, 2, 1)
     private val rest = intArrayOf(5, 5, 7, 5, 6, 5, 6, 6, 5, 7, 5)
@@ -200,9 +200,9 @@ class Village(private val art: Art) {
         fun sit(x: Float, y: Float, size: Float, left: Boolean, ph: Int) {
             val b = (if (left) art.birdsLeft else art.birds)[rest[((t * 1.5f).toInt() + ph) % rest.size]]; put(c, b, x, y - b.height * size, size * 2, 1f)
         }
-        if (u < 6f || u > 26.4f) sit(352f, 496f, .25f, false, 0)
-        if (u in 8.1f..24f) sit(700f, 466f, .25f, true, 3)
-        if (u < 29f || u > 38f) sit(462f, 291f, .21f, true, 6)
+        if (u < 6f || u > 26.4f) sit(352f, 496f, .15f, false, 0)
+        if (u in 8.1f..24f) sit(700f, 466f, .15f, true, 3)
+        if (u < 29f || u > 38f) sit(462f, 291f, .13f, true, 6)
         sprite.colorFilter = null
     }
     private fun fireflies(c: Canvas, t: Float, a: Float) {

@@ -142,7 +142,7 @@ class LifeTest {
     }
     /** Twenty thousand lives of one activity: changed, dragged, ticked and stopped in any order. */
     @Test fun anyOrder() = repeat(20_000) { run ->
-        val r = kotlin.random.Random(run); var today = sun + r.nextLong(0, 40); val kind = r.nextInt(3); var s = Series(listOf(Event(1, "a", today - r.nextLong(0, 50), 0, 540, true, every = kind))); val log = StringBuilder("$run, today ${today - sun}: $s"); val win = sun - 60..sun + 160
+        val r = kotlin.random.Random(run); var today = sun + r.nextLong(0, 40); val kind = r.nextInt(3); var s = Series(listOf(Event(1, "a", today - r.nextLong(0, 50), 0, 540, true, every = kind).let { if (kind == Event.WEEK && r.nextBoolean()) it.copy(date = daysOf(r.nextInt(128) or bitOf(it.day), it.day)) else it })); val log = StringBuilder("$run, today ${today - sun}: $s"); val win = sun - 60..sun + 160
         for (step in 0..r.nextInt(5)) {
             val od = win.flatMap { d -> s.events.filter { it.on(d) }.map { d to it } }.filter { it.first in today - 20..today + 40 }; if (od.isEmpty()) break; val (d, e) = od.random(r); val was = s
             when (r.nextInt(9)) {
@@ -151,7 +151,7 @@ class LifeTest {
                 3 -> { val from = s.done.filter { it.day >= d }.maxOfOrNull { it.day + 1 } ?: d; s = s.stopped(from); log.append("\nstop $from $s"); assertTrue("$log", s.days(from..win.last).isEmpty() && s.done == was.done && s.days(win.first until from) == was.days(win.first until from)) }
                 else -> {
                     val drag = r.nextInt(4) == 0; val to = if (drag) weekOf(d) + r.nextInt(7) else if (r.nextInt(3) == 0) d else maxOf(today - 5, d + r.nextLong(-15, 40)); val again = r.nextInt(6) != 0; val min = listOf(540, 600, 720).random(r)
-                    s = if (drag) s.moved(e, d, to, r.nextInt(3), today) else s.changed(e, d, e.copy(day = to, again = again, every = if (r.nextInt(3) == 0) r.nextInt(3) else e.every, minute = min, part = partOf(min)), today); log.append("\n${if (drag) "drag" else "change"} ${e.id} ${d - sun} to ${to - sun}: $s")
+                    s = if (drag) s.moved(e, d, to, r.nextInt(3), today) else { val every = if (r.nextInt(3) == 0) r.nextInt(3) else e.every; s.changed(e, d, e.copy(day = to, again = again, every = every, date = if (every == Event.WEEK) daysOf((if (r.nextBoolean()) r.nextInt(128) else 0) or bitOf(to), to) else 0, minute = min, part = partOf(min)), today) }; log.append("\n${if (drag) "drag" else "change"} ${e.id} ${d - sun} to ${to - sun}: $s")
                     assertTrue("on its day $log", s.now!!.on(if (drag && e.again && e.every == Event.DAY) d else to)); assertTrue("ticks $log", s.done.size <= was.done.size && s.done.all { t -> s.events.first { it.id == t.event }.let { !it.again || it.on(t.day) } }); assertEquals("$log", s.events.size, s.events.map { it.id }.toSet().size)
                     if (e.again && was.events.all { it.again }) assertTrue("twice $log", s.days(win).let { it.size == it.toSet().size } || was.days(win).let { it.size != it.toSet().size } || was.events.any { it.on(to) && it.day > e.day })
                 }

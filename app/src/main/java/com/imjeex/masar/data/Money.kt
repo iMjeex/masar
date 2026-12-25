@@ -29,7 +29,7 @@ data class Income(@PrimaryKey val id: Long, val month: Long, val amount: Long, v
 data class Due(@PrimaryKey val id: Long, val month: Long, val kind: Int, val plan: Long, val name: String, val amount: Long, val monthly: Boolean, val paidAt: Long? = null) {
     val paid get() = paidAt != null
     /** Left unpaid in the month before, and owed again beside the new one. */
-    val late get() = name.endsWith(Money.LATE)
+    val late get() = Money.isLate(name)
     companion object { const val BILL = 0; const val GOAL = 1; const val DEBT = 2 }
 }
 
@@ -138,24 +138,63 @@ data class Money(
     /** "السيارة: بنزين". */
     fun placeOf(category: Long, item: Long): String = everyCategory.firstOrNull { it.id == category }?.name.orEmpty() + (everyItem.firstOrNull { it.id == item }?.let { ": ${it.name}" } ?: "")
     /** A bill of this month that these words speak of: it is held already, and must not be counted twice. */
-    fun billIn(m: Month, words: String): Due? { val said = QuickAdd.same(words).split(' '); return duesOf(m).filter { it.kind == Due.BILL }.firstOrNull { d -> QuickAdd.same(d.name.removeSuffix(LATE)).split(' ').filter { it != "فاتوره" && it.isNotEmpty() }.let { it.isNotEmpty() && said.containsAll(it) } } }
+    fun billIn(m: Month, words: String): Due? { val said = QuickAdd.same(words).split(' '); return duesOf(m).filter { it.kind == Due.BILL }.firstOrNull { d -> QuickAdd.same(bare(d.name)).split(' ').filter { it != "فاتوره" && it.isNotEmpty() }.let { it.isNotEmpty() && said.containsAll(it) } } }
     fun nameOf(category: Long, item: Long): String = everyItem.firstOrNull { it.id == item }?.name ?: everyCategory.firstOrNull { it.id == category }?.name.orEmpty()
 
     /** What a new salary brings with it: the monthly bills again, those left unpaid as late, the month's part of every goal and debt, and beside it the instalments left unpaid. */
     fun next(id: Long, now: Long): List<Due> {
         val old = month ?: months.lastOrNull(); val bills = old?.let(::duesOf).orEmpty().filter { it.kind == Due.BILL }
-        return bills.filter { !it.paid }.map { it.copy(id = Ids.next(), month = id, name = it.name.removeSuffix(LATE) + LATE, monthly = false) } +
+        return bills.filter { !it.paid }.map { it.copy(id = Ids.next(), month = id, name = lateName(it.name, it, old!!), monthly = false) } +
             (bills.filter { it.monthly } + old?.let(::waiting).orEmpty()).map { it.copy(id = Ids.next(), month = id, paidAt = null) } +
             plans.filter { !it.hidden }.flatMap { p ->
                 val owed = if (p.kind != Due.DEBT || old == null) 0 else minOf(duesOf(old).filter { it.kind == Due.DEBT && it.plan == p.id && !it.paid }.sumOf { it.amount }, p.target - reached(p)).coerceAtLeast(0)
-                listOfNotNull(if (owed > 0) Due(Ids.next(), id, p.kind, p.id, p.name + LATE, owed, false) else null, part(p, id, owed))
+                // the oldest month it is owed from is the one that is said
+                val first = old?.let(::duesOf).orEmpty().filter { it.kind == Due.DEBT && it.plan == p.id && !it.paid }.minByOrNull { if (it.late) 0 else 1 }
+                listOfNotNull(if (owed > 0) Due(Ids.next(), id, p.kind, p.id, lateName(p.name, first!!, old!!), owed, false) else null, part(p, id, owed))
             }
     }
+    private fun salaryNumber(m: Month) = LocalDate.ofEpochDay(m.nextPay).minusMonths(1).monthValue
+    /** A late line says which salary it was first owed from, by its number. */
+    private fun lateName(name: String, was: Due, old: Month): String {
+        val said = lateMark.find(was.name)?.groupValues?.get(1)
+        val n = said?.toIntOrNull() ?: salaryNumber(if (said == null) old else before(old) ?: old)
+        return bare(name) + " (من شهر $n)"
+    }
+    /** As it is shown: one that an older version called only "last month" gets its number. */
+    fun shown(d: Due): String = if (!d.name.endsWith(LATE)) d.name else months.firstOrNull { it.id == d.month }?.let(::before)?.let { "${bare(d.name)} (من شهر ${salaryNumber(it)})" } ?: d.name
+
+    /** Trying is over and the real count begins, in the same month. */
+    data class Fresh(val month: Month, val incomes: List<Income>, val spends: List<Spend>, val dues: List<Due>, val dropDues: List<Due>)
+    /** What would be thrown away: all dated before the salary's day, or before today when it came early. */
+    fun tried(m: Month, today: Long, dayStart: Int): List<Spend> = spendsOf(m).filter { Days.of(it.at, dayStart) < minOf(m.nextPay, today) }
+    /** Bills, debts and goals stay. A payment or a spend dated on the salary's day or after is real and stays too. */
+    fun fresh(salary: Long, nextPay: Long, now: Long, dayStart: Int): Fresh? {
+        val m = month ?: return null; val from = minOf(m.nextPay, Days.of(now, dayStart))
+        fun real(at: Long) = Days.of(at, dayStart) >= from
+        val gone = tried(m, Days.of(now, dayStart), dayStart); val kept = spendsOf(m) - gone.toSet()
+        val bills = dues.filter { (it.month == m.id || it.month == -m.id) && it.kind == Due.BILL }.map { d -> d.copy(month = m.id, name = bare(d.name), paidAt = d.paidAt?.takeIf(::real)) }
+        val paid = duesOf(m).filter { d -> d.kind != Due.BILL && d.paidAt?.let(::real) == true }
+        val drop = duesOf(m).filter { d -> d.kind != Due.BILL && d !in paid }
+        val after = copy(dues = dues - drop.toSet())
+        val parts = plans.filter { p -> !p.hidden && paid.none { it.plan == p.id && it.kind == p.kind && it.monthly } }.mapNotNull { after.part(it, m.id, 0) }
+        val begun = minOf(now, kept.minOfOrNull { it.at } ?: now)
+        return Fresh(m.copy(startedAt = begun, salary = salary, nextPay = nextPay), incomesOf(m).filter { !real(it.at) }, gone, bills + parts, drop)
+    }
+
     /** This month's part of a plan, or null when nothing is left or nothing is set. */
     fun part(p: Plan, month: Long, late: Long = lateOf(p, month)): Due? { val a = minOf(p.monthly, p.target - reached(p) - late); return if (a <= 0) null else Due(Ids.next(), month, p.kind, p.id, p.name, a, true) }
 
     companion object {
+        /** Instalments gone since it began: the start month counts, this month's not yet. */
+        fun monthsSince(month: Int?, year: Int?, today: LocalDate): Int? {
+            if (month == null || month !in 1..12 || year == null || year !in 1970..today.year) return null
+            return ((today.year - year) * 12 + today.monthValue - month).takeIf { it >= 0 }
+        }
+        /** How an older version marked a late line; now the month is said by its number. */
         const val LATE = " (من شهر فات)"
+        private val lateMark = Regex(" \\(من شهر (فات|\\d{1,2})\\)$")
+        fun isLate(name: String) = lateMark.containsMatchIn(name)
+        fun bare(name: String) = name.replace(lateMark, "")
         private val starters = listOf("مطاعم" to "food", "بقالة" to "basket", "قهوة وشاهي" to "coffee", "السيارة" to "car", "اشتراكات وباقات" to "phone", "مغسلة" to "washer", "البيت ومنظفات" to "home", "ملابس" to "shirt", "كتب ومكتبة" to "book", "حلاق وعناية" to "scissors", "صحة وصيدلية" to "health",
             "إلكترونيات" to "tech", "ترفيه وألعاب" to "game", "هدايا ومناسبات" to "gift", "الأهل" to "family", "رياضة" to "gym", "سفر" to "plane", "مواصلات وتوصيل" to "bus", "دراسة ودورات" to "study", "صدقة وخير" to "heart", "عرضية" to "rare")
         fun starterCategories() = starters.mapIndexed { i, (n, k) -> Category(Ids.next(), n, k, i, i, example = true) }
