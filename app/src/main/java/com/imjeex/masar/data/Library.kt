@@ -1,5 +1,6 @@
 package com.imjeex.masar.data
 
+import android.app.ApplicationExitInfo
 import android.content.Context
 import androidx.room3.withWriteTransaction
 import com.imjeex.masar.logic.Clock
@@ -135,7 +136,8 @@ class Library(private val db: MasarDb, val filesDir: File) {
     fun gaveUp(id: Long) = File(folder(id), "gave-up")
     suspend fun tryAgain(id: Long) { gaveUp(id).delete(); updateBook(id) { it.copy(text = Book.NOT_LOOKED) } }
     /** Did the app itself fall the last time it was open? A phone before Android 11 does not tell. */
-    private fun fell(ctx: Context) = android.os.Build.VERSION.SDK_INT < 30 || runCatching { ctx.getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull()?.reason }.getOrNull().let { it == android.app.ApplicationExitInfo.REASON_CRASH || it == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE }
+    private fun fell(ctx: Context) = android.os.Build.VERSION.SDK_INT < 30 || runCatching { ctx.getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull() }.getOrNull()?.let { x ->
+        x.reason == ApplicationExitInfo.REASON_CRASH || x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE || (x.reason in listOf(ApplicationExitInfo.REASON_LOW_MEMORY, ApplicationExitInfo.REASON_SIGNALED) && x.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) } == true
 
     private suspend fun words(layer: TextLayer): List<String> {
         val job = currentCoroutineContext()

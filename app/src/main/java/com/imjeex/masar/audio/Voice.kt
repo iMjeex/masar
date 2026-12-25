@@ -142,7 +142,7 @@ object Voice {
     /** The model holds a hundred megabytes: it goes when nothing has been read for a while. */
     private val letGo = Runnable { kotlin.concurrent.thread { Phonon.release() } }
     fun quiet() { if (state.value == null && player != null) { run++; silence(); release() } }
-    private fun silence() { tts?.stop(); if (player != null) { player?.stop(); player = null; main.removeCallbacks(letGo); main.postDelayed(letGo, 120_000) } }
+    private fun silence() { heardAt = 0; tts?.stop(); if (player != null) { player?.stop(); player = null; main.removeCallbacks(letGo); main.postDelayed(letGo, 120_000) } }
 
     private fun fail(why: String) {
         stop(); problem.value = why
@@ -205,9 +205,17 @@ object Voice {
     private fun saying(p: Say) {
         val s = state.value ?: return
         sleep.value?.let { if (over(it, p.page, p.start)) return fallAsleep() }
-        state.value = s.copy(page = p.page, start = p.start, end = p.end, playing = true)
+        state.value = s.copy(page = p.page, start = p.start, end = p.end, playing = true); count(s.bookId, p.page)
         // the place in the book follows the voice even with the screen off
         app.app.shelve { dao.setPlace(s.bookId, com.imjeex.masar.logic.Clock.now(), p.page, p.start, texts.getOrElse(p.page) { "" }.drop(p.start).take(90)) }
+    }
+
+    private var heardAt = 0L; private var heard = 0L
+    /** With the screen off the reader's own clock stands still: what is listened to then is counted here, sentence by sentence. */
+    private fun count(book: Long, page: Int) {
+        val now = SystemClock.elapsedRealtime(); val a = app.app; if (heardAt > 0 && !a.seen) heard += minOf(now - heardAt, 120_000); heardAt = now; if (a.seen) return
+        val s = heard / 1000; heard %= 1000; val day = com.imjeex.masar.logic.Days.of(com.imjeex.masar.logic.Clock.now(), a.all.value.prefs.dayStart); val n = if (a.seenPages.add(Triple(book, day, page))) 1 else 0
+        if (s > 0 || n > 0) a.write { library.addReading(book, s, n, day) }
     }
 
     /** The sleep timer: after some [minutes]. */

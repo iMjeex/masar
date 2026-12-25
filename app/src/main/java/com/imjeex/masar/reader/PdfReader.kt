@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.imjeex.masar.app
 import com.imjeex.masar.audio.Ambient
+import com.imjeex.masar.audio.Voice
 import com.imjeex.masar.data.Book
 import com.imjeex.masar.data.Nail
 import com.imjeex.masar.data.Shelves
@@ -62,6 +63,8 @@ private val TINTS = linkedMapOf(
 @Composable
 fun PdfReader(s: Screen.Pdf, all: Shelves, nav: Nav, today: Long, tell: Say) {
     val app = LocalContext.current.app
+    // the voice reads the text: it stops here, and the sound behind it goes on
+    ReaderAudio(s.id); LaunchedEffect(Unit) { Voice.stop() }
     val pages by produceState<Result<PdfPages>?>(null, s.id) { value = withContext(Dispatchers.IO) { runCatching { PdfPages(app.library.pdf(s.id)) } } }
     DisposableEffect(pages) { val mine = pages?.getOrNull(); onDispose { mine?.close() } }
     val got = pages ?: return Box(Modifier.fillMaxSize().background(c.background))
@@ -103,11 +106,10 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
     val ltr = book.language == "en"
     val nail = book.nail?.takeIf { !it.inText }
 
-    LaunchedEffect(Unit) { val i = nav.stack.indexOf(s); if (i >= 0 && s.page >= 0) nav.stack[i] = s.copy(page = -1) }
     KeepScreenOn(pager.currentPage)
-    ReaderAudio(s.id)
     // opened to look at one page: the place he had read to stays his place until he turns a page here
     var moved by remember { mutableStateOf(s.page < 0 || !book.started) }
+    LaunchedEffect(moved) { val i = nav.stack.indexOf(s); if (moved && i >= 0 && s.page >= 0) nav.stack[i] = s.copy(page = -1) }
     var place by remember { mutableIntStateOf(start) }
     val latest by rememberUpdatedState(book)
     // looking at the page in its original form must not lose the word the text reader stopped at
@@ -118,6 +120,8 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
 
     fun setNail(page: Int, at: Float) { nailing = false; val was = latest.nail; app.shelve { setNail(s.id, Nail(page, false, 0, at, "صفحة ${page + 1}", com.imjeex.masar.logic.Clock.now())) }; if (was == null) say("ثبّت المسمار هنا") else tell("نقلت المسمار هنا", "تراجع") { app.shelve { setNail(s.id, was) } } }
     fun pullNail() { val was = latest.nail; app.shelve { setNail(s.id, null) }; tell("شلت المسمار", "تراجع") { app.shelve { setNail(s.id, was) } } }
+    /** Far from where he reads: the way back is offered with it. */
+    fun leap(page: Int) { val from = place; val to = page.coerceIn(0, pdf.count - 1); scope.launch { pager.scrollToPage(to) }; if (to != from) tell("رحت لصفحة ${to + 1}", "ارجع") { scope.launch { pager.scrollToPage(from) } } }
     fun toText(page: Int, offset: Int) {
         // the text reader this screen was opened from is right under it: go back to it instead of stacking another
         val under = nav.stack.getOrNull(nav.stack.lastIndex - 1)
@@ -149,7 +153,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
             if ("pin" !in hidden) ToolIcon(if (nailHere) Icons.PinOff else Icons.Pin, if (nailHere) "شيل المسمار" else "ثبّت المسمار", false, "pin_btn") { if (nailHere) pullNail() else nailing = true }
             ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { more = true }
         }
-        ReaderBottom(quiet, cur, pdf.count, cur, pdf.count, !ltr, { slide = it }, { slide?.let { i -> scope.launch { pager.scrollToPage(i); slide = null } } }, above = {
+        ReaderBottom(quiet, cur, pdf.count, cur, pdf.count, !ltr, { slide = it }, { slide?.let { i -> leap(i); slide = null } }, above = {
             if (book.text == Book.NOT_LOOKED || book.text == Book.TAKING) Text("أطلّع نص الكتاب. أول ما يجهز يطلع زر النص فوق، وفيه التظليل وتكبير الخط والاستماع.", Modifier.padding(bottom = 8.dp).testTag("text_coming"), style = t.bodySmall, color = c.onSurfaceVariant)
             if (cur >= pdf.count - 1) FinishedIt(book, today, ::say)
         }) {
@@ -161,9 +165,9 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
         ModeHint(if (nailing) "المس المكان اللي وقفت عنده" else null, "إلغاء", "nail_cancel") { nailing = false }
     }
 
-    if (list) ChaptersSheet(book, chapters, cur, Int.MAX_VALUE, { list = false }) { ch -> list = false; scope.launch { pager.scrollToPage(ch.page.coerceIn(0, pdf.count - 1)) } }
+    if (list) ChaptersSheet(book, chapters, cur, Int.MAX_VALUE, { list = false }) { ch -> list = false; leap(ch.page) }
     if (sounds) SoundsSheet(p) { sounds = false }
-    if (jump) JumpDialog(pdf.count, { jump = false }) { page -> jump = false; scope.launch { pager.scrollToPage(page) } }
+    if (jump) JumpDialog(pdf.count, { jump = false }) { page -> jump = false; leap(page) }
     if (look) Sheet({ look = false }, "pdf_look_sheet", "عرض الصفحة") {
         Segments(TINTS.map { it.key to it.value.name }, p.pdfTheme, "pdf_theme", Modifier.fillMaxWidth()) { v -> app.shelve { prefs { it.copy(pdfTheme = v) } } }
         SwitchRow("قص الهوامش البيضاء", p.crop, "crop") { v -> app.shelve { prefs { it.copy(crop = v) } } }
@@ -173,7 +177,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
         book.nail?.let { n ->
             ActionRow(Icons.Pin, "روح للمسمار", Modifier.testTag("goto_pin"), sub = "صفحة ${n.page + 1}") {
                 more = false
-                if (n.inText && book.hasText) toText(n.page, n.offset) else scope.launch { pager.scrollToPage(n.page.coerceIn(0, pdf.count - 1)) }
+                if (n.inText && book.hasText) toText(n.page, n.offset) else leap(n.page)
             }
             ActionRow(Icons.PinOff, "شيل المسمار", Modifier.testTag("remove_pin")) { more = false; pullNail() }
         }
