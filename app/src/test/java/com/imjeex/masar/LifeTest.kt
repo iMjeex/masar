@@ -128,6 +128,10 @@ class LifeTest {
         val c = ticked(gym, sun + 1).changed(gym, sun + 1, gym.copy(day = sun + 9), sun + 1).let { it.stopped(sun + 9) }; assertEquals("done, then stopped", listOf(sun + 1), c.days(sun..sun + 40)); assertEquals(setOf(sun + 1), c.at())
         val d = Event(1, "دواء", sun, 0, 540, true, every = Event.DAY); assertEquals("the one of yesterday gets another hour from today", setOf(sun + 5), ticked(d, sun + 5).changed(d, sun + 4, d.copy(day = sun + 5, minute = 600), sun + 5).at())
     }
+    /** Of many habits that have nothing to do with his mood, hardly ever one is called clear. */
+    @Test fun chanceIsNotToldAsATruth() {
+        val r = kotlin.random.Random(5); val told = (1..400).count { val days = sun - 45..sun - 1; val h = (1L..6L).map { Habit(it, "x$it", "book", 0, sun - 60) }; links(All(true, everyHabit = h, moods = days.map { d -> Mood(d, if (r.nextBoolean()) 5 else 2) }, done = days.flatMap { d -> h.filter { r.nextBoolean() }.map { Done(it.id, d) } }.toSet()), sun - 1).any { it.clear } }; assertTrue("$told of 400", told <= 20)
+    }
     /** Twenty thousand lives of one activity: changed, dragged, ticked and stopped in any order. */
     @Test fun anyOrder() = repeat(20_000) { run ->
         val r = kotlin.random.Random(run); var today = sun + r.nextLong(0, 40); val kind = r.nextInt(3); var s = Series(listOf(Event(1, "a", today - r.nextLong(0, 50), 0, 540, true, every = kind))); val log = StringBuilder("$run, today ${today - sun}: $s"); val win = sun - 60..sun + 160
@@ -150,15 +154,15 @@ class LifeTest {
     /** How steady he sleeps, around midnight too, and naps left out. */
     @Test fun steadySleep() {
         fun s(d: Int, h: String, minutes: Int = 420) = at("2027-01-%02dT$h:00".format(d)).let { Sleep(it, it + minutes * 60_000L) }
-        assertNull(spread(mainNights((1..4).map { s(it, "08:00") }))); assertEquals(0, spread(mainNights((1..6).map { s(it, "08:00") }))); assertEquals("a nap in the evening changes nothing", 0, spread(mainNights((1..6).map { s(it, "08:00") } + s(3, "18:00", 60)))); assertEquals("around midnight", 25, spread(mainNights(listOf(s(1, "23:30"), s(3, "00:30"), s(3, "23:30"), s(5, "00:30"), s(6, "00:00"), s(7, "00:00"), s(8, "00:00")))))
+        assertNull(spread(mainNights((1..4).map { s(it, "08:00") }))); assertEquals(0, spread(mainNights((1..6).map { s(it, "08:00") }))); assertEquals("a nap in the evening changes nothing", 0, spread(mainNights((1..6).map { s(it, "08:00") } + s(3, "18:00", 60)))); val late = (1..13).map { s(it, "08:00") }; assertEquals("whichever is first", spread(late + s(14, "20:00")), spread(listOf(s(1, "20:00")) + (2..14).map { s(it, "08:00") })); assertEquals("around midnight", 25, spread(mainNights(listOf(s(1, "23:30"), s(3, "00:30"), s(3, "23:30"), s(5, "00:30"), s(6, "00:00"), s(7, "00:00"), s(8, "00:00")))))
         val odd = (1..9).map { s(it, if (it == 5) "15:00" else "08:00") }; assertTrue(spread(odd)!! > 90 && oddOne(odd)); assertFalse(oddOne((1..9).map { s(it, if (it % 2 == 0) "12:00" else "08:00") })); assertFalse(oddOne((1..9).map { s(it, "08:00") }))
         assertEquals(Nights(420, 480, 900), nights((1..6).map { s(it, "08:00") } + s(3, "18:00", 60)))
     }
     /** What comes with his good days is only told when chance would hardly do it. */
     @Test fun whatComesWithGoodDays() {
-        assertTrue(Link("sleep", 8, 10, 3, 10).let { it.clear || it.with > it.without }); assertTrue(Link("x", 9, 10, 3, 10).clear); assertFalse(Link("x", 6, 10, 5, 10).clear); assertTrue("the other way too", Link("x", 1, 10, 8, 10).clear); assertFalse(Link("x", 5, 5, 5, 5).clear)
+        assertTrue(Link("x", 9, 10, 3, 10).leans); assertFalse(Link("x", 6, 10, 5, 10).leans); assertTrue("the other way too", Link("x", 1, 10, 8, 10).leans); assertFalse(Link("x", 5, 5, 5, 5).leans)
         val h = Habit(1, "قراءة", "book", 0, sun - 20); val days = (0L..19L).toList(); val all = All(true, everyHabit = listOf(h), moods = days.map { Mood(sun - 20 + it, if (it % 2 == 0L) 5 else 2) }, done = days.filter { it % 2 == 0L }.map { Done(1, sun - 20 + it) }.toSet(), life = Life(sleeps = days.map { val a = at("2027-01-03T08:00:00") - (20 - it) * 86_400_000L; Sleep(a, a + 420 * 60_000L) }))
-        val l = links(all, sun - 1); assertEquals(listOf(Link("habit:1", 10, 10, 0, 10)), l); assertTrue(l[0].clear); assertTrue("too few", links(all.copy(moods = all.moods.take(13)), sun - 1).isEmpty())
+        val l = links(all, sun - 1); assertEquals(listOf(Link("habit:1", 10, 10, 0, 10, true)), l); assertTrue("too few", links(all.copy(moods = all.moods.take(13)), sun - 1).isEmpty())
         val m = monthOf(sun - 5); assertNull("it goes on", report(all, m, sun - 5)); val r = report(all, m, sun)!!; assertEquals(18, r.moods); assertEquals(9, r.good); assertEquals(420, r.slept); assertEquals(0, r.spread); assertEquals(9, r.habits); assertNull(report(all, monthOf(m - 1), sun))
         assertEquals(listOf(0, 0, 7, 30, 66), listOf(0, 6, 7, 65, 300).map(::stationAt)); assertEquals(listOf(7, 7, 30, 66, null), listOf(0, 6, 7, 65, 300).map(::stationNext))
     }

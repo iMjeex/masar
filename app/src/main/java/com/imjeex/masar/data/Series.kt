@@ -17,8 +17,8 @@ fun dateOf(e: Event?, seen: Long, day: Long, every: Int): Int = if (e != null &&
 
 /** Nothing of it comes from [from] on. What was before stays. */
 fun Series.stopped(from: Long): Series { val l = events.filter { it.day < from }.map { if (it.again) ended(it, from - 1) else it }; return Series(l, done.filter { d -> l.any { it.id == d.event && (!it.again || it.on(d.day)) } }.toSet()) }
-/** [e] goes, and what it was to go on as. */
-fun Series.without(e: Event): Series = if (e.again) stopped(e.day) else Series(events.filter { it.id != e.id }, done.filter { it.event != e.id }.toSet())
+/** [e] goes, and what it was to go on as. What he did on its days stays done. */
+fun Series.without(e: Event): Series = if (e.again) stopped(e.day).copy(done = done) else Series(events.filter { it.id != e.id }, done)
 
 /** [e] is carried to another day or part of the week. What comes every day has no other day to go to. */
 fun Series.moved(e: Event, seen: Long, day: Long, part: Int, today: Long): Series =
@@ -52,5 +52,7 @@ fun Series.changed(e: Event, seen: Long, new: Event, today: Long, carried: Boole
     // what he has ticked goes along: to the same day, or to the new day of its week or month
     fun to(p: Event, d: Long): Long? = (if (p.id == e.id && d == seen && (near || new.day <= seen)) new.day else if (!p.again || !now.again || p.every != now.every || now.every == Event.DAY) d else span(d, now.every).let { s -> (s..s + 30).firstOrNull { now.on(it) && span(it, now.every) == s } })?.takeIf { now.on(it) }
     val ticks = done.mapNotNull { t -> val k = kept.firstOrNull { it.id == t.event }; if (k != null && k.on(t.day)) t else events.first { it.id == t.event }.takeIf { it !in gone && it.on(t.day) }?.let { p -> to(p, t.day) }?.let { EventDone(now.id, it) } }.toSet()
-    return Series(kept + now, ticks, now)
+    val l = kept + now; val goes = { x: List<Event> -> x.any { it.again && it.until == 0L } }; if (!new.again || !goes(events) || goes(l)) return Series(l, ticks, now)
+    // what went on without an end does not get one by being moved about
+    val far = l.filter { it.again }.maxBy { it.day }.let { it.copy(until = 0) }; return Series(l.map { if (it.id == far.id) far else it }, ticks, if (far.id == now.id) far else now)
 }

@@ -37,6 +37,7 @@ import com.imjeex.masar.*
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -72,6 +73,7 @@ private fun Breath() = Card(Modifier.fillMaxWidth()) {
         air = a; left = seconds; feel.performHapticFeedback(HapticFeedbackType.SegmentTick)
         launch { size.animateTo(a.full, tween(seconds * 1000, easing = EaseInOutSine)) }; launch { ring.snapTo(1f); ring.animateTo(0f, tween(seconds * 1000, easing = LinearEasing)) }
         repeat(seconds) { left = seconds - it; delay(1000); spent++ }
+        coroutineContext.cancelChildren()     // the seconds rule, also where the phone slows its animations down
     }
     DisposableEffect(going) { view.keepScreenOn = going; onDispose { view.keepScreenOn = false } }
     LaunchedEffect(going) {

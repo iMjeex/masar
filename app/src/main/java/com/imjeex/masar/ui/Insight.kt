@@ -66,14 +66,15 @@ fun Compared(x: Link, all: All) = Column(Modifier.fillMaxWidth().padding(vertica
 /** What his good days have in common, once there are enough of them to say it. */
 @Composable
 fun GoodDays(all: All, today: Long) = Card(Modifier.fillMaxWidth().testTag("good_days")) {
-    CardTitle("وش يجي مع أيامك الزينة؟"); val n = remember(all, today) { moodDays(all, today - 1).size }; val l = remember(all, today) { links(all, today - 1) }; val clear = l.filter { it.clear }
+    CardTitle("وش يجي مع أيامك الزينة؟"); val n = remember(all, today) { moodDays(all, today - 1).size }; val l = remember(all, today) { links(all, today - 1) }; val clear = l.filter { it.clear }; val leans = l.filter { it.leans }
     if (n < MOODS_NEEDED) {
         Text("سجّل مزاجك ${days(MOODS_NEEDED - n)} كمان، ويطلع لك هنا وش يفرق في أيامك: نومك، وتعلّمك، وكل عادة.", Modifier.padding(top = 4.dp, bottom = 10.dp).testTag("good_says"), style = t.bodyMedium, color = c.onSurfaceVariant); Bar(n / MOODS_NEEDED.toFloat())
     } else {
-        Text(if (l.isEmpty()) "المقارنة تبي 5 أيام من كل نوع، مثلاً 5 نمت فيها 7 ساعات وفوق و5 نمت فيها أقل. سجّل نومك وعاداتك، وتطلع لحالها." else if (clear.isEmpty()) "للحين ما فيه شي يفرق بوضوح. كمّل تسجيل، وكل ما زادت أيامك صارت المقارنة أدق." else "كم يوم كان مزاجك زين أو ممتاز:", Modifier.padding(top = 4.dp).testTag("good_says"), style = t.bodyMedium, color = c.onSurfaceVariant)
+        Text(if (l.isEmpty()) "المقارنة تبي 5 أيام من كل نوع، مثلاً 5 نمت فيها 7 ساعات وفوق و5 نمت فيها أقل. سجّل نومك وعاداتك، وتطلع لحالها." else if (clear.isEmpty() && leans.isEmpty()) "للحين ما فيه شي يفرق بوضوح. كمّل تسجيل، وكل ما زادت أيامك صارت المقارنة أدق." else "كم يوم كان مزاجك زين أو ممتاز:", Modifier.padding(top = 4.dp).testTag("good_says"), style = t.bodyMedium, color = c.onSurfaceVariant)
         clear.forEach { Compared(it, all) }
-        val rest = l.filter { !it.clear }; if (rest.isNotEmpty()) Text((if (clear.isEmpty()) "قارنت لك: " else "ما بان فرق واضح مع: ") + rest.joinToString("، ") { named(it.key, all) }, Modifier.padding(top = 6.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
-        if (clear.isNotEmpty()) Text("هذا يقول وش يجي مع وش في آخر 90 يوم، مو وش السبب.", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+        if (leans.isNotEmpty()) { Text("مبدئي، ويبي له أيام أكثر عشان نتأكد:", Modifier.padding(top = 6.dp).testTag("good_leans"), style = t.titleSmall, color = c.onSurfaceVariant); leans.forEach { Compared(it, all) } }
+        val rest = l.filter { !it.clear && !it.leans }; if (rest.isNotEmpty()) Text((if (clear.isEmpty() && leans.isEmpty()) "قارنت لك: " else "ما بان فرق واضح مع: ") + rest.joinToString("، ") { named(it.key, all) }, Modifier.padding(top = 6.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
+        if (clear.isNotEmpty() || leans.isNotEmpty()) Text("هذا يقول وش يجي مع وش في آخر 90 يوم، مو وش السبب.", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
     }
 }
 

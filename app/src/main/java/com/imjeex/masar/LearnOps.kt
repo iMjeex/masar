@@ -17,6 +17,8 @@ suspend fun App.settle() {
         dao.putCourses(p.fields.distinct().filter { it !in known }.map { f -> val from = sessions.filter { it.field == f }.minOfOrNull { it.day } ?: today; Course(Ids.next(), f, "study", 0, from, from) }); prefs { it.copy(fields = emptyList()) }
     }
     if (p.medals == null) { val all = allNow(); prefs { it.copy(medals = earned(all).toSet()) } }
+    // the stations of habits came later: those he had already reached are his without a word
+    if (prefsNow().ver == 4) { val all = allNow(); prefs { it.copy(ver = 5, medals = it.medals.orEmpty() + earned(all).filter { k -> k.startsWith("habit:") }) } }
 }
 private const val OLD_START = 15 * 60
 
