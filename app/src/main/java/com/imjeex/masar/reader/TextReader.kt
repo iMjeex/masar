@@ -128,7 +128,7 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
     fun goTo(page: Int, offset: Int) { scope.launch { pager.scrollToPage(list.at(page, offset)) } }
 
     // ---------- where the reader is
-    fun save() { val at = here; app.shelve { dao.setPlace(book.id, System.currentTimeMillis(), at.page, at.offset, oneLine(cut.texts.getOrElse(at.page) { "" }.drop(at.offset).take(90))) } }
+    fun save() { val at = here; app.shelve { dao.setPlace(book.id, com.imjeex.masar.logic.Clock.now(), at.page, at.offset, oneLine(cut.texts.getOrElse(at.page) { "" }.drop(at.offset).take(90))) } }
     LaunchedEffect(pager) {
         snapshotFlow { pager.currentPage }.collect { i ->
             val c = list[i.coerceIn(0, list.lastIndex)]

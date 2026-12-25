@@ -104,12 +104,12 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
     var place by remember { mutableIntStateOf(start) }
     val latest by rememberUpdatedState(book)
     // looking at the page in its original form must not lose the word the text reader stopped at
-    fun save() { val b = latest; app.shelve { if (b.lastPage == place) dao.setPlace(s.id, System.currentTimeMillis(), place, b.lastOffset, b.lastSnippet) else dao.setPlace(s.id, System.currentTimeMillis(), place, 0, "") } }
+    fun save() { val b = latest; app.shelve { if (b.lastPage == place) dao.setPlace(s.id, com.imjeex.masar.logic.Clock.now(), place, b.lastOffset, b.lastSnippet) else dao.setPlace(s.id, com.imjeex.masar.logic.Clock.now(), place, 0, "") } }
     LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { clock.onPage(it); place = it; zoomed = false } }
     LaunchedEffect(place) { delay(400); save() }
     DisposableEffect(Unit) { onDispose { save() } }
 
-    fun setNail(page: Int, at: Float) { nailing = false; app.shelve { setNail(s.id, Nail(page, false, 0, at, "صفحة ${page + 1}", System.currentTimeMillis())) }; say("ثبّت المسمار هنا") }
+    fun setNail(page: Int, at: Float) { nailing = false; app.shelve { setNail(s.id, Nail(page, false, 0, at, "صفحة ${page + 1}", com.imjeex.masar.logic.Clock.now())) }; say("ثبّت المسمار هنا") }
     fun pullNail() { app.shelve { setNail(s.id, null) }; say("شلت المسمار") }
     fun toText(page: Int, offset: Int) {
         // the text reader this screen was opened from is right under it: go back to it instead of stacking another
