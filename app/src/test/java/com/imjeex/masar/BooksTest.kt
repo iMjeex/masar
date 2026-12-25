@@ -97,6 +97,12 @@ class BooksTest {
         for (right in listOf("بالأمس", "المأوى", "والتأليف", "سألأ")) assertEquals(right, fix(right))
     }
 
+    /** What a typesetter's Arabic loses on its way out of the file, found in a real book of his; the lines here are made up. */
+    @Test fun signsAndForeignWordsStandWhereTheyBelong() {
+        fun f(s: String) = com.imjeex.masar.pdf.TextLayer.fixText(s)
+        assertEquals("في عام 2019، زادت بنسبة 40%، ثم وقفت.", f("في عام ،2019 زادت بنسبة ،%40 ثم وقفت .")); assertEquals("الفصل 3: البداية", f("الفصل :3 البداية")); assertEquals("كتاب The Long Way جميل", f("كتاب Way Long The جميل"))
+        assertEquals("كان شخصًا هادئًا، ومهلًا؟", f("كان شخص ًا هادئًا ، ومهلًا ؟")); assertEquals("إن كلًّا منا", f("إن لكًّا ًّ منا")); assertEquals("a line of its own stays", "The Long Way", f("The Long Way")); assertEquals("ينتهي ....... 12", f("ينتهي ....... 12"))
+    }
     @Test fun chapterHeadings() {
         val list = Chapters.headings(listOf("المحتويات\nالفصل الأول\nالفصل الثاني\nالفصل الثالث", "الفصل الأول\n\nفلورندا والملك\n\nكان يا مكان في قديم الزمان رجل يقرأ كل يوم.", "كلام عادي يذكر الفصل الأول من الكتاب في وسط السطر.", "الفصل الثاني\n\nكلام كثير"))
         assertEquals(listOf(1, 3), list.map { it.page })

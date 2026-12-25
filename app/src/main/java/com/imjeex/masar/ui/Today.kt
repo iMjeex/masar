@@ -124,7 +124,7 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                         Image(rememberSmall(trees[g.shape], side), null, Modifier.size(side)); Column { Text("شجرتك", style = t.titleMedium); Text(treeSays(g), style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                     Card(Modifier.weight(1f).fillMaxHeight().testTag("active_days"), { onMe("diary") }, 12) { Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text(days(all.activeDays), style = t.titleMedium); Text("أيام إنجازك. اضغط وشف وش سويت كل يوم", style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text("أيام إنجازك: ${all.activeDays}", style = t.titleMedium); Text("شف وش سويت كل يوم", style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                 }
                 // for a week after a month is over, until he has looked at it
