@@ -59,7 +59,13 @@ class LifeScreensTest {
     private fun open(at: String, page: String? = null, p: Prefs = Prefs(true, "مجيد", 900, 900, kinds = 2, ver = 4)) { now = ms(at); runBlocking { app.dao.putSettings(p.rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); if (page != null) go(page) }
     private fun go(page: String) { if (page == "books") tap("tab_BOOKS") else { tap("tab_ME"); if (rule.onAllNodesWithTag("me", true).fetchSemanticsNodes().isEmpty()) tap("tab_ME"); tapDown("go_$page") }; see(page) }
     /** The hour and the minute, typed into the dialog. */
-    private fun setClock(h: Int, m: Int) { see("time_ok"); val f = rule.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog())); f[0].performTextReplacement("$h"); f[1].performTextReplacement("%02d".format(m)); rule.waitForIdle(); tap("time_ok") }
+    private fun setClock(h: Int, m: Int) { see("time_ok"); typeClock(h, m); tap("time_ok") }
+    /** The hour is typed on the left, the minutes on the right. */
+    private fun typeClock(h: Int, m: Int) {
+        val f = rule.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        fun at(right: Boolean): Int { val l = f.fetchSemanticsNodes().map { it.boundsInRoot.left }; return l.indexOf(if (right) l.max() else l.min()) }
+        f[at(false)].performTextReplacement("$h"); rule.waitForIdle(); f[at(true)].performTextReplacement("%02d".format(m)); rule.waitForIdle()
+    }
     private fun leave(page: String) { if (page != "books") tap("money_back") }
 
     /** Some weeks of a life, on Tuesday 5 January 2027 at six in the evening. */
@@ -88,7 +94,7 @@ class LifeScreensTest {
     }
     /** The day's own name adds to it, however full it is. The hour he typed stays when he changes how hours are said. */
     @Test fun theNameOfADayAddsToIt() {
-        lived(); open("2027-01-05T18:00:00", "week"); see("week"); tap("name_4"); see("event_sheet"); type("event_title", "عشاء"); tapDown("event_time"); see("time_ok"); val f = rule.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog())); f[0].performTextReplacement("7"); f[1].performTextReplacement("45"); rule.waitForIdle(); tap("clock_24"); shot("e2b_hours"); tap("time_ok"); tapDown("event_save"); gone("event_sheet")
+        lived(); open("2027-01-05T18:00:00", "week"); see("week"); tap("name_4"); see("event_sheet"); type("event_title", "عشاء"); tapDown("event_time"); see("time_ok"); typeClock(7, 45); shot("e2a_hours"); tap("clock_24"); shot("e2b_hours"); tap("time_ok"); tapDown("event_save"); gone("event_sheet")
         until("a quarter to eight") { l -> l.events.any { it.title == "عشاء" && it.day == day("2027-01-07") && it.minute == 19 * 60 + 45 } }; aside()
         // from a week that has passed, what repeats begins at its next time
         repeat(3) { tap("week_before") }; tap("name_1"); type("event_title", "سباحة"); tapDown("event_weekly"); shot("e2c_weekly"); tapDown("event_time"); tap("time_ok"); tapDown("event_save"); gone("event_sheet"); until("next Monday") { l -> l.events.any { it.title == "سباحة" && it.day == day("2027-01-11") } }
