@@ -120,7 +120,8 @@ class LifeTest {
     }
     /** What he has done stays done, and nothing that is to come is done already. */
     @Test fun whatHeHasTicked() {
-        fun ticked(e: Event, d: Long) = Series(listOf(e), setOf(EventDone(e.id, d))); fun Series.at() = done.map { it.day }.toSet()
+        fun ticked(e: Event, d: Long) = Series(listOf(e), setOf(EventDone(e.id, d)))
+        fun Series.at() = done.map { it.day }.toSet()
         val bill = Event(1, "إيجار", day("2027-01-27"), 1, 960, true, every = Event.MONTH); assertEquals("paid, and from now on for the last day", setOf(day("2027-01-31")), ticked(bill, bill.day).changed(bill, bill.day, bill.copy(day = day("2027-01-31")), bill.day).at())
         val gym = Event(1, "نادي", sun + 1, 2, 1200, true); val a = ticked(gym, sun + 1).changed(gym, sun + 8, gym.copy(day = sun + 6), sun + 1); assertEquals("next week's comes this Saturday", listOf(1L, 6, 13, 20), a.days(sun..sun + 21).map { it - sun }); assertEquals(setOf(sun + 1), a.at())
         val b = ticked(gym, sun + 1).changed(gym, sun + 1, gym.copy(day = sun + 9, again = false), sun + 1); assertEquals("once, on a later day", listOf(1L, 9), b.days(sun..sun + 40).map { it - sun }); assertEquals(setOf(sun + 1), b.at())
