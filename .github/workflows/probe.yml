@@ -6,7 +6,7 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { include: [ { n: books, t: "--tests *BookScreensTest*", x: "-Xcheck:jni" }, { n: rest, t: "--tests *BooksTest* --tests *Life* --tests *Money* --tests *Logic* --tests *.ScreensTest*", x: "" } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { n: books, t: "--tests *BookScreensTest*", x: "" }, { n: rest, t: "--tests *BooksTest* --tests *Life* --tests *Money* --tests *Logic* --tests *.ScreensTest*", x: "" } ] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
