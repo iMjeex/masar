@@ -87,13 +87,16 @@ class LifeTest {
         assertEquals(listOf(true, true), changed(d, sun + 5, d.copy(day = sun + 5, every = Event.WEEK)).map { it.again }); assertFalse(stopped(d, sun + 5).on(sun + 5)); assertTrue(stopped(d, sun + 5).on(sun + 4))
     }
     @Test fun theQuietHours() {
-        val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int, m: Int = 0, loud: Boolean = false) = Event(h * 100L + m, "م$h", sun, 1, h * 60 + m, loud = loud); fun r(e: Event) = reminders(Life(listOf(e)), at("2027-01-03T06:00:00"), q).map { ((it.third - it.first) / 60_000).toInt() }; fun miss(e: Event) = missed(Life(listOf(e)), at("2027-01-03T06:00:00"), q)
+        val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int, m: Int = 0, loud: Boolean = false) = Event(h * 100L + m, "م$h", sun, 1, h * 60 + m, loud = loud)
+        fun r(e: Event) = reminders(Life(listOf(e)), at("2027-01-03T06:00:00"), q).map { ((it.third - it.first) / 60_000).toInt() }
+        fun miss(e: Event) = missed(Life(listOf(e)), at("2027-01-03T06:00:00"), q)
         assertEquals("asleep", emptyList<Int>(), r(ev(13))); assertEquals("unless he marked it", 4, r(ev(13, loud = true)).size); assertEquals(listOf(10, 1), r(ev(15, 10))); assertEquals("half an hour before they begin it still rings", listOf(30, 20, 10), r(ev(8)))
         assertEquals(mapOf(at("2027-01-03T15:00:00") to listOf(ev(13))), miss(ev(13))); assertTrue("he was told", miss(ev(8, 15)).isEmpty() && miss(ev(13, loud = true)).isEmpty() && miss(ev(16)).isEmpty()); assertTrue(missed(Life(listOf(ev(13)), setOf(EventDone(1300, sun))), at("2027-01-03T06:00:00"), q).isEmpty())
         val n = Quiet(true, 23 * 60, 7 * 60); assertTrue(n.has(at("2027-01-03T23:30:00")) && n.has(at("2027-01-03T02:00:00")) && !n.has(at("2027-01-03T07:00:00"))); assertEquals(at("2027-01-04T07:00:00"), n.end(at("2027-01-03T23:30:00"))); assertEquals(at("2027-01-03T07:00:00"), n.end(at("2027-01-03T02:00:00"))); assertFalse(Quiet(true, 60, 60).has(at("2027-01-03T01:00:00")) || Quiet(false, 0, 600).has(at("2027-01-03T01:00:00")))
     }
     @Test fun whatWaitsAfterThisWeek() {
-        val t = day("2027-01-05"); fun a(vararg e: Event) = com.imjeex.masar.ui.ahead(Life(e.toList()), t); assertEquals(0, a(Event(1, "x", t + 2, 0), Event(2, "نادي", t, 0, again = true), Event(3, "دواء", t, 0, again = true, every = Event.DAY))); assertEquals(2, a(Event(1, "x", t + 20, 0), Event(2, "y", day("2027-03-01"), 0))); assertEquals("this month's bills", 1, a(Event(1, "فواتير", day("2026-12-27"), 0, again = true, every = Event.MONTH))); assertEquals("these have gone by", 0, a(Event(1, "فواتير", day("2027-01-04"), 0, again = true, every = Event.MONTH)))
+        val t = day("2027-01-05"); fun a(vararg e: Event) = com.imjeex.masar.ui.ahead(Life(e.toList()), t)
+        assertEquals(0, a(Event(1, "x", t + 2, 0), Event(2, "نادي", t, 0, again = true), Event(3, "دواء", t, 0, again = true, every = Event.DAY))); assertEquals(2, a(Event(1, "x", t + 20, 0), Event(2, "y", day("2027-03-01"), 0))); assertEquals("this month's bills", 1, a(Event(1, "فواتير", day("2026-12-27"), 0, again = true, every = Event.MONTH))); assertEquals("these have gone by", 0, a(Event(1, "فواتير", day("2027-01-04"), 0, again = true, every = Event.MONTH)))
     }
     @Test fun badgesAreEarned() { assertTrue(badges(All()).none { it.got }); val a = All(sessions = listOf(Session(1, 1, "x", 60, true))); assertEquals(listOf("أول شمعة"), badges(a).filter { it.got }.map { it.title }) }
     @Test fun theBackupHoldsIt() {
