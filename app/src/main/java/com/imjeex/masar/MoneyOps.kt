@@ -1,5 +1,14 @@
 package com.imjeex.masar
 
+import java.time.LocalDate
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.imjeex.masar.logic.Days
+import com.imjeex.masar.logic.Xlsx
+import android.provider.MediaStore
+import android.os.Environment
+import android.content.ContentValues
+import android.content.ContentUris
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -118,15 +127,28 @@ class MoneyReceiver : BroadcastReceiver() {
 }
 
 // ---------------------------------------------------------------- for Excel
-fun moneyPages(m: Money): List<Page> {
-    fun label(id: Long) = m.months.firstOrNull { it.id == id }?.let { dateOf(it.startedAt).toString() }.orEmpty()
+/** "راتب ديسمبر 2026": the month whose salary it was. */
+fun monthName(x: Month) = "راتب ${Days.salaryMonth(x.nextPay)} ${LocalDate.ofEpochDay(x.nextPay).minusMonths(1).year}"
+/** One month as an Excel file: what came in it and what went out of it, and nothing of another. */
+fun monthPages(m: Money, x: Month): List<Page> {
     fun cat(id: Long) = m.everyCategory.firstOrNull { it.id == id }?.name.orEmpty()
-    val kinds = listOf("فاتورة", "ادخار", "دين")
+    val kinds = listOf("فاتورة", "ادخار", "دين"); val carried = m.carried(x); val extra = m.incomesOf(x).sortedBy { it.at }
     return listOf(
-        Page("المصاريف", listOf("التاريخ", "التصنيف", "البند", "الملاحظة", "المبلغ", "النوع", "شهر الراتب"), m.spends.sortedBy { it.at }.map { listOf(Moment(it.at), cat(it.category), m.everyItem.firstOrNull { i -> i.id == it.item }?.name, it.note.ifBlank { null }, Riyals(it.amount), if (it.amount < 0) "استرجاع" else "مصروف", label(it.month)) }),
-        Page("الالتزامات", listOf("شهر الراتب", "النوع", "الاسم", "المبلغ", "الحالة", "تاريخ الدفع"), m.dues.filter { it.month > 0 }.map { listOf(label(it.month), kinds[it.kind], it.name, Riyals(it.amount), if (it.paid) "مدفوع" else if (it.month == m.month?.id) "ما اندفع" else if (it.kind == Due.GOAL) "ما تم الادخار" else "انتقل للشهر اللي بعده", it.paidAt?.let(::Moment)) }),
-        Page("الدخل", listOf("التاريخ", "المصدر", "المبلغ", "شهر الراتب"), (m.months.map { listOf(Moment(it.startedAt), "الراتب", Riyals(it.salary), label(it.id)) to it.startedAt } + m.incomes.map { listOf(Moment(it.at), it.source.ifBlank { "بدون مصدر" }, Riyals(it.amount), label(it.month)) to it.at }).sortedBy { it.second }.map { it.first }),
-        Page("الشهور", listOf("بداية الشهر", "نهايته", "فائض من قبل", "الدخل", "الفواتير", "الادخار", "الديون", "المصاريف", "الباقي"), m.months.map { listOf(Moment(it.startedAt), it.closedAt?.let(::Moment), Riyals(m.carried(it)), Riyals(m.earned(it)), Riyals(m.held(it, Due.BILL)), Riyals(m.held(it, Due.GOAL)), Riyals(m.held(it, Due.DEBT)), Riyals(m.spent(it)), Riyals(m.free(it))) }),
-        Page("الادخار والديون", listOf("النوع", "الاسم", "المبلغ كامل", "وصلت", "الباقي", "كل شهر"), m.plans.map { listOf(if (it.kind == Due.GOAL) "هدف" else "دين", it.name, Riyals(it.target), Riyals(m.reached(it)), Riyals((it.target - m.reached(it)).coerceAtLeast(0)), Riyals(it.monthly)) }),
+        Page("الملخص", listOf("البند", "المبلغ"), listOfNotNull(listOf("الراتب", Riyals(x.salary)), listOf("الدخل الإضافي", Riyals(extra.sumOf { it.amount })), if (carried != 0L) listOf("فائض من ${m.before(x)?.let(::monthName) ?: "الشهر اللي قبله"}", Riyals(carried)) else null,
+            listOf("الفواتير", Riyals(-m.held(x, Due.BILL))), listOf("الادخار", Riyals(-m.held(x, Due.GOAL))), listOf("أقساط الديون", Riyals(-m.held(x, Due.DEBT))), listOf("المصاريف", Riyals(-m.spent(x))), listOf("الباقي", Riyals(m.free(x))),
+            listOf("بداية الشهر", Moment(x.startedAt)), listOf("نهايته", x.closedAt?.let(::Moment) ?: "للحين مفتوح"))),
+        Page("الدخل", listOf("التاريخ", "المصدر", "المبلغ"), listOf(listOf(Moment(x.startedAt), "الراتب", Riyals(x.salary))) + extra.map { listOf(Moment(it.at), it.source.ifBlank { "دخل إضافي" }, Riyals(it.amount)) }),
+        Page("المصاريف", listOf("التاريخ", "التصنيف", "البند", "الملاحظة", "المبلغ", "النوع"), m.spendsOf(x).sortedBy { it.at }.map { listOf(Moment(it.at), cat(it.category), m.everyItem.firstOrNull { i -> i.id == it.item }?.name, it.note.ifBlank { null }, Riyals(it.amount), if (it.amount < 0) "استرجاع" else "مصروف") }),
+        Page("الالتزامات", listOf("النوع", "الاسم", "المبلغ", "الحالة", "تاريخ الدفع"), m.duesOf(x).map { listOf(kinds[it.kind], it.name, Riyals(it.amount), if (it.paid) "مدفوع" else if (x.closedAt == null) "ما اندفع" else if (it.kind == Due.GOAL) "ما تم الادخار" else "انتقل للشهر اللي بعده", it.paidAt?.let(::Moment)) }),
     )
 }
+/** Puts the files into the phone's own downloads, where he finds them without looking for a place first. One that is there already is written anew. */
+suspend fun App.exportMonths(ids: List<Long>): Boolean = withContext(Dispatchers.IO) { runCatching {
+    val m = moneyNow(); val where = "${Environment.DIRECTORY_DOWNLOADS}/مسار/"; val all = MediaStore.Downloads.EXTERNAL_CONTENT_URI; val used = HashSet<String>()
+    m.months.filter { it.id in ids }.forEach { x ->
+        val name = generateSequence(1) { it + 1 }.map { monthName(x) + (if (it > 1) " ($it)" else "") + ".xlsx" }.first(used::add)
+        val old = contentResolver.query(all, arrayOf(MediaStore.MediaColumns._ID), "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?", arrayOf(name, where), null)?.use { if (it.moveToFirst()) ContentUris.withAppendedId(all, it.getLong(0)) else null }
+        val to = old ?: contentResolver.insert(all, ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); put(MediaStore.MediaColumns.RELATIVE_PATH, where) })!!
+        contentResolver.openOutputStream(to, "wt")!!.use { it.write(Xlsx.write(monthPages(m, x))) }
+    }
+}.onFailure { android.util.Log.w("masar", "export", it) }.isSuccess }

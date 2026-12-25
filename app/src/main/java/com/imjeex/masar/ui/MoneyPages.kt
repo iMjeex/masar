@@ -33,6 +33,7 @@ import com.imjeex.masar.R
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
+import kotlinx.coroutines.launch
 
 /** A page of the money part: a way back, a title, and its list. */
 @Composable
@@ -155,13 +156,13 @@ fun IncomesPage(b: Money, mo: Month, app: App, back: () -> Unit, say: Say, open:
     Page("incomes", "دخلك", "${money(b.income(mo))} ريال هالشهر", back) {
         item { Card(Modifier.fillMaxWidth()) { SettingRow(Icons.Banknote, "الراتب", "نزل ${Days.date(mo.startedAt)}", money(mo.salary), Modifier.testTag("edit_month")) { open(MoneySheet.EditMonth) } } }
         if (b.carried(mo) > 0) item { Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().testTag("carried"), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(Icons.Wallet, null, Modifier.size(22.dp), tint = c.tertiary); Column(Modifier.weight(1f)) { Text("فائض راتب ${b.before(mo)?.let { Days.salaryMonth(it.nextPay) }.orEmpty()}", style = t.titleMedium); Text("انتقل معك من الشهر اللي قبله", style = t.bodySmall, color = c.onSurfaceVariant) }; Text(money(b.carried(mo)), style = t.titleSmall, color = c.onSurfaceVariant); Spacer(Modifier.width(18.dp)) } } }
-        item { QuietButton("أضف مبلغ", Modifier.fillMaxWidth().testTag("add_income"), Icons.Plus) { open(MoneySheet.Extra) } }
+        item { QuietButton("مصدر دخل إضافي", Modifier.fillMaxWidth().testTag("add_income"), Icons.Plus) { open(MoneySheet.Extra) } }
         items(by, { it.key }) { (n, l) -> Card(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { val before = l.filter { it.month != mo.id }.sumOf { it.amount }; Text(n, style = t.titleMedium); Text("هالشهر" + if (before > 0) "، ومن قبل ${money(before)}" else "", style = t.bodySmall, color = c.onSurfaceVariant) }; Text(money(l.filter { it.month == mo.id }.sumOf { it.amount }), style = number, color = c.secondary); Spacer(Modifier.width(32.dp)) }
             l.sortedByDescending { it.at }.forEach { i -> Row(verticalAlignment = Alignment.CenterVertically) { Text(Days.date(i.at), Modifier.weight(1f), style = t.bodyMedium, color = c.onSurfaceVariant); Text(money(i.amount), style = t.titleSmall)
                 if (i.month == mo.id) Box(Modifier.width(32.dp).height(48.dp), Alignment.Center) { IconButton({ app.dropIncome(i); say("انشالت ${money(i.amount)} من دخلك", "تراجع") { app.addIncome(i.amount, i.source) } }, Modifier.requiredSize(48.dp).offset(x = 7.dp).testTag("drop_income")) { Icon(Icons.Trash2, "شيل ${money(i.amount)}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } } else Spacer(Modifier.width(32.dp)) } }
         } }
-        if (by.isEmpty()) item { Text("المبالغ اللي تجيك غير الراتب (أرباح، بيع، هدية) تنضاف هنا مع مصدرها، وتدخل في «آمن للصرف».", style = t.bodyLarge, color = c.onSurfaceVariant) }
+        if (by.isEmpty()) item { Text("أي دخل غير الراتب، مثل أرباح الأسهم أو بيع سيارة، تضيفه من هنا، ويدخل في «آمن للصرف».", style = t.bodyLarge, color = c.onSurfaceVariant) }
     }
 }
 
@@ -169,7 +170,7 @@ fun IncomesPage(b: Money, mo: Month, app: App, back: () -> Unit, say: Say, open:
 fun MonthsPage(b: Money, back: () -> Unit) {
     val l = b.months.filter { it.closedAt != null }.reversed()
     Page("months", "الشهور اللي فاتت", if (l.isEmpty()) null else monthsCount(l.size), back) {
-        if (l.isEmpty()) item { Text("أول ما ينزل راتبك الجاي وتسجّله، ينحفظ شهرك هذا هنا بملخصه.", style = t.bodyLarge, color = c.onSurfaceVariant) }
+        if (l.isEmpty()) item { Text("أول ما ينزل راتبك الجاي وتسجّله، ينحفظ شهرك هذا هنا لحاله بكل تفاصيله.", style = t.bodyLarge, color = c.onSurfaceVariant) }
         items(l, { it.id }) { x -> Card(Modifier.fillMaxWidth().testTag("month")) {
             CardTitle("راتب ${Days.salaryMonth(x.nextPay)}"); Text("من ${Days.date(x.startedAt)} لين ${Days.date(x.closedAt!!)}", style = t.bodySmall, color = c.onSurfaceVariant); val rest = b.free(x)
             @Composable fun line(a: String, h: Long, strong: Boolean = false) = Row(Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(a, Modifier.weight(1f), style = if (strong) t.titleSmall else t.bodyMedium, color = if (strong) c.onSurface else c.onSurfaceVariant); Text(money(h), style = t.titleSmall) }
@@ -179,5 +180,21 @@ fun MonthsPage(b: Money, back: () -> Unit) {
             drains.forEach { d -> Row(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("month_${d.name}"), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Round(d.category.icon, d.category.color, 32); Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Row { Text(d.name, Modifier.weight(1f), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${money(d.amount)}، ${percent(d.amount, all)}", style = t.titleSmall) }; Bar(d.amount.toFloat() / all, color = moneyColor(d.category.color)) } } }
             drains.firstOrNull { !it.category.rare }?.let { Note("أكثر شي: ${it.name} ${money(it.amount)}" + (b.parts(x, it.category).firstOrNull()?.takeIf { p -> p.first != "بدون بند" }?.let { p -> "، وأكثرها ${p.first}" } ?: ""), Icons.Coins, it.category.color, Modifier.padding(top = 10.dp)) }
         } }
+    }
+}
+
+/** The months he wants as Excel files, each one a file of its own. They stay kept in the app whether he takes them out or not. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ExportSheet(b: Money, app: App, close: () -> Unit, say: Say) = Sheet(close, "export_sheet", "صدّر لإكسل", guard = false) {
+    val l = b.months.reversed(); val on = remember { mutableStateListOf<Long>() }; var going by remember { mutableStateOf(false) }; val scope = rememberCoroutineScope()
+    Text("شهورك محفوظة في التطبيق. اختر اللي تحتاجه، وكل شهر ينزل بملف لحاله.", style = t.bodyMedium, color = c.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (l.size > 1) Chip("كلها", on.size == l.size, Modifier.testTag("export_all")) { val all = on.size == l.size; on.clear(); if (!all) on.addAll(l.map { it.id }) }
+        l.forEach { x -> Chip(monthName(x) + if (x.closedAt == null) "، مفتوح" else "", x.id in on, Modifier.testTag("export_${x.id}")) { if (!on.remove(x.id)) on.add(x.id) } }
+    }
+    MainButton(if (on.isEmpty()) "اختر شهر" else "صدّر ${monthsCount(on.size)}", Modifier.fillMaxWidth().testTag("export_go"), Icons.FileSpreadsheet, enabled = on.isNotEmpty() && !going) {
+        going = true
+        scope.launch { val n = on.size; val ok = app.exportMonths(on.toList()); going = false; if (ok) close(); say(if (ok) (if (n == 1) "انحفظ الملف" else "انحفظت الملفات") + " في التنزيلات، مجلد «مسار»" else "ما قدرت أحفظ الملفات. جرّب مرة ثانية", null) {} }
     }
 }

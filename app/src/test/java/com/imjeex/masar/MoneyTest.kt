@@ -120,5 +120,5 @@ class MoneyTest {
         val b = BackupData(emptyList(), emptyList(), emptyList(), emptyList(), Prefs(true, payday = 25).rows(), full()); val text = Backup.write(b); val r = Backup.read(text)!!; assertEquals(b.money, r.money); assertEquals(25, Prefs.of(r.settings).payday)
         val old = JSONObject(text).apply { remove("money"); put("version", 1) }.toString(); assertEquals("a file from the first stage", Money(), Backup.read(old)!!.money); assertNull(Backup.read(JSONObject(text).put("version", 6).toString()))
     }
-    @Test fun theExcelFile() { val f = File("build/shots").apply { mkdirs() }; File(f, "money.xlsx").writeBytes(Xlsx.write(moneyPages(full()))) }
+    @Test fun theExcelFile() { val f = File("build/shots").apply { mkdirs() }; File(f, "money.xlsx").writeBytes(Xlsx.write(full().let { monthPages(it, it.months.last()) })) }
 }

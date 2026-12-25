@@ -12,7 +12,7 @@ import java.time.LocalDate
 
 /** Something in his week. [day]: the calendar's day. [minute]: when it begins, or -1 when it only belongs to a [part] of the day.
  *  [again]: it comes back, until [until] when that is not 0; how, says [every]. [sound]: the address of its tone, "" for the phone's own. [loud]: it is heard in the quiet hours too.
- *  [date]: the day of the month it was made for, when [day] is another one: what belongs to the 31st and was changed in February is still for the 31st. [link]: the one it goes on from, when he gave that another time or day. */
+ *  [date]: the day of the month it was made for, when [day] is another one: what belongs to the 31st and was changed in February is still for the 31st; of a weekly one, its weekdays as bits from Sunday on, when they are more than the one of [day]. [link]: the one it goes on from, when he gave that another time or day. */
 @Entity(tableName = "event")
 data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val part: Int, val minute: Int = -1, @ColumnInfo(name = "weekly") val again: Boolean = false, val color: Int = 0, val until: Long = 0,
     @ColumnInfo(defaultValue = "0") val every: Int = WEEK, @ColumnInfo(defaultValue = "") val sound: String = "", @ColumnInfo(defaultValue = "0") val loud: Boolean = false, @ColumnInfo(defaultValue = "0") val date: Int = 0, @ColumnInfo(defaultValue = "0") val link: Long = 0) {
@@ -20,9 +20,11 @@ data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val
         DAY -> true
         // the 31st falls on the last day of a shorter month
         MONTH -> LocalDate.ofEpochDay(d).let { it.dayOfMonth == minOf(anchor, it.lengthOfMonth()) }
-        else -> (d - day) % 7 == 0L
+        else -> days and bitOf(d) != 0
     }
     val anchor get() = if (date > 0) date else LocalDate.ofEpochDay(day).dayOfMonth
+    /** The weekdays of a weekly one, as bits. */
+    val days get() = if (again && every == WEEK && date > 0) date else bitOf(day)
     /** The first time it comes after [d]. */
     fun after(d: Long): Long? = maxOf(d + 1, day).let { from -> (from..from + 31).firstOrNull { on(it) } }
     /** For putting a day in order: what has no time stands at the head of its part. */
@@ -122,6 +124,8 @@ data class Life(
     }
 }
 
+/** The bit of a day among the seven, Sunday the first. */
+fun bitOf(day: Long): Int = 1 shl Math.floorMod(day - 3, 7L).toInt()
 /** The Sunday a day's week began on. */
 fun weekOf(day: Long): Long = day - Math.floorMod(day - 3, 7L)     // 1970-01-04 was a Sunday
 fun eventMs(day: Long, minute: Int): Long = LocalDate.ofEpochDay(day).atStartOfDay(Clock.zone).plusMinutes(minute.toLong()).toInstant().toEpochMilli()

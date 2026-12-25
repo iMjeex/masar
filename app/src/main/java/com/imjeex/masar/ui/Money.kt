@@ -1,8 +1,6 @@
 package com.imjeex.masar.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
@@ -33,7 +31,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -50,11 +47,7 @@ import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
 import com.imjeex.masar.logic.Quick
 import com.imjeex.masar.logic.QuickAdd
-import com.imjeex.masar.logic.Xlsx
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 typealias Say = (String, String?, () -> Unit) -> Unit
 
@@ -87,6 +80,7 @@ sealed interface MoneySheet {
     data object Salary : MoneySheet
     data object EditMonth : MoneySheet
     data object Extra : MoneySheet
+    data object Export : MoneySheet
     data class Bill(val d: Due?) : MoneySheet
     data class EditPlan(val p: Plan?, val kind: Int) : MoneySheet
     data class More(val p: Plan) : MoneySheet
@@ -124,6 +118,7 @@ fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: 
         }
         MoneySheet.EditMonth -> mo?.let { MonthSheet(all, it, m, app, { page.value = "home"; close() }, close) }
         MoneySheet.Extra -> ExtraSheet(app, close, say)
+        MoneySheet.Export -> ExportSheet(b, app, close, say)
         is MoneySheet.Bill -> mo?.let { BillSheet(s.d, it, m, app, close) }
         is MoneySheet.EditPlan -> mo?.let { PlanSheet(b, s.p, s.kind, it, m, app, close) }
         is MoneySheet.More -> mo?.let { MoreSheet(b, s.p, it, app, close, say) }
@@ -147,6 +142,7 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
         if (soon) Card(Modifier.fillMaxWidth()) { CardTitle("نزل راتبك؟"); Text("سجّله ويبدأ شهرك الجديد.", style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("نزل الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("salary_late"), Icons.Banknote) { open(MoneySheet.Salary) } }
         Safe(b, mo, left, late, go)
         QuickCard(b, mo, m.today, all.prefs.dayStart, app, say, open)
+        QuietButton("مصدر دخل إضافي", Modifier.fillMaxWidth().testTag("extra_income"), Icons.Plus) { open(MoneySheet.Extra) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             DailyCard(b.daily(mo, m.today, all.prefs.dayStart, all.prefs.budget * 100), Modifier.weight(1f).fillMaxHeight())
             Card(Modifier.weight(1f).fillMaxHeight(), pad = 14) {
@@ -164,7 +160,7 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             val debts = b.plansOf(Due.DEBT); val owe = debts.sumOf { (it.target - b.reached(it)).coerceAtLeast(0) }; val more = b.incomesOf(mo).sumOf { it.amount }
             Tile("الديون", if (debts.isEmpty()) "ما عليك شي مسجل" else if (owe == 0L) "سددتها كلها" else "باقي ${money(owe)}", chain(if (owe == 0L) 1f else debts.sumOf { b.reached(it).coerceAtMost(it.target) }.toFloat() / debts.sumOf { it.target }), Modifier.weight(1f).testTag("go_debts")) { go("debts") }
-            Tile("دخلك", if (more == 0L) if (b.carried(mo) > 0) "معه فائض ${money(b.carried(mo))}" else "الراتب، وأي مبلغ غيره" else "جاك زيادة\u00A0${money(more)}", null, Modifier.weight(1f).testTag("go_incomes")) { go("incomes") }
+            Tile("دخلك", if (more == 0L) if (b.carried(mo) > 0) "معه فائض ${money(b.carried(mo))}" else "الراتب والدخل الإضافي" else "جاك زيادة\u00A0${money(more)}", null, Modifier.weight(1f).testTag("go_incomes")) { go("incomes") }
         }
         Card(Modifier.fillMaxWidth(), pad = 0) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) { CardTitle("المصاريف", Modifier.weight(1f)); TextButton({ go("spends") }, Modifier.defaultMinSize(minWidth = 1.dp).testTag("go_spends")) { Text("كلها", style = t.titleSmall, color = c.tertiary) } }
@@ -173,13 +169,9 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
         }
         Where(b, mo, m, all.prefs.dayStart)
         Card(Modifier.fillMaxWidth()) {
-            val ctx = LocalContext.current; val scope = rememberCoroutineScope()
-            val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { uri ->
-                if (uri != null) scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { val x = Xlsx.write(moneyPages(app.moneyNow())); ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(x) } }.isSuccess }; say(if (ok) "انحفظ ملف الإكسل" else "ما قدرت أحفظ الملف. جرّب مكان ثاني", null) {} }
-            }
             if (!soon) SettingRow(Icons.Banknote, "نزل الراتب", "يقفل الشهر ويبدأ الجديد", null, Modifier.testTag("salary")) { open(MoneySheet.Salary) }
             SettingRow(Icons.CalendarDays, "الشهور اللي فاتت", null, b.months.count { it.closedAt != null }.let { if (it == 0) "للحين ما فيه" else monthsCount(it) }, Modifier.testTag("go_months")) { go("months") }
-            SettingRow(Icons.FileSpreadsheet, "صدّر لإكسل", "كل شهورك ومصاريفك في ملف واحد", null, Modifier.testTag("export")) { runCatching { save.launch("masar-money-${Days.stamp(Clock.now())}.xlsx") }.onFailure { say("ما لقيت مدير ملفات في الجوال", null) {} } }
+            SettingRow(Icons.FileSpreadsheet, "صدّر لإكسل", "شهر أو أكثر، وكل شهر بملف لحاله", null, Modifier.testTag("export")) { open(MoneySheet.Export) }
         }
     }
 }

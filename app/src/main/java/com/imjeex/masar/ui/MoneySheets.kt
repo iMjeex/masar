@@ -55,10 +55,10 @@ fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
         if (first) Text(if (rest) (if (all.prefs.salary > 0) "راتبك ${money(all.prefs.salary * 100)} محفوظ. " else "") + "وقته قرّب، فنبدأ باللي بقي معك. ولما ينزل سجّله من «نزل الراتب»." else "لو صرفت منه، اكتب اللي باقي معك الحين.", style = t.bodyMedium, color = c.onSurfaceVariant)
         PayDays(calendar, calendar, all.prefs.payday, next) { next = it }
         sums.indices.forEach { i -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MoneyField(sums[i], { sums[i] = it }, "المبلغ", "extra_$i", Modifier.weight(1f)); Field(names[i], { names[i] = it.cut(30) }, "المصدر", "extra_name_$i", Modifier.weight(1f))
+            MoneyField(sums[i], { sums[i] = it }, "دخل إضافي، كم؟", "extra_$i", Modifier.weight(1f))
             IconButton({ sums.removeAt(i); names.removeAt(i) }) { Icon(Icons.X, "شيل هالمبلغ", Modifier.size(18.dp), tint = c.onSurfaceVariant) }
-        } }
-        QuietButton("جاك مبلغ غير الراتب؟", Modifier.fillMaxWidth().testTag("extra_add"), Icons.Plus) { sums.add(""); names.add("") }
+        }; Source(names[i], "extra_name_$i") { names[i] = it } }
+        QuietButton("مصدر دخل إضافي", Modifier.fillMaxWidth().testTag("extra_add"), Icons.Plus) { sums.add(""); names.add("") }
         if (sums.any { amount(it) > 0 }) Text("المجموع ${money(amount(salary) + sums.sumOf { amount(it) })} ريال", Modifier.testTag("month_sum"), style = t.titleMedium)
         MainButton("ابدأ الشهر", Modifier.fillMaxWidth().testTag("month_start"), enabled = amount(salary) > 0) { if (!saved) { saved = true; app.startMonth(amount(salary), sums.indices.map { amount(sums[it]) to names[it].trim() }.filter { it.first > 0 }, next); onDone() } }
     }
@@ -74,10 +74,21 @@ fun MonthSheet(all: All, mo: Month, m: Moment, app: App, onUndo: () -> Unit, clo
     if (Days.of(m.now, 0) - began < 7) Remove("تراجع عن هالشهر", "month_undo", "تتراجع عن هالشهر؟", "ينحذف كل اللي سجلته من ${Days.date(mo.startedAt)}: الراتب والمصاريف والفواتير الجديدة." + if (all.money.months.size > 1) " ويرجع شهرك اللي قبله مفتوح مثل ما كان." else "") { app.undoMonth(); onUndo() }
 }
 
+/** Where money beside the salary comes from. */
+private val sources = listOf("أرباح أسهم", "بيع سيارة", "بيع جوال")
+/** One of the ready sources, or one in his own words. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ExtraSheet(app: App, close: () -> Unit, say: Say) = Sheet(close, "extra_sheet", "أضف مبلغ لدخلك") {
+private fun Source(value: String, tag: String, onChange: (String) -> Unit) {
+    Text("من وين؟", style = t.titleSmall, color = c.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { sources.forEachIndexed { i, s -> Chip(s, value == s, Modifier.testTag("${tag}_$i")) { onChange(if (value == s) "" else s) } } }
+    Field(if (value in sources) "" else value, { onChange(it.cut(30)) }, "أو اكتبه بنفسك", tag)
+}
+
+@Composable
+fun ExtraSheet(app: App, close: () -> Unit, say: Say) = Sheet(close, "extra_sheet", "مصدر دخل إضافي") {
     var sum by rememberSaveable { mutableStateOf("") }; var from by rememberSaveable { mutableStateOf("") }; var saved by remember { mutableStateOf(false) }
-    MoneyField(sum, { sum = it }, "كم؟", "income_amount", big = true); Field(from, { from = it.cut(30) }, "من وين؟ مثل: أرباح أسهم، بعت شي", "income_from")
+    MoneyField(sum, { sum = it }, "كم؟", "income_amount", big = true); Source(from, "income_from") { from = it }
     MainButton("أضفه", Modifier.fillMaxWidth().testTag("income_save"), enabled = amount(sum) > 0) { if (!saved) { saved = true; app.addIncome(amount(sum), from.trim()); say("انضاف ${money(amount(sum))} لدخلك", null) {}; close() } }
 }
 
