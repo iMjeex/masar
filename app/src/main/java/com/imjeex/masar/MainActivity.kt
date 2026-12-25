@@ -117,7 +117,8 @@ class MainActivity : ComponentActivity() {
             feel.performHapticFeedback(HapticFeedbackType.Confirm); kotlinx.coroutines.withTimeoutOrNull(2000) { app.all.first { it.prefs.run == null && x in it.sessions } }; val a = app.all.value; val here = Days.of(com.imjeex.masar.logic.Clock.now(), a.prefs.dayStart); val lit = a.times(here)
             say(if (x.day < here) "ضوّيت شمعة ${x.field}، وانحسبت ليوم ${Days.weekday(x.day)}" else if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "ضوّيت شمعة ${x.field}", null) {}
         } } }
-        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.then(if (reading) Modifier.navigationBarsPadding().padding(bottom = 248.dp) else Modifier).padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
+        val message: @Composable (Modifier) -> Unit = { m -> SnackbarHost(bar, m.padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } }
+        Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { if (!reading) message(Modifier) },
             bottomBar = { if (!reading) Tabs(tab) { if (it == Tab.BOOKS && tab == it) books.home(); if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; if (left || fromToday) { mine.value = "home"; left = false }; fromToday = false; tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).then(if (reading) Modifier else Modifier.imePadding()), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
@@ -129,6 +130,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // over a book it stands under the bar on top: the reader's buttons and the finger that turns pages are below
+        if (reading) message(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp))
         Celebration(all, app)
     }
 

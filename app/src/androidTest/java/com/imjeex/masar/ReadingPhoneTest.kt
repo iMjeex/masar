@@ -55,7 +55,7 @@ class ReadingPhoneTest {
             tap("chapters"); see("chapters_sheet"); rest(1200); shot("22_chapters"); ui.pressBack(); rest(600); tap("read"); see("text_pager"); see("page_label"); rest(900); shot("23_reader"); assertEquals(Book.READING, book(b.id).state)
             repeat(3) { rule.onNodeWithTag("text_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; rest(700) }; until("its place") { book(b.id).page > 1 }
             // the marker: a finger over a line, and the line is highlighted
-            tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; ui.swipe(w * 3 / 4, y, w / 4, y, 40); until("a highlight") { runBlocking { lib.dao.highlightList() }.isNotEmpty() }; tap("marker_done"); rest(700); shot("24_marked")
+            tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; ui.swipe(w * 9 / 10, y, w / 4, y, 40); until("a highlight") { runBlocking { lib.dao.highlightList() }.isNotEmpty() }; tap("marker_done"); rest(700); shot("24_marked")
             // a long press opens the phone's own menu, with the nail in it
             ui.swipe(w / 2, y + 260, w / 2, y + 260, 150); rest(1500); shot("25_menu"); val m = ui.wait(Until.findObject(By.textContains("مسمار هنا")), 5000); assertNotNull("the menu", m); m.click(); until("the nail") { book(b.id).nail != null }
             tap("to_pdf"); see("pdf_page_${book(b.id).lastPage}"); rest(1200); shot("26_original"); tap("to_text"); see("text_pager")
