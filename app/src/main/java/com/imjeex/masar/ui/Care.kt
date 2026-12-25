@@ -36,7 +36,11 @@ import com.imjeex.masar.*
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -49,27 +53,65 @@ fun CarePage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) = Column
     PageTitle("النوم والتنفس", null, back); SleepCards(all, m, app, say); Breath()
 }
 
-/** A circle to breathe with: four seconds in, six out. */
+/** What to do with the air, and how full the circle is after it. */
+private enum class Air(val word: String, val full: Float) { IN("شهيق", 1f), OUT("زفير", 0f), EMPTY("احبس", 0f), DEEP("شهيق عميق", 1f), HELD("احبس", 1f), LET("زفير", 0f) }
+private const val DEEP_BREATHS = 30
+private const val HOLD_FULL = 15
+
+/** A circle to breathe with, and in it the seconds that are left: four in and six out, or as Wim Hof does it, thirty deep breaths, a hold without air for as long as is easy, and one of fifteen seconds with it. */
 @Composable
 private fun Breath() = Card(Modifier.fillMaxWidth()) {
-    var minutes by rememberSaveable { mutableIntStateOf(1) }; var going by remember { mutableStateOf(false) }; var ended by remember { mutableStateOf(false) }; var second by remember { mutableIntStateOf(0) }; val size = remember { Animatable(0f) }; val feel = LocalHapticFeedback.current; val view = LocalView.current
-    val inward = second % (BREATH_IN + BREATH_OUT) < BREATH_IN; val left = minutes * 60 - second
+    var hof by rememberSaveable { mutableStateOf(false) }; var minutes by rememberSaveable { mutableIntStateOf(1) }; var pace by rememberSaveable { mutableIntStateOf(2) }; var rounds by rememberSaveable { mutableIntStateOf(3) }
+    var going by remember { mutableStateOf(false) }; var ended by remember { mutableStateOf(false) }; var air by remember { mutableStateOf(Air.IN) }; var left by remember { mutableIntStateOf(0) }; var spent by remember { mutableIntStateOf(0) }; var breath by remember { mutableIntStateOf(1) }; var round by remember { mutableIntStateOf(1) }; var need by remember { mutableStateOf(false) }
+    val size = remember { Animatable(0f) }; val ring = remember { Animatable(0f) }; val feel = LocalHapticFeedback.current; val view = LocalView.current
+    suspend fun take(a: Air, seconds: Int) = coroutineScope {
+        air = a; left = seconds; feel.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        launch { size.animateTo(a.full, tween(seconds * 1000, easing = EaseInOutSine)) }; launch { ring.snapTo(1f); ring.animateTo(0f, tween(seconds * 1000, easing = LinearEasing)) }
+        repeat(seconds) { left = seconds - it; delay(1000); spent++ }
+    }
     DisposableEffect(going) { view.keepScreenOn = going; onDispose { view.keepScreenOn = false } }
-    LaunchedEffect(going) { if (going) { second = 0; while (second < minutes * 60) { delay(1000); second++ }; feel.performHapticFeedback(HapticFeedbackType.Confirm); going = false; ended = true } }
-    LaunchedEffect(going, inward) { if (going) { feel.performHapticFeedback(HapticFeedbackType.SegmentTick); if (inward) size.animateTo(1f, tween(BREATH_IN * 1000, easing = EaseInOutSine)) else size.animateTo(0f, tween(BREATH_OUT * 1000, easing = EaseInOutSine)) } else size.animateTo(0f, tween(700)) }
-    CardTitle("تنفّس معي"); Text("شهيق $BREATH_IN ثواني، وزفير $BREATH_OUT", style = t.bodyMedium, color = c.onSurfaceVariant)
+    LaunchedEffect(going) {
+        if (!going) { launch { ring.snapTo(0f) }; size.animateTo(0f, tween(700)); return@LaunchedEffect }
+        spent = 0
+        if (!hof) repeat(minutes * 60 / (BREATH_IN + BREATH_OUT)) { take(Air.IN, BREATH_IN); take(Air.OUT, BREATH_OUT) }
+        else repeat(rounds) { r ->
+            round = r + 1; repeat(DEEP_BREATHS) { breath = it + 1; take(Air.IN, pace); take(Air.OUT, pace) }
+            // how long is his to say: the seconds go up, and nothing hurries him
+            air = Air.EMPTY; left = 0; need = false; feel.performHapticFeedback(HapticFeedbackType.LongPress); while (withTimeoutOrNull(1000) { snapshotFlow { need }.first { it } } == null) left++
+            take(Air.DEEP, 3); take(Air.HELD, HOLD_FULL); take(Air.LET, pace)
+        }
+        feel.performHapticFeedback(HapticFeedbackType.Confirm); going = false; ended = true
+    }
+    CardTitle("تنفّس معي")
+    if (!going) FlowRow(Modifier.padding(top = 8.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { Chip("هادي", !hof, Modifier.testTag("breath_calm")) { hof = false; ended = false }; Chip("ويم هوف", hof, Modifier.testTag("breath_hof")) { hof = true; ended = false } }
+    Text(if (!hof) "شهيق $BREATH_IN ثواني، وزفير $BREATH_OUT" else if (!going) "$DEEP_BREATHS نفس عميق، ثم تحبس بعد الزفير لين تحتاج هوا، ثم شهيق تحبسه $HOLD_FULL ثانية." else "الجولة $round من $rounds", style = t.bodyMedium, color = c.onSurfaceVariant)
     Box(Modifier.fillMaxWidth().height(232.dp), Alignment.Center) {
-        val a = c.tertiary; val b = c.primary
+        val a = c.tertiary; val b = c.primary; val track = c.secondary
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = "دائرة التنفس" }) {
-            val r = 48.dp.toPx() + 30.dp.toPx() * size.value
+            val r = 56.dp.toPx() + 22.dp.toPx() * size.value
             for (i in 3 downTo 1) drawCircle(a.copy(alpha = .10f), r * (1 + .16f * i * (.4f + .6f * size.value)))
             drawCircle(Brush.radialGradient(listOf(b.copy(alpha = .85f), a.copy(alpha = .75f)), center, r), r)
+            // what is left of this breath runs out around it
+            if (ring.value > 0f) drawArc(track, -90f, 360f * ring.value, false, Offset(center.x - r, center.y - r), Size(r * 2, r * 2), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
         }
-        Text(if (!going) (if (ended) "أحسنت" else "جاهز؟") else if (inward) "شهيق" else "زفير", Modifier.testTag("breath"), style = t.headlineMedium, color = if (dark) Color(0xFF16210F) else Color(0xFF2C1F12))
+        val ink = if (dark) Color(0xFF16210F) else Color(0xFF2C1F12)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (!going) (if (ended) "أحسنت" else "جاهز؟") else air.word, Modifier.testTag("breath"), style = if (going) t.titleLarge else t.headlineMedium, color = ink)
+            if (going) Text("$left", Modifier.testTag("breath_left"), style = t.headlineLarge, color = ink)
+        }
     }
-    if (going) { Text("باقي ${Days.span(left)}", Modifier.fillMaxWidth(), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); QuietButton("وقّف", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_stop")) { going = false } }
-    else {
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) { listOf(1, 3, 5).forEach { n -> Chip(minutes(n), minutes == n, Modifier.testTag("breath_$n")) { minutes = n } } }
+    if (going) {
+        Text(if (!hof) "باقي ${Days.span(minutes * 60 - spent)}" else when (air) { Air.IN, Air.OUT -> "النفس $breath من $DEEP_BREATHS"; Air.EMPTY -> "على راحتك، ولا تضغط على نفسك"; else -> "باقي حبسة $HOLD_FULL ثانية وتكمل الجولة" }, Modifier.fillMaxWidth().testTag("breath_says"), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (air == Air.EMPTY) MainButton("باخذ نفس", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_need")) { need = true }
+        QuietButton("وقّف", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_stop")) { going = false }
+    } else {
+        @Composable fun choice(all: List<Pair<Int, String>>, now: Int, tag: String, pick: (Int) -> Unit) = FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) { all.forEach { (n, s) -> Chip(s, now == n, Modifier.testTag("$tag$n")) { pick(n) } } }
+        if (!hof) choice(listOf(1, 3, 5).map { it to minutes(it) }, minutes, "breath_") { minutes = it }
+        else {
+            Text("كل شهيق وكل زفير", Modifier.fillMaxWidth().padding(bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(2 to "ثانيتين", 3 to "3 ثواني"), pace, "pace_") { pace = it }
+            Text("كم جولة؟", Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(1 to "جولة", 2 to "جولتين", 3 to "3 جولات"), rounds, "round_") { rounds = it }
+            Text("اجلس أو انسدح في مكان آمن. لا تسويه أبداً في الموية أو قريب منها، ولا وأنت تسوق، لأنه ممكن يسبب دوخة أو إغماء. إذا دخت، وقّف وتنفّس عادي. وما يناسب اللي عنده صرع، واللي عنده مشكلة في القلب أو أي حالة صحية يسأل دكتوره أول.", Modifier.fillMaxWidth().padding(top = 12.dp).clip(MaterialTheme.shapes.medium).background(c.errorContainer).padding(12.dp).testTag("breath_warn"), style = t.bodySmall, color = c.onErrorContainer)
+        }
         MainButton("ابدأ", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_go"), Icons.Play) { ended = false; going = true }
     }
 }

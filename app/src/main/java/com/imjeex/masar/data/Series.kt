@@ -11,6 +11,7 @@ fun Life.series(e: Event) = events.filter { it.first == e.first }.let { l -> Ser
 private fun ended(e: Event, last: Long) = if (e.until in 1..last) e else e.copy(until = last)
 /** A weekly one changes with its whole week, a monthly one with its month. */
 private fun span(day: Long, every: Int) = when (every) { Event.DAY -> day; Event.WEEK -> weekOf(day); else -> LocalDate.ofEpochDay(day).withDayOfMonth(1).toEpochDay() }
+private fun spanEnd(day: Long, every: Int) = when (every) { Event.DAY -> day; Event.WEEK -> weekOf(day) + 6; else -> LocalDate.ofEpochDay(day).let { it.withDayOfMonth(it.lengthOfMonth()).toEpochDay() } }
 /** Which day of the month it is for, when it is not the day it now begins on: that is kept as long as he leaves the day alone. */
 fun dateOf(e: Event?, seen: Long, day: Long, every: Int): Int = if (e != null && e.again && e.every == Event.MONTH && every == Event.MONTH && day == seen) e.anchor else 0
 
@@ -44,8 +45,10 @@ fun Series.changed(e: Event, seen: Long, new: Event, today: Long, carried: Boole
     }
     val kept = (events - gone.toSet()).mapNotNull { p -> if (p in rest) like(p) else if (p.day > last) null else if (!p.again) p else ended(if (open && p.id == base.id) p.copy(until = 0) else p, last) }
     val then = rest.firstOrNull { it.again }?.day ?: 0; val stays = kept.any { it.id == base.id }
+    // one that ends goes on ending in the same week or month, whatever its day there
+    val end = if (!kind || base.until == 0L) base.until else spanEnd((base.until downTo base.day).first { base.on(it) }, base.every).let { if (then > new.day) minOf(it, then - 1) else it }
     val now = new.copy(id = if (stays) Ids.next() else base.id, link = if (stays) e.first else base.link, date = if (new.again) dateOf(e, seen, new.day, new.every) else 0,
-        until = if (!new.again || open) 0 else if (then > new.day && base.until < new.day) then - 1 else if (base.until == 0L || !own && new.day > base.until) 0 else maxOf(base.until, new.day))
+        until = if (!new.again || open) 0 else if (then > new.day && base.until < new.day) then - 1 else if (base.until == 0L || !own && new.day > base.until) 0 else maxOf(end, new.day))
     // what he has ticked goes along: to the same day, or to the new day of its week or month
     fun to(p: Event, d: Long): Long? = (if (p.id == e.id && d == seen && (near || new.day <= seen)) new.day else if (!p.again || !now.again || p.every != now.every || now.every == Event.DAY) d else span(d, now.every).let { s -> (s..s + 30).firstOrNull { now.on(it) && span(it, now.every) == s } })?.takeIf { now.on(it) }
     val ticks = done.mapNotNull { t -> val k = kept.firstOrNull { it.id == t.event }; if (k != null && k.on(t.day)) t else events.first { it.id == t.event }.takeIf { it !in gone && it.on(t.day) }?.let { p -> to(p, t.day) }?.let { EventDone(now.id, it) } }.toSet()
