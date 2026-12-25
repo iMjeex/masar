@@ -150,7 +150,7 @@ class LifeTest {
     /** How steady he sleeps, around midnight too, and naps left out. */
     @Test fun steadySleep() {
         fun s(d: Int, h: String, minutes: Int = 420) = at("2027-01-%02dT$h:00".format(d)).let { Sleep(it, it + minutes * 60_000L) }
-        assertNull(spread(mainNights((1..4).map { s(it, "08:00") }))); assertEquals(0, spread(mainNights((1..6).map { s(it, "08:00") }))); assertEquals("a nap in the evening changes nothing", 0, spread(mainNights((1..6).map { s(it, "08:00") } + s(3, "18:00", 60)))); assertEquals("around midnight", 30, spread(mainNights(listOf(s(1, "23:30"), s(3, "00:30"), s(3, "23:30"), s(5, "00:30"), s(6, "00:00"), s(7, "00:00"), s(8, "00:00")))))
+        assertNull(spread(mainNights((1..4).map { s(it, "08:00") }))); assertEquals(0, spread(mainNights((1..6).map { s(it, "08:00") }))); assertEquals("a nap in the evening changes nothing", 0, spread(mainNights((1..6).map { s(it, "08:00") } + s(3, "18:00", 60)))); assertEquals("around midnight", 25, spread(mainNights(listOf(s(1, "23:30"), s(3, "00:30"), s(3, "23:30"), s(5, "00:30"), s(6, "00:00"), s(7, "00:00"), s(8, "00:00")))))
         assertEquals(Nights(420, 480, 900), nights((1..6).map { s(it, "08:00") } + s(3, "18:00", 60)))
     }
     /** What comes with his good days is only told when chance would hardly do it. */

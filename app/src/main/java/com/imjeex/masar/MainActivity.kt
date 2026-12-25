@@ -98,10 +98,9 @@ class MainActivity : ComponentActivity() {
         // a session that ended while the app was away, or on another tab
         val run = all.prefs.run
         LaunchedEffect(run, m.now) { if (run != null && run.pausedLeft == null) { val wait = run.endAt - com.imjeex.masar.logic.Clock.now(); if (wait > 0) kotlinx.coroutines.delay(wait); app.finishIfDue() } }
-        val today by rememberUpdatedState(m.today)
         LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { app.candleLit.collect { x ->
-            feel.performHapticFeedback(HapticFeedbackType.Confirm); kotlinx.coroutines.withTimeoutOrNull(2000) { app.all.first { it.prefs.run == null && x in it.sessions } }; val a = app.all.value; val lit = a.times(today)
-            say(if (x.day < today) "ضوّيت شمعة ${x.field}، وانحسبت ليوم ${Days.weekday(x.day)}" else if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "ضوّيت شمعة ${x.field}", null) {}
+            feel.performHapticFeedback(HapticFeedbackType.Confirm); kotlinx.coroutines.withTimeoutOrNull(2000) { app.all.first { it.prefs.run == null && x in it.sessions } }; val a = app.all.value; val here = Days.of(com.imjeex.masar.logic.Clock.now(), a.prefs.dayStart); val lit = a.times(here)
+            say(if (x.day < here) "ضوّيت شمعة ${x.field}، وانحسبت ليوم ${Days.weekday(x.day)}" else if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "ضوّيت شمعة ${x.field}", null) {}
         } } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
             bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; if (left || fromToday) { mine.value = "home"; left = false }; fromToday = false; tab = it } }) { p ->

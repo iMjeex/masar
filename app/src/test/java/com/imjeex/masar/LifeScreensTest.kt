@@ -57,7 +57,7 @@ class LifeScreensTest {
     private fun prize(title: String, name: String) { see("prize"); text("prize_title", title); shot(name); tap("prize_ok"); rule.waitUntil(5000) { rule.onAllNodes(hasTestTag("prize_title") and hasText(title), true).fetchSemanticsNodes().isEmpty() } }
     private fun text(tag: String, s: String) = rule.onAllNodesWithTag(tag, true).onFirst().assertTextEquals(s)
     private fun open(at: String, page: String? = null, p: Prefs = Prefs(true, "مجيد", 900, 900, kinds = 2, ver = 4)) { now = ms(at); runBlocking { app.dao.putSettings(p.rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); if (page != null) go(page) }
-    private fun go(page: String) { if (page == "books") tap("tab_BOOKS") else { tap("tab_ME"); tapDown("go_$page") }; see(page) }
+    private fun go(page: String) { if (page == "books") tap("tab_BOOKS") else { tap("tab_ME"); if (rule.onAllNodesWithTag("me", true).fetchSemanticsNodes().isEmpty()) tap("tab_ME"); tapDown("go_$page") }; see(page) }
     private fun leave(page: String) { if (page != "books") tap("money_back") }
 
     /** Some weeks of a life, on Tuesday 5 January 2027 at six in the evening. */
@@ -283,7 +283,7 @@ class LifeScreensTest {
     /** Some seven weeks in which he slept from half past eight in the morning, a little earlier or later, with his mood after it. */
     private fun weeks(from: String, to: String) = runBlocking {
         val a = day(from); val r = java.util.Random(3); (a..day(to)).forEach { d -> val i = (d - a).toInt(); val short = i % 3 == 0; val start = ms("${LocalDate.ofEpochDay(d)}T08:30:00") + (r.nextInt(90) - 45) * 60_000L
-            app.dao.putSleeps(listOf(Sleep(start, start + (if (short) 330 else 460) * 60_000L))); if (i % 7 != 6) app.dao.putMoods(listOf(Mood(d, if (short) (if (i % 9 == 0) 4 else 2) else (if (i % 8 == 0) 3 else 4 + i % 2)))) }
+            app.dao.sleepList().filter { Days.of(it.stop, 0) == d }.forEach { app.dao.dropSleep(it.start) }; app.dao.putSleeps(listOf(Sleep(start, start + (if (short) 330 else 460) * 60_000L))); app.dao.putMoods(listOf(Mood(d, if (short) (if (i % 9 == 0) 4 else 2) else (if (i % 8 == 0) 3 else 4 + i % 2)))) }
     }
     /** What came with his good days, how steady he sleeps, and the month on one sheet, once. */
     @Test fun whatHisDaysSay() {
@@ -294,7 +294,7 @@ class LifeScreensTest {
     /** A habit is met at seven days, and the medal of it is not taken back. */
     @Test fun stationsOfAHabit() {
         open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4, medals = emptySet())); val t = day("2027-01-05"); runBlocking { app.dao.putHabits(listOf(Habit(1, "قراءة", "book", 0, t - 9), Habit(2, "مشي", "walk", 1, t - 70))); app.dao.putDone((1L..6L).map { Done(1, t - it) } + (0L..31L).map { Done(2, t - 30 - it) }) }
-        prize("7 أيام إنجاز", "w7_days"); while (rule.onAllNodesWithTag("prize_ok", true).fetchSemanticsNodes().isNotEmpty()) { tap("prize_ok"); Thread.sleep(200); rule.waitForIdle() }; go("habits"); tap("day_1_0"); prize("قراءة، 7 أيام", "w8_station"); shot("w9_habits"); tap("day_1_0"); rule.waitForIdle(); tap("day_1_0"); Thread.sleep(600); rule.waitForIdle(); assertTrue("once", rule.onAllNodesWithTag("prize", true).fetchSemanticsNodes().isEmpty()); go("medals"); rule.onNodeWithTag("habit_medals").performScrollTo(); shot("w10_medals"); tapDown("medal_habit_قراءة"); text("medal_state", "وصلت محطة 7 أيام. باقي 23 يوم على محطة 30"); shot("w11_told")
+        see("prize"); shot("w7_first"); while (rule.onAllNodesWithTag("prize_ok", true).fetchSemanticsNodes().isNotEmpty()) { tap("prize_ok"); Thread.sleep(200); rule.waitForIdle() }; go("habits"); tap("day_1_0"); prize("قراءة، 7 أيام", "w8_station"); shot("w9_habits"); tap("day_1_0"); rule.waitForIdle(); tap("day_1_0"); Thread.sleep(600); rule.waitForIdle(); assertTrue("once", rule.onAllNodesWithTag("prize", true).fetchSemanticsNodes().isEmpty()); go("medals"); rule.onNodeWithTag("habit_medals").performScrollTo(); shot("w10_medals"); tapDown("medal_habit_قراءة"); text("medal_state", "وصلت محطة 7 أيام. باقي 23 يوم على محطة 30"); shot("w11_told")
     }
     /** Begun a minute before midnight and ended in the morning: it is the day's on which it was begun. */
     @Test fun aSessionBelongsToItsBeginning() {

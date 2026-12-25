@@ -71,7 +71,7 @@ fun GoodDays(all: All, today: Long) = Card(Modifier.fillMaxWidth().testTag("good
         Text(if (l.isEmpty()) "نقارن لما يكون عندك 5 أيام فيها الشي و5 أيام بدونه، مثل يوم نمت زين ويوم ما نمت زين." else if (clear.isEmpty()) "للحين ما فيه شي يفرق بوضوح. كمّل تسجيل، وكل ما زادت أيامك صارت المقارنة أدق." else "كم يوم كان مزاجك زين أو ممتاز:", Modifier.padding(top = 4.dp).testTag("good_says"), style = t.bodyMedium, color = c.onSurfaceVariant)
         clear.take(3).forEach { Compared(it, all) }
         val rest = l.filter { it !in clear.take(3) }; if (rest.isNotEmpty()) Text((if (clear.isEmpty()) "قارنت لك: " else "ما بان فرق واضح مع: ") + rest.joinToString("، ") { named(it.key, all) }, Modifier.padding(top = 6.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
-        if (l.isNotEmpty()) Text("هذا يقول وش يجي مع وش في آخر 90 يوم، مو وش السبب.", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+        if (clear.isNotEmpty()) Text("هذا يقول وش يجي مع وش في آخر 90 يوم، مو وش السبب.", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
     }
 }
 

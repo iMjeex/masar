@@ -126,7 +126,7 @@ class ScreensTest {
         tapDown("start"); until("what he chose outlives the tab") { it.prefs.run?.let { r -> r.field == "إنجليزي" && r.total == 1800 } == true }
         now += 1_800_000; app.pauseSession(); until("a pause at zero finishes it") { it.prefs.run == null && it.candles(d) == was + 1 }
         app.startSession("إكسل", 600); until("runs") { it.prefs.run != null }; now += 60_000; app.pauseSession(); until("paused") { it.prefs.run?.pausedLeft == 540 }
-        now += 24 * 3600_000L; app.resumeSession(); until("again") { it.prefs.run?.pausedLeft == null }; now += 540_000; runBlocking { app.rearm() }; until("counted on the day it was finished") { it.candles(d + 1) == 1 && it.prefs.run == null }
+        now += 24 * 3600_000L; app.resumeSession(); until("again") { it.prefs.run?.pausedLeft == null }; now += 540_000; runBlocking { app.rearm() }; until("counted on the day it was begun") { it.candles(d) == was + 2 && it.prefs.run == null }
     }
 
     @Test fun whatTheSecondTestersFound() {
