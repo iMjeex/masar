@@ -110,11 +110,12 @@ fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: 
     when (val s = sheet) {
         null -> {}
         MoneySheet.Salary -> Sheet(close, "salary_sheet", "نزل الراتب؟") {
-            Text("ينقفل شهرك الحالي وينحفظ في «الشهور اللي فاتت»، ويبدأ شهر جديد بنفس فواتيرك وتصنيفاتك.", style = t.bodyMedium, color = c.onSurfaceVariant)
-            mo?.let { x -> b.duesOf(x).filter { it.kind != Due.GOAL && !it.paid }.takeIf { it.isNotEmpty() }?.let { l -> Note("بدون علامة دفع: ${l.joinToString("، ") { it.name }}. تنتقل معك للشهر الجديد. لو دفعتها، علّمها أول.", Icons.Info, 4) }
+            if (all.prefs.trial) Text("هذا أول راتب حقيقي: اللي جربته من مصاريف ينمسح، وفواتيرك وديونك وأهدافك تبقى.", Modifier.testTag("trial_ends"), style = t.bodyMedium, color = c.onSurfaceVariant)
+            else { Text("ينقفل شهرك الحالي وينحفظ في «الشهور اللي فاتت»، ويبدأ شهر جديد بنفس فواتيرك وتصنيفاتك.", style = t.bodyMedium, color = c.onSurfaceVariant)
+            mo?.let { x -> b.duesOf(x).filter { it.kind != Due.GOAL && !it.paid }.takeIf { it.isNotEmpty() }?.let { l -> Note("بدون علامة دفع: ${l.joinToString("، ") { b.shown(it) }}. تنتقل معك للشهر الجديد. لو دفعتها، علّمها أول.", Icons.Info, 4) }
                 b.duesOf(x).filter { it.kind == Due.GOAL && !it.paid }.takeIf { it.isNotEmpty() }?.let { l -> Note("ما ادخرت لـ: ${l.joinToString("، ") { it.name }}، فمبلغها يرجع لمحفظتك مع الفائض. لو ادخرته، علّمه أول.", Icons.Info, 4) } }
-            mo?.let { x -> b.inHand(x).takeIf { it > 0 }?.let { Note("باقي معك ${money(it)} ريال، ينضاف لمحفظتك كفائض من راتب ${Days.salaryMonth(x.nextPay)}. اكتب راتبك الجديد بس.", Icons.Wallet, 1, Modifier.testTag("carry_says")) } }
-            SalaryForm(all, m, app) { close(); undoMonth() }
+            mo?.let { x -> b.inHand(x).takeIf { it > 0 }?.let { Note("باقي معك ${money(it)} ريال، ينضاف لمحفظتك كفائض من راتب ${Days.salaryMonth(x.nextPay)}. اكتب راتبك الجديد بس.", Icons.Wallet, 1, Modifier.testTag("carry_says")) } } }
+            SalaryForm(all, m, app) { close(); if (!all.prefs.trial) undoMonth() }
         }
         MoneySheet.EditMonth -> mo?.let { MonthSheet(all, it, m, app, { page.value = "home"; close() }, close) }
         MoneySheet.Extra -> ExtraSheet(app, close, say)
@@ -139,6 +140,7 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
     val calendar = Days.of(m.now, 0); val late = calendar >= mo.nextPay; val soon = late || (calendar >= mo.nextPay - 3 && calendar - Days.of(mo.startedAt, 0) > 7); val left = b.daysLeft(mo, m.today)
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("الفلوس", if (late) "كان موعد راتبك ${Days.dayDate(mo.nextPay)}" else "الراتب الجاي ${Days.dayDate(mo.nextPay)}")
+        if (all.prefs.trial) Note("تجربة، الحساب الحقيقي يبدأ من راتبك ${Days.dayDate(mo.nextPay)}.", Icons.Info, 4, Modifier.testTag("trial"))
         if (soon) Card(Modifier.fillMaxWidth()) { CardTitle("نزل راتبك؟"); Text("سجّله ويبدأ شهرك الجديد.", style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("نزل الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("salary_late"), Icons.Banknote) { open(MoneySheet.Salary) } }
         Safe(b, mo, left, late, go)
         QuickCard(b, mo, m.today, all.prefs.dayStart, app, say, open)

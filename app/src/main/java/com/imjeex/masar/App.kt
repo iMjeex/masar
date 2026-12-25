@@ -149,7 +149,7 @@ class App : Application() {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "نهاية جلسة التعلّم", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         nm.notify(1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_flame).setContentTitle("ضوّيت شمعة جديدة")
-            .setContentText("خلصت ${minutes(r.total / 60)} في ${r.field}").setContentIntent(open).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build())
+            .setContentText("خلصت ${length(r.total / 60)} في ${r.field}").setContentIntent(open).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build())
     }
 
     // ---------------------------------------------------------------- backup

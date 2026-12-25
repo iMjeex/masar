@@ -106,7 +106,7 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                     .clickable(null, null, onClickLabel = if (curtain.open) "رجّع البطاقات" else "شف القرية كاملة") { if (!curtain.open) scope.launch { scroll.animateScrollTo(0) }; scope.launch { curtain.settle(!curtain.open) } }, if (n == 0) 0f else all.doneOn(m.today) / n.toFloat()) { curtain.down / most }
                 val dark = m.light.darkSky
                 // the rain is light where the last lines stand
-                if (m.light.rain > 0) Box(Modifier.fillMaxWidth().height(top + 172.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to (if (dark) Color(0x99101828) else Color(0x99FFF3DC)), .76f to (if (dark) Color(0x8C101828) else Color(0x8CFFF3DC)), 1f to Color.Transparent)))
+                if (m.light.rain > 0) Box(Modifier.fillMaxWidth().height(top + 200.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to (if (dark) Color(0x66101828) else Color(0x80FFF3DC)), .5f to (if (dark) Color(0x40101828) else Color(0x59FFF3DC)), 1f to Color.Transparent)))
                 else Box(Modifier.fillMaxWidth().height(top + 134.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(if (dark) listOf(Color(0x99101828), Color(0x66101828), Color.Transparent) else listOf(Color(0x66FFF3DC), Color(0x4DFFF3DC), Color.Transparent))))
                 val ink = if (dark) Color(0xFFFFF6E6) else Color(0xFF3B2A1C)
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = top + 6.dp).graphicsLayer { translationY = scroll.value * .2f; alpha = 1 - scroll.value / 500f }) {

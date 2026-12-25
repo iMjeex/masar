@@ -32,11 +32,19 @@ private fun App.change(f: suspend App.(Money) -> Unit) = write { f(moneyNow()); 
 
 // ---------------------------------------------------------------- the month
 /** The salary came: the open month is closed and kept, and a new one begins with the same bills. */
-fun App.startMonth(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long) = change { m ->
+fun App.startMonth(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long, trying: Boolean = false) = change { m ->
+    if (trying) prefs { it.copy(trial = true) }
     val now = Clock.now(); val id = Ids.next(); val new = m.next(id, now)
     dao.putDues(new); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), id, a, s, now) })
     dao.putMonths(listOfNotNull(m.month?.copy(closedAt = now), Month(id, now, salary, nextPay)))     // last and at once: there is never a month without its bills
     if (m.everyCategory.isEmpty()) { val l = Money.starterCategories(); dao.putCategories(l); dao.putItems(Money.starterItems(l.first { it.icon == "car" })); prefs { it.copy(kinds = 2) } }
+}
+/** The first real salary after trying: the same month begins anew, and nothing is carried. It happens once. */
+fun App.beginReal(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long) = change { m ->
+    val now = Clock.now(); val x = m.fresh(salary, nextPay, now, prefsNow().dayStart) ?: return@change
+    x.spends.forEach { dao.dropSpend(it.id) }; x.incomes.forEach { dao.dropIncome(it.id) }; x.dropDues.forEach { dao.dropDue(it.id) }
+    dao.putDues(x.dues); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), x.month.id, a, s, now) }); dao.putMonths(listOf(x.month))
+    prefs { it.copy(trial = false) }
 }
 /** Once, for a phone that began with the first seven categories: the fuller set is added, "أخرى" becomes only for the rare, and what fell into it because the app did not know the word goes where it belongs. */
 suspend fun App.freshen() {
@@ -103,7 +111,7 @@ fun App.orderCategories(ids: List<Long>) = change { m -> dao.putCategories(m.cat
 // ---------------------------------------------------------------- once a day, what is left to pay
 private const val CHANNEL = "money"
 private fun App.wait() = PendingIntent.getBroadcast(this, 3, Intent(this, MoneyReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-private fun unpaid(m: Money) = m.month?.let(m::duesOf).orEmpty().filter { !it.paid && it.kind != Due.GOAL }
+private fun unpaid(m: Money) = m.month?.let(m::duesOf).orEmpty().filter { !it.paid && it.kind != Due.GOAL }.map { it.copy(name = m.shown(it)) }
 
 /** Sets the next reminder at his waking time, or none when all is paid. */
 suspend fun App.remind() {

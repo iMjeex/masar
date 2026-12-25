@@ -126,7 +126,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
                 set { it.copy(dayStart = v) }
             }
             SettingRow(Icons.Clock, "شكل الساعة", null, if (p.h24) "24 ساعة" else "12 ساعة", Modifier.testTag("set_clock")) { open = "clock" }
-            SettingRow(Icons.Flame, "مدة جلسة التعلّم", null, minutes(p.sessionMinutes), Modifier.testTag("set_learn")) { open = "learn" }
+            SettingRow(Icons.Flame, "مدة جلسة التعلّم", null, length(p.sessionMinutes), Modifier.testTag("set_learn")) { open = "learn" }
             SettingRow(Icons.Moon, "ساعات الهدوء", "ما يرن فيها إلا اللي تختاره", if (p.quiet) "${Days.clock(p.quietFrom)} إلى ${Days.clock(p.quietTo)}" else "مقفلة", Modifier.testTag("set_quiet")) { open = "quiet" }
             SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) + "، يوم ${p.payday}" else if (p.budget > 0) "الميزانية ${riyals(p.budget)}" else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
             SettingRow(Icons.House, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
@@ -169,7 +169,7 @@ val looks = listOf("مع الشمس", "فاتح", "داكن")
 
 @Composable
 fun LearnGoals(p: Prefs, onChange: ((Prefs) -> Prefs) -> Unit) {
-    Stepper("مدة الجلسة", p.sessionMinutes, minutes(p.sessionMinutes), 5..180, 5, "goal_minutes") { v -> onChange { it.copy(sessionMinutes = v) } }
+    Stepper("مدة الجلسة", p.sessionMinutes, length(p.sessionMinutes), 5..180, 5, "goal_minutes") { v -> onChange { it.copy(sessionMinutes = v) } }
 }
 
 @Composable private fun Group(text: String) = Text(text, Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = t.titleMedium, color = c.onSurfaceVariant)

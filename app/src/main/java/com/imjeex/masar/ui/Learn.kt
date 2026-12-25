@@ -135,7 +135,7 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, wish: 
         Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { MainButton("إيه، خلصته", Modifier.weight(1f).testTag("course_yes")) { app.finishCourse(x) }; QuietButton("مدّد المدة", Modifier.weight(1f).testTag("course_more")) { more = !more } }
         if (more) FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { listOf(7 to "أسبوع", 15 to "15 يوم", 30 to "30 يوم").forEach { (n, text) -> Chip("زد $text", false, Modifier.testTag("more_$n")) { app.saveCourse(x, x.name, x.icon, maxOf(x.length, been) + n) } } }
     }
-    Stepper("مدة الجلسة", minutes, minutes(minutes), 5..180, 5, "minutes") { length.intValue = it }
+    Stepper("مدة الجلسة", minutes, length(minutes), 5..180, 5, "minutes") { length.intValue = it }
     if (all.sessions.isNotEmpty()) Unheard()     // before the first session he has not been asked yet
     MainButton("ابدأ جلسة", Modifier.fillMaxWidth().testTag("start"), Icons.Play) {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
