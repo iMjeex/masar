@@ -28,15 +28,15 @@ import com.imjeex.masar.logic.Days
 val suggestions = listOf("أذكار" to "sparkles", "قراءة" to "book", "مراجعة الدبلوم" to "study", "إنجليزي" to "language", "تدريب إكسل" to "chart", "مشي" to "walk", "تمرين" to "gym", "نوم بوقته" to "moon", "ساعة بدون جوال" to "phone", "ترتيب المكان" to "home")
 
 @Composable
-fun HabitsScreen(all: All, m: Moment, app: App, say: (String, String?, () -> Unit) -> Unit) {
+fun HabitsScreen(all: All, m: Moment, app: App, back: () -> Unit, say: (String, String?, () -> Unit) -> Unit) {
     var editing by remember { mutableStateOf<Habit?>(null) }; var adding by rememberSaveable { mutableStateOf(false) }; val feel = LocalHapticFeedback.current
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("habits"), Arrangement.spacedBy(GAP)) {
-        ScreenTitle("العادات", if (all.habits.isEmpty()) "ابدأ بعادة أو ثنتين، والباقي يجي" else "فاتك تسجّل يوم؟ اضغط دائرته")
+        PageTitle("العادات", if (all.habits.isEmpty()) "ابدأ بعادة أو ثنتين، والباقي يجي" else "فاتك تسجّل يوم؟ اضغط دائرته", back)
         all.habits.forEach { h ->
             Card(Modifier.fillMaxWidth(), pad = 0) {
                 Row(Modifier.padding(start = 14.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(c.tertiaryContainer), Alignment.Center) { Icon(habitIcon(h.icon), null, Modifier.size(20.dp), tint = c.onTertiaryContainer) }
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(h.name, style = t.titleMedium); Text(all.daysOf(h).let { if (it == 0) "ابدأها اليوم" else "أنجزتها ${days(it)}" }, Modifier.testTag("days_${h.id}"), style = t.bodySmall, color = c.onSurfaceVariant) }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(h.name, style = t.titleMedium); Text(all.daysOf(h).let { if (it == 0) "ابدأها اليوم" else "أنجزتها ${days(it)}" + (stationNext(it)?.let { n -> "، والمحطة الجاية $n" } ?: "") }, Modifier.testTag("days_${h.id}"), style = t.bodySmall, color = c.onSurfaceVariant) }
                     IconButton({ editing = h }, Modifier.testTag("edit_${h.id}")) { Icon(Icons.Pencil, "عدّل ${h.name}", Modifier.size(19.dp), tint = c.onSurfaceVariant) }
                 }
                 Row(Modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 8.dp)) {

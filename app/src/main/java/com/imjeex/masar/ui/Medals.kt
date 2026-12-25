@@ -93,6 +93,8 @@ fun Medal(icon: ImageVector, share: Float, kind: Long, modifier: Modifier = Modi
 }
 
 fun medalsCount(n: Int) = if (n == 1) "ميدالية وحدة" else if (n == 2) "ميداليتين" else if (n % 100 in 3..10) "$n ميداليات" else "$n ميدالية"
+/** Every station has a ribbon of its own colour. */
+private fun stationColor(at: Int): Long = when (at) { 7 -> 1; 30 -> 4; else -> 0 }
 /** Why this one has come to him. */
 private fun won(b: Badge): String = when (b.pic) {
     "candle" -> if (b.need == 1) "كملت جلسة تعلّم لآخرها، وضوّيت شمعتها." else "كملت ${b.need} جلسة تعلّم لآخرها."
@@ -127,6 +129,12 @@ fun MedalsPage(all: All, back: () -> Unit) {
                 Triple(Told(habitIcon(x.icon), courseShare(x, all), ribbon(x, all), x.name, if (x.finished) record(x, all) else if (x.length > 0) "ميدالية كورسك. تتلوّن مع كل يوم تتعلمه، وتصير ذهبية كاملة لما تقول إنك خلصته." else "ميدالية مجالك. ما حددت له مدة، فتبقى رمادية لين تضغط «خلصت الكورس» في التعلّم.",
                     if (x.finished) "أخذتها" else if (x.length > 0 && been == 0) "ما بديته للحين، ومدته ${days(x.length)}" else if (x.length > been) "باقي لك ${days(x.length - been)}، وتعلمت $been من ${x.length}" else if (x.length > 0) "كملت مدته، وباقي تقول إنك خلصته" else if (been > 0) "تعلمته ${days(been)}" else if (spent >= 60) "تعلمت فيه ${time(spent)}" else "ما بديته للحين"), small, "medal_${x.name}") })
         }
+        if (all.habits.isNotEmpty()) Card(Modifier.fillMaxWidth().testTag("habit_medals")) {
+            CardTitle("محطات عاداتك"); Text("لكل عادة 3 محطات: 7 أيام، ثم 30، ثم 66", style = t.bodyMedium, color = c.onSurfaceVariant)
+            Row3(all.habits.map { h -> val n = all.daysOf(h); val at = stationAt(n); val next = stationNext(n)
+                Triple(Told(habitIcon(h.icon), if (at > 0) 1f else n / stations[0].toFloat(), stationColor(at), h.name, "العادة ما تثبت في أسبوع. الدراسات لقت إنها غالباً تبدأ تثبت بين 59 و66 يوم، عشان كذا آخر محطة 66. واليوم اللي يفوتك ما ينقص منها شي.",
+                    if (next == null) "أنجزتها ${days(n)}، ووصلت آخر محطة" else (if (at > 0) "وصلت محطة ${days(at)}. " else "") + "باقي ${days(next - n)} على محطة $next"), if (next == null) days(n) else "$n من $next", "medal_habit_${h.name}") })
+        }
         Card(Modifier.fillMaxWidth().testTag("badges")) {
             CardTitle("ميداليات إنجازك"); Text("${l.count { it.got }} من ${l.size}، محسوبة من أول ما بديت", style = t.bodyMedium, color = c.onSurfaceVariant)
             Row3(l.sortedBy { !it.got }.map { b -> Triple(Told(badgeIcon(b.pic), if (b.got) 1f else 0f, 0, b.title, b.how, if (b.got) "أخذتها" else if (b.need == 1) "ما أخذتها للحين" else "وصلت ${b.now} من ${b.need}، وباقي ${b.need - b.now}"), if (b.got) "أخذتها" else "${b.now} من ${b.need}", "medal_${b.key}") })
@@ -148,6 +156,7 @@ private class Prize(val key: String, val title: String, val text: String, val ic
 private fun prizes(all: All): List<Prize> =
     all.courses.filter { it.finished }.map { Prize("of:${it.id}", "خلصت ${it.name}", record(it, all) + gift(it, all.courses, all.sessions).let { n -> if (n > 0) ".\nوانضاف لشجرتك ${fullDays(n)}." else "." }, habitIcon(it.icon), ribbon(it, all), true) } +
         all.grove.done.mapIndexed { i, _ -> Prize("tree:$i", "اكتملت شجرتك", "${fullDays(shapeDays.last())} من التعلّم صارت عرعرة معمّرة، وانزرعت جنبها بذرة جديدة.", null, 0, true) } +
+        all.habits.flatMap { h -> val n = all.daysOf(h); stations.filter { n >= it }.map { s -> Prize("habit:${h.id}:$s", "${h.name}، ${days(s)}", when (s) { 7 -> "كملت معها أول 7 أيام. المحطة الجاية 30."; 30 -> "كملت معها 30 يوم. باقي محطة وحدة، عند 66."; else -> "وصلت آخر محطة. حول هالوقت غالباً تبدأ العادة تثبت، وتصير منك." }, habitIcon(h.icon), stationColor(s), s == stations.last()) } } +
         badges(all).filter { it.got }.map { Prize(it.key, it.title, won(it), badgeIcon(it.pic), 0, false) }
 
 private val bright = listOf(Color(0xFFFFC93C), Color(0xFFFF6B4A), Color(0xFF4FC58F), Color(0xFF4AA8FF), Color(0xFFB57BFF), Color(0xFFFF7FB0), Color(0xFFFFF0C2))

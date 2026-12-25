@@ -66,8 +66,11 @@ fun DiaryPage(all: All, m: Moment, app: App, back: () -> Unit) {
             } }
             val moods = all.moods.filter { it.day in first until first + month.lengthOfMonth() }
             if (moods.isNotEmpty()) Text("أغلب مزاجك ${moods.groupBy { it.level }.maxBy { it.value.size }.key.let { "«${moodNames[it - 1]}»" }}، سجّلته ${days(moods.size)}", Modifier.padding(top = 10.dp).testTag("month_mood"), style = t.bodyMedium, color = c.onSurfaceVariant)
+            val sum = remember(all, first, m.today) { report(all, first, m.today) }; var open by remember(first) { mutableStateOf(false) }
+            if (sum != null) { QuietButton("ملخص ${Days.month(first)}", Modifier.fillMaxWidth().padding(top = 12.dp).testTag("month_open"), Icons.ChartColumn) { open = true }; if (open) MonthSheet(sum, all) { open = false } }
         }
         key(day) { DayCard(all, day, m, app) }
+        GoodDays(all, m.today)
     }
 }
 

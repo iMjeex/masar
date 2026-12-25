@@ -71,18 +71,19 @@ class ScreensTest {
     @Test fun afternoon() = day("24T16:20:00", "13_afternoon")
     @Test fun sunset() = day("24T17:32:00", "14_sunset")
     @Test fun dusk() = day("24T18:00:00", "15_dusk")
-    @Test fun night() { day("24T21:30:00", "16_night"); down("today", .6f); shot("17_night_down"); tap("tab_LEARN"); shot("18_night_learn"); tap("tab_ME"); shot("19_night_me"); tap("tab_HABITS"); shot("19b_night_habits") }
+    private fun habits() { tap("tab_TODAY"); tapDown("to_habits"); see("habits") }
+    @Test fun night() { day("24T21:30:00", "16_night"); down("today", .6f); shot("17_night_down"); tap("tab_LEARN"); shot("18_night_learn"); tap("tab_ME"); shot("19_night_me"); habits(); shot("19b_night_habits") }
     @Test fun lightAtNight() = day("24T21:30:00", "16b_night_light", 1)
     @Test @Config(sdk = [31]) fun olderPhone() = day("24T16:20:00", "13b_older")
-    @Test @Config(fontScale = 1.5f) fun bigLetters() { day("24T16:20:00", "60_big"); down("today", .6f); shot("61_big_down"); tap("tab_HABITS"); shot("62_big_habits"); tap("tab_LEARN"); shot("63_big_learn"); tap("tab_ME"); shot("64_big_me") }
-    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { day("24T16:20:00", "65_small"); down("today", .6f); shot("66_small_down"); tap("tab_HABITS"); shot("67_small_habits"); tap("tab_LEARN"); shot("68_small_learn") }
+    @Test @Config(fontScale = 1.5f) fun bigLetters() { day("24T16:20:00", "60_big"); down("today", .6f); shot("61_big_down"); habits(); shot("62_big_habits"); tap("tab_LEARN"); shot("63_big_learn"); tap("tab_ME"); shot("64_big_me") }
+    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { day("24T16:20:00", "65_small"); down("today", .6f); shot("66_small_down"); habits(); shot("67_small_habits"); tap("tab_LEARN"); shot("68_small_learn") }
 
     @Test fun aDayOfUse() {
         day("24T16:20:00", "20_today"); val d = Days.of(now, 900); val before = app.all.value.points
         tap("habit_3"); until("done") { Done(3, d) in it.done }; tap("habit_5"); until("all done") { it.doneOn(d) == 5 }; shot("21_all_done")
         tap("habit_5"); until("undone") { it.doneOn(d) == 4 }; assertEquals(before + 10, app.all.value.points)
         down("today", .6f); tap("mood_4"); until("mood") { it.mood(d)?.level == 4 }; tapDown("mood_note"); type("mood_note", "أنجزت أول درس"); until("note") { it.mood(d)?.note == "أنجزت أول درس" }; shot("22_mood")
-        tap("tab_HABITS"); see("habits"); shot("23_habits"); tap("day_1_3"); until("a past day") { Done(1, d - 3) in it.done }
+        habits(); see("habits"); shot("23_habits"); tap("day_1_3"); until("a past day") { Done(1, d - 3) in it.done }
         tap("edit_2"); see("habit_sheet"); shot("24_edit"); type("habit_name", "قراءة 20 صفحة"); tapDown("habit_save"); until("renamed") { it.habits.any { h -> h.name == "قراءة 20 صفحة" } }; gone("habit_sheet")
         val points = app.all.value.points; tap("edit_1"); tapDown("habit_remove"); until("removed") { it.habits.size == 4 }; assertEquals("points stay", points, app.all.value.points); shot("25_removed")
         rule.onNodeWithText("تراجع").performClick(); until("back") { it.habits.size == 5 }
@@ -116,7 +117,7 @@ class ScreensTest {
     }
     /** Things the testers found: each failed before it was mended. */
     @Test fun aNewDayStartsWithoutYesterdaysLine() {
-        day("24T16:20:00", "50_day"); val d = Days.of(now, 900); tapDown("mood_3"); until("mood") { it.mood(d)?.level == 3 }; tapDown("mood_note"); type("mood_note", "أمس"); tap("tab_HABITS"); until("kept though he left at once") { it.mood(d)?.note == "أمس" }
+        day("24T16:20:00", "50_day"); val d = Days.of(now, 900); tapDown("mood_3"); until("mood") { it.mood(d)?.level == 3 }; tapDown("mood_note"); type("mood_note", "أمس"); habits(); until("kept though he left at once") { it.mood(d)?.note == "أمس" }
         tap("tab_TODAY"); tapDown("mood_5"); until("the face changes, the line stays") { it.mood(d) == Mood(d, 5, "أمس") }
         now += 24 * 3600_000L; scene.recreate(); see("today"); tapDown("mood_2"); until("new day") { it.mood(d + 1) != null }; assertEquals(Mood(d + 1, 2, ""), app.all.value.mood(d + 1)); assertEquals(Mood(d, 5, "أمس"), app.all.value.mood(d))
     }
@@ -135,7 +136,7 @@ class ScreensTest {
         listOf("إكسل", "الدبلوم", "إنجليزي").forEach { tapDown("field_$it"); tapDown("edit_field"); see("field_sheet"); tapDown("field_remove"); if (it == "إكسل") shot("54_drop"); tap("yes"); until("dropped") { a -> a.learning.none { x -> x.name == it } }; gone("field_sheet"); rule.onNodeWithTag("message").performTouchInput { swipeLeft() } }
         shot("56_no_fields"); tapDown("new_field"); type("field_name", "تحليل"); tap("field_save"); gone("field_sheet"); tapDown("start"); until("runs for the new length") { it.prefs.run?.let { r -> r.field == "تحليل" && r.total == 1800 } == true }; shot("57_going"); app.stopSession(); until("over") { it.prefs.run == null }
         tapDown("minutes_more"); tap("tab_ME"); tapDown("set_learn"); tap("goal_minutes_more"); until("35") { it.prefs.sessionMinutes == 35 }; tap("goal_minutes_more"); until("40") { it.prefs.sessionMinutes == 40 }; back("learn_sheet"); tap("tab_LEARN"); tapDown("start"); until("the setting counts again") { it.prefs.run?.total == 2400 }; app.stopSession()
-        val n = app.all.value.done.count { it.habitId == 2L }; tap("tab_HABITS"); tap("edit_2"); tapDown("habit_remove"); until("gone") { it.habits.none { h -> h.id == 2L } }; gone("habit_sheet"); shot("58_removed")
+        val n = app.all.value.done.count { it.habitId == 2L }; habits(); tap("edit_2"); tapDown("habit_remove"); until("gone") { it.habits.none { h -> h.id == 2L } }; gone("habit_sheet"); shot("58_removed")
         app.saveHabit(null, "قراءة", "book"); until("back with its days") { it.habits.any { h -> h.id == 2L } && it.habits.size == 5 }; assertEquals(n, app.all.value.daysOf(app.all.value.habits.first { it.id == 2L }))
     }
 

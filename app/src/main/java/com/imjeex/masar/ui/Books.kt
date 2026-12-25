@@ -39,11 +39,11 @@ private fun Modifier.sideways() = layout { inner, k ->
 }
 
 @Composable
-fun BooksPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
+fun BooksPage(all: All, m: Moment, app: App, say: Say) {
     val l = all.life; var edit by remember { mutableStateOf<Book?>(null) }; var new by remember { mutableStateOf(false) }; var log by remember { mutableStateOf<Book?>(null) }
     val reading = l.books.filter { it.state == Book.READING }; val done = l.books.filter { it.state == Book.DONE }.sortedBy { it.doneDay }; val want = l.books.filter { it.state == Book.WANT }
     val year = LocalDate.ofEpochDay(m.today).year; val from = LocalDate.of(year, 1, 1).toEpochDay()
-    Page("books", "الكتب", if (l.books.isEmpty()) null else { val n = done.count { it.doneDay >= from }; val read = l.readings.filter { it.day >= from }.sumOf { it.pages }; if (n == 0 && read == 0) "ما سجّلت قراءة في $year للحين" else if (n == 0) "قريت ${pagesCount(read)} في $year" else "خلصت ${booksCount(n)} في $year، وقريت ${pagesCount(read)}" }, back) {
+    Page("books", "كتبي", if (l.books.isEmpty()) null else { val n = done.count { it.doneDay >= from }; val read = l.readings.filter { it.day >= from }.sumOf { it.pages }; if (n == 0 && read == 0) "ما سجّلت قراءة في $year للحين" else if (n == 0) "قريت ${pagesCount(read)} في $year" else "خلصت ${booksCount(n)} في $year، وقريت ${pagesCount(read)}" }, null) {
         items(reading, { it.id }) { b -> Card(Modifier.fillMaxWidth().testTag("reading_${b.title}")) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(b, Modifier.width(104.dp).clickable(role = Role.Button, onClickLabel = "عدّل") { edit = b })

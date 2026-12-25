@@ -56,7 +56,9 @@ class LifeScreensTest {
     /** What he earned comes before him, and goes when he has seen it. */
     private fun prize(title: String, name: String) { see("prize"); text("prize_title", title); shot(name); tap("prize_ok"); rule.waitUntil(5000) { rule.onAllNodes(hasTestTag("prize_title") and hasText(title), true).fetchSemanticsNodes().isEmpty() } }
     private fun text(tag: String, s: String) = rule.onAllNodesWithTag(tag, true).onFirst().assertTextEquals(s)
-    private fun open(at: String, page: String? = null, p: Prefs = Prefs(true, "مجيد", 900, 900, kinds = 2, ver = 4)) { now = ms(at); runBlocking { app.dao.putSettings(p.rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); if (page != null) { tap("tab_ME"); tapDown("go_$page") } }
+    private fun open(at: String, page: String? = null, p: Prefs = Prefs(true, "مجيد", 900, 900, kinds = 2, ver = 4)) { now = ms(at); runBlocking { app.dao.putSettings(p.rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); if (page != null) go(page) }
+    private fun go(page: String) { if (page == "books") tap("tab_BOOKS") else { tap("tab_ME"); tapDown("go_$page") }; see(page) }
+    private fun leave(page: String) { if (page != "books") tap("money_back") }
 
     /** Some weeks of a life, on Tuesday 5 January 2027 at six in the evening. */
     private fun lived() = runBlocking {
@@ -224,7 +226,7 @@ class LifeScreensTest {
     /** Measured: every number of the month in the middle of its square, the arrow on the line of the title on every page, and the first card at one height. */
     @Test fun straightLines() {
         lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); fun box(tag: String) = rule.onAllNodesWithTag(tag, true).onFirst().fetchSemanticsNode().let { androidx.compose.ui.geometry.Rect(it.positionInRoot, androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
-        val lines = listOf("week" to "الأسبوع", "books" to "الكتب", "aims" to "أهدافي", "medals" to "الميداليات", "tree" to "شجرتك").map { (p, title) -> tapDown("go_$p"); see("money_back"); rule.waitForIdle(); val arrow = box("money_back").center.y; val t = rule.onAllNodes(hasText(title) and isHeading(), true).onFirst().fetchSemanticsNode().let { it.positionInRoot.y + it.size.height / 2f }; assertEquals("$p: the arrow on the title's line", t, arrow, 2f); tap("money_back"); arrow }; assertTrue("$lines", lines.max() - lines.min() < 1f)
+        val lines = listOf("week" to "الأسبوع", "habits" to "العادات", "aims" to "أهدافي", "medals" to "الميداليات", "tree" to "شجرتك").map { (p, title) -> tapDown("go_$p"); see("money_back"); rule.waitForIdle(); val arrow = box("money_back").center.y; val t = rule.onAllNodes(hasText(title) and isHeading(), true).onFirst().fetchSemanticsNode().let { it.positionInRoot.y + it.size.height / 2f }; assertEquals("$p: the arrow on the title's line", t, arrow, 2f); tap("money_back"); arrow }; assertTrue("$lines", lines.max() - lines.min() < 1f)
         tapDown("go_week"); tap("to_month"); (1..31).forEach { d -> val cell = box("date_$d"); val n = rule.onNode(hasText("$d") and hasAnyAncestor(hasTestTag("date_$d")), true).fetchSemanticsNode(); assertEquals("day $d", cell.center.y, n.positionInRoot.y + n.size.height / 2f, 1.5f); assertEquals(cell.center.x, n.positionInRoot.x + n.size.width / 2f, 1.5f) }
     }
     /** A name that has hours of its own is not given to another; adding, taking off and taking up again leave the tree as it is. */
@@ -273,11 +275,32 @@ class LifeScreensTest {
         lived(); open("2027-01-05T12:00:00"); tap("tab_ME"); tapDown("set_view"); see("view"); shot("l0_views"); rule.onNodeWithTag("view").performScrollToNode(hasTestTag("view_5"))
         for (i in listOf(5, 1, 3, 2, 4)) { rule.onNodeWithTag("view").performScrollToNode(hasTestTag("view_$i")); tap("view_$i"); rule.waitUntil(5000) { app.all.value.prefs.scene == i }; tap("tab_TODAY"); see("view_line"); shot("l$i"); tap("tab_ME"); see("view") }
     }
-    @Test fun nothingYet() { open("2027-01-05T18:00:00"); rule.onNodeWithTag("events").performScrollTo(); shot("m0_today"); tap("tab_LEARN"); shot("m0_learn"); tap("tab_ME"); listOf("week", "books", "aims", "care", "tree", "medals", "diary").forEach { see("me"); tapDown("go_$it"); see(it); shot("m_$it"); tap("money_back") } }
-    @Test fun atNight() { lived(); open("2027-01-05T22:00:00"); tap("tab_ME"); shot("n0_me"); tap("tab_LEARN"); shot("n0_learn"); tap("tab_ME"); listOf("week", "books", "aims", "tree", "medals", "diary").forEach { see("me"); tapDown("go_$it"); see(it); shot("n_$it"); tap("money_back") } }
-    @Test @Config(fontScale = 1.5f) fun bigLetters() { lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); shot("o0_me"); tap("tab_LEARN"); shot("o0_learn"); tap("tab_ME"); listOf("week", "books", "aims", "care", "tree", "medals").forEach { see("me"); tapDown("go_$it"); see(it); shot("o_$it"); tap("money_back") } }
-    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { lived(); open("2027-01-05T18:00:00"); tap("tab_LEARN"); shot("p0_learn"); tap("tab_ME"); listOf("week", "books", "diary", "aims", "tree", "medals").forEach { see("me"); tapDown("go_$it"); see(it); shot("p_$it"); tap("money_back") } }
+    @Test fun nothingYet() { open("2027-01-05T18:00:00"); rule.onNodeWithTag("events").performScrollTo(); shot("m0_today"); tap("tab_LEARN"); shot("m0_learn"); tap("tab_ME"); listOf("week", "books", "habits", "aims", "care", "tree", "medals", "diary").forEach { go(it); shot("m_$it"); leave(it) } }
+    @Test fun atNight() { lived(); open("2027-01-05T22:00:00"); tap("tab_ME"); shot("n0_me"); tap("tab_LEARN"); shot("n0_learn"); tap("tab_ME"); listOf("week", "books", "aims", "tree", "medals", "diary").forEach { go(it); shot("n_$it"); leave(it) } }
+    @Test @Config(fontScale = 1.5f) fun bigLetters() { lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); shot("o0_me"); tap("tab_LEARN"); shot("o0_learn"); tap("tab_ME"); listOf("week", "books", "aims", "care", "tree", "medals").forEach { go(it); shot("o_$it"); leave(it) } }
+    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { lived(); open("2027-01-05T18:00:00"); tap("tab_LEARN"); shot("p0_learn"); tap("tab_ME"); listOf("week", "books", "diary", "aims", "tree", "medals").forEach { go(it); shot("p_$it"); leave(it) } }
 
+    /** Some seven weeks in which he slept from half past eight in the morning, a little earlier or later, with his mood after it. */
+    private fun weeks(from: String, to: String) = runBlocking {
+        val a = day(from); val r = java.util.Random(3); (a..day(to)).forEach { d -> val i = (d - a).toInt(); val short = i % 3 == 0; val start = ms("${LocalDate.ofEpochDay(d)}T08:30:00") + (r.nextInt(90) - 45) * 60_000L
+            app.dao.putSleeps(listOf(Sleep(start, start + (if (short) 330 else 460) * 60_000L))); if (i % 7 != 6) app.dao.putMoods(listOf(Mood(d, if (short) (if (i % 9 == 0) 4 else 2) else (if (i % 8 == 0) 3 else 4 + i % 2)))) }
+    }
+    /** What came with his good days, how steady he sleeps, and the month on one sheet, once. */
+    @Test fun whatHisDaysSay() {
+        lived(); weeks("2026-12-01", "2027-01-02"); open("2027-01-03T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4)); see("month_ready"); rule.onNodeWithTag("month_ready").performScrollTo(); shot("w0_ready"); tap("month_ready"); see("month_sheet"); shot("w1_month"); rule.onNodeWithTag("month_ok").performScrollTo(); shot("w1_month_down"); assertTrue(rule.onNodeWithTag("month_tip").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text][0].text.contains("7 ساعات")); tapDown("month_ok"); gone("month_sheet"); gone("month_ready"); assertEquals(day("2026-12-01"), app.all.value.prefs.summary)
+        go("diary"); rule.onNodeWithTag("good_days").performScrollTo(); shot("w2_good"); see("link_sleep"); assertTrue(rule.onAllNodesWithTag("month_open", true).fetchSemanticsNodes().isEmpty()); tapDown("month_before"); tapDown("month_open"); see("month_sheet"); tapDown("month_ok"); gone("month_sheet"); go("care"); rule.onNodeWithTag("sleep_chart").performScrollTo(); shot("w3_sleep"); see("sleep_steady")
+    }
+    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi", fontScale = 1.3f) fun daysOnASmallPhone() { lived(); weeks("2026-12-01", "2027-01-02"); open("2027-01-03T22:00:00", "care", Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4, look = 2)); rule.onNodeWithTag("sleep_chart").performScrollTo(); shot("w4_sleep_small"); tap("tab_TODAY"); tapDown("month_ready"); shot("w5_month_small"); tapDown("month_ok"); gone("month_sheet"); go("diary"); rule.onNodeWithTag("good_days").performScrollTo(); shot("w6_good_small") }
+    /** A habit is met at seven days, and the medal of it is not taken back. */
+    @Test fun stationsOfAHabit() {
+        open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4, medals = emptySet())); val t = day("2027-01-05"); runBlocking { app.dao.putHabits(listOf(Habit(1, "قراءة", "book", 0, t - 9), Habit(2, "مشي", "walk", 1, t - 70))); app.dao.putDone((1L..6L).map { Done(1, t - it) } + (0L..31L).map { Done(2, t - 30 - it) }) }
+        prize("7 أيام إنجاز", "w7_days"); while (rule.onAllNodesWithTag("prize_ok", true).fetchSemanticsNodes().isNotEmpty()) { tap("prize_ok"); Thread.sleep(200); rule.waitForIdle() }; go("habits"); tap("day_1_0"); prize("قراءة، 7 أيام", "w8_station"); shot("w9_habits"); tap("day_1_0"); rule.waitForIdle(); tap("day_1_0"); Thread.sleep(600); rule.waitForIdle(); assertTrue("once", rule.onAllNodesWithTag("prize", true).fetchSemanticsNodes().isEmpty()); go("medals"); rule.onNodeWithTag("habit_medals").performScrollTo(); shot("w10_medals"); tapDown("medal_habit_قراءة"); text("medal_state", "وصلت محطة 7 أيام. باقي 23 يوم على محطة 30"); shot("w11_told")
+    }
+    /** Begun a minute before midnight and ended in the morning: it is the day's on which it was begun. */
+    @Test fun aSessionBelongsToItsBeginning() {
+        lived(); open("2027-01-05T23:59:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4)); val d = day("2027-01-05"); runBlocking { app.startSession("إنجليزي", 6 * 3600).join() }; now = ms("2027-01-06T06:00:00"); runBlocking { app.finishIfDue() }; rule.waitUntil(5000) { app.all.value.sessions.any { it.field == "إنجليزي" } }; assertEquals(d, app.all.value.sessions.first { it.field == "إنجليزي" }.day)
+        rule.waitUntil(8000) { rule.onAllNodes(hasText("ضوّيت شمعة إنجليزي، وانحسبت ليوم الثلاثاء"), true).fetchSemanticsNodes().isNotEmpty() }; runBlocking { app.startSession("إنجليزي", 1800).join() }; now += 300_000; runBlocking { app.stopSession().join() }; assertEquals(d + 1, app.dao.let { runBlocking { it.sessionList() } }.maxBy { it.id }.day)
+    }
     /** From the second stage, as it is on his phone now. */
     @Test fun theUpdateKeepsHisMoney() = update(2)
     /** And from the third, with its week. */

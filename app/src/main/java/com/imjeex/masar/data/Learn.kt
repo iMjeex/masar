@@ -70,4 +70,5 @@ fun badges(all: All): List<Badge> {
         set("debt", all.money.plans.count { it.kind == Due.DEBT && !it.hidden && it.target > 0 && all.money.reached(it) >= it.target }, "لما تسدد دين كامل من شاشة الفلوس.", 1 to "دين انتهى")
 }
 /** Everything he has earned until now, by its key: medals, finished courses and grown trees. */
-fun earned(all: All): List<String> = badges(all).filter { it.got }.map { it.key } + all.courses.filter { it.finished }.map { "of:${it.id}" } + all.grove.done.indices.map { "tree:$it" }
+fun earned(all: All): List<String> = badges(all).filter { it.got }.map { it.key } + all.courses.filter { it.finished }.map { "of:${it.id}" } + all.grove.done.indices.map { "tree:$it" } +
+    all.habits.flatMap { h -> val n = all.daysOf(h); stations.filter { n >= it }.map { "habit:${h.id}:$it" } }

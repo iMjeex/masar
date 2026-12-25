@@ -91,12 +91,13 @@ class App : Application() {
     fun back() = write { settle(); sayLate(); ringEvents() }
     private suspend fun close(r: Run) { end(r); if (Clock.now() - r.endAt < 600_000) tellDone(r) }     // hours later it is no news
     private suspend fun end(r: Run) {
-        val left = r.left(Clock.now()); val spent = r.total - left
-        if (spent >= 60 || left == 0) dao.putSessions(listOf(Session(r.startedAt, Days.of(if (left == 0) minOf(Clock.now(), r.endAt) else Clock.now(), prefsNow().dayStart), r.field, spent, left == 0)))
-        prefs { it.copy(run = null) }; ring(null); if (left == 0) candleLit.tryEmit(r.field)
+        // it belongs to the day on which it was begun, however late it ends
+        val left = r.left(Clock.now()); val s = Session(r.startedAt, Days.of(r.startedAt, prefsNow().dayStart), r.field, r.total - left, left == 0)
+        if (s.seconds >= 60 || s.candle) dao.putSessions(listOf(s))
+        prefs { it.copy(run = null) }; ring(null); if (s.candle) candleLit.tryEmit(s)
     }
-    /** Said once for every candle, for the open screen: whose it is. */
-    val candleLit = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    /** Said once for every candle, for the open screen. */
+    val candleLit = MutableSharedFlow<Session>(extraBufferCapacity = 1)
 
     private fun ring(at: Long?) {
         val am = getSystemService(AlarmManager::class.java)

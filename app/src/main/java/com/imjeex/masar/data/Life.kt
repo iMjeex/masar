@@ -96,8 +96,7 @@ fun eventMs(day: Long, minute: Int): Long = LocalDate.ofEpochDay(day).atStartOfD
 /** How he usually sleeps, when there are enough nights to say it. */
 data class Nights(val minutes: Int, val from: Int, val to: Int)
 fun nights(l: List<Sleep>): Nights? {
-    // a night he forgot to end says nothing about the others
-    val last = l.filter { it.minutes <= 16 * 60 }.sortedBy { it.start }.takeLast(14); if (last.size < 5) return null
+    val last = mainNights(l).takeLast(14); if (last.size < 5) return null
     // a mean of times goes around the clock: 23:50 and 00:10 make midnight
     fun mean(ms: List<Long>): Int { var x = 0.0; var y = 0.0; ms.forEach { val a = Clock.minuteOfDay(it) / 1440.0 * 2 * Math.PI; x += Math.cos(a); y += Math.sin(a) }; return Math.floorMod(Math.round(Math.atan2(y, x) / (2 * Math.PI) * 1440), 1440L).toInt() }
     return Nights(last.sumOf { it.minutes } / last.size, mean(last.map { it.start }), mean(last.map { it.stop }))

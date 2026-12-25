@@ -136,6 +136,7 @@ private fun SleepCards(all: All, m: Moment, app: App, say: Say) {
         if (week.isEmpty()) Text("سجّل نومك كم يوم، ويطلع لك نمطك هنا.", style = t.bodyMedium, color = c.onSurfaceVariant)
         else {
             Text(n?.let { "غالباً تنام ${Days.clock(it.from)} وتصحى ${Days.clock(it.to)}، حوالي ${hours(it.minutes)}" } ?: "بعد ${days((5 - l.size).coerceAtLeast(1))} يطلع لك نمط نومك", Modifier.testTag("sleep_says"), style = t.bodyMedium, color = c.onSurfaceVariant)
+            Steady(all); val with = remember(all, m.today) { links(all, m.today - 1).firstOrNull { it.key == "sleep" && it.clear } }; if (with != null) { Text("ومزاجك معه، كم يوم كان زين أو ممتاز:", Modifier.padding(top = 4.dp), style = t.bodyMedium, color = c.onSurfaceVariant); Compared(with, all) }
             val most = maxOf(week.maxOf { it.minutes }, 480).toFloat()
             week.reversed().forEach { s -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = "عدّل") { edit = s }.padding(vertical = 8.dp).testTag("slept"), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Row { Text(Days.date(s.stop), Modifier.weight(1f), style = t.titleSmall); Text(hours(s.minutes), style = t.titleSmall) }; Text("${Days.clock(Clock.minuteOfDay(s.start))} إلى ${Days.clock(Clock.minuteOfDay(s.stop))}", style = t.bodySmall, color = c.onSurfaceVariant); Bar(s.minutes / most, Modifier.padding(top = 4.dp), moneyColor(3)) }

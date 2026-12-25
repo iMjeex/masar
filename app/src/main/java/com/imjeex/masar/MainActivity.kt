@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليوم", { Icons.House }), HABITS("العادات", { Icons.CircleCheck }), LEARN("التعلّم", { Icons.Flame }), MONEY("الفلوس", { Icons.Wallet }), ME("أنا", { Icons.User }) }
+enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليوم", { Icons.House }), BOOKS("كتبي", { Icons.BookOpen }), LEARN("التعلّم", { Icons.Flame }), MONEY("الفلوس", { Icons.Wallet }), ME("أنا", { Icons.User }) }
 
 class MainActivity : ComponentActivity() {
     /** Arabic with the digits 0 to 9 everywhere, whatever the phone's own language is. */
@@ -99,16 +99,16 @@ class MainActivity : ComponentActivity() {
         val run = all.prefs.run
         LaunchedEffect(run, m.now) { if (run != null && run.pausedLeft == null) { val wait = run.endAt - com.imjeex.masar.logic.Clock.now(); if (wait > 0) kotlinx.coroutines.delay(wait); app.finishIfDue() } }
         val today by rememberUpdatedState(m.today)
-        LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { app.candleLit.collect { field ->
-            feel.performHapticFeedback(HapticFeedbackType.Confirm); kotlinx.coroutines.withTimeoutOrNull(2000) { app.all.first { it.prefs.run == null && field in it.times(today) } }; val a = app.all.value; val lit = a.times(today)
-            say(if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "ضوّيت شمعة $field", null) {}
+        LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { app.candleLit.collect { x ->
+            feel.performHapticFeedback(HapticFeedbackType.Confirm); kotlinx.coroutines.withTimeoutOrNull(2000) { app.all.first { it.prefs.run == null && x in it.sessions } }; val a = app.all.value; val lit = a.times(today)
+            say(if (x.day < today) "ضوّيت شمعة ${x.field}، وانحسبت ليوم ${Days.weekday(x.day)}" else if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "ضوّيت شمعة ${x.field}", null) {}
         } } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
             bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; if (left || fromToday) { mine.value = "home"; left = false }; fromToday = false; tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).imePadding(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
-                    Tab.TODAY -> Today(all, m, app, say, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { p -> mine.value = p; fromToday = true; left = false; tab = Tab.ME }) { covered = it }
-                    Tab.HABITS -> HabitsScreen(all, m, app, say)
+                    Tab.TODAY -> Today(all, m, app, say, { mine.value = "habits"; fromToday = true; left = false; tab = Tab.ME }, { tab = Tab.LEARN }, { p -> mine.value = p; fromToday = true; left = false; tab = Tab.ME }) { covered = it }
+                    Tab.BOOKS -> BooksPage(all, m, app, say)
                     Tab.LEARN -> LearnScreen(all, m, app, wish, length, say)
                     Tab.MONEY -> MoneyScreen(all, m, app, page, say)
                     Tab.ME -> MeScreen(all, m, app, mine, say) { if (fromToday) { fromToday = false; left = true; tab = Tab.TODAY } else mine.value = "home" }

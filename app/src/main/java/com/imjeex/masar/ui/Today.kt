@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -121,6 +122,12 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                         Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text(days(all.activeDays), style = t.titleMedium); Text("سلسلتك", style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                 }
+                // for a week after a month is over, until he has looked at it
+                val before = remember(m.today) { LocalDate.ofEpochDay(monthOf(m.today)).minusMonths(1).toEpochDay() }; val sum = remember(all, m.today) { if (all.prefs.summary >= before || m.today - monthOf(m.today) >= 7) null else report(all, before, m.today) }; var look by remember { mutableStateOf<Report?>(null) }
+                if (sum != null) Card(Modifier.fillMaxWidth().testTag("month_ready"), { look = sum; app.write { prefs { it.copy(summary = sum.month) } } }) { Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.ChartColumn, null, Modifier.size(28.dp), tint = c.tertiary); Column(Modifier.weight(1f)) { Text("ملخص ${Days.month(sum.month)} جاهز", style = t.titleMedium); Text("مزاجك ونومك، وشي واحد تجربه الشهر هذا", style = t.bodySmall, color = c.onSurfaceVariant) }; Icon(Icons.ChevronLeft, null, Modifier.size(18.dp), tint = c.outline)
+                } }
+                look?.let { MonthSheet(it, all) { look = null } }
                 HabitsCard(all, m, app, onHabits)
                 FocusCard(all, m, app)
                 EventsCard(all, m, app, say) { onMe("week") }

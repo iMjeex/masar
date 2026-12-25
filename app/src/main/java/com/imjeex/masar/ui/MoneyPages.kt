@@ -36,7 +36,7 @@ import com.imjeex.masar.logic.Days
 
 /** A page of the money part: a way back, a title, and its list. */
 @Composable
-fun Page(tag: String, title: String, sub: String?, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) = LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag(tag), contentPadding = PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) { item { PageTitle(title, sub, back) }; content() }
+fun Page(tag: String, title: String, sub: String?, back: (() -> Unit)?, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) = LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag(tag), contentPadding = PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) { item { if (back == null) ScreenTitle(title, sub) else PageTitle(title, sub, back) }; content() }
 @Composable
 fun PageTitle(title: String, sub: String?, back: () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { IconButton(back, Modifier.padding(top = titleDrop()).testTag("money_back")) { Icon(Icons.ArrowRight, "رجوع", Modifier.size(24.dp), tint = c.secondary) }; ScreenTitle(title, sub) }
 
