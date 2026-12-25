@@ -27,7 +27,7 @@ import kotlin.math.abs
 /** An amount in riyals; halalas after a point if he wants them. */
 @Composable
 fun MoneyField(value: String, onChange: (String) -> Unit, label: String, tag: String, modifier: Modifier = Modifier, big: Boolean = false) =
-    OutlinedTextField(value, { onChange(amountText(it)) }, modifier.fillMaxWidth().testTag(tag), label = { Text(label, style = LocalTextStyle.current) }, suffix = { Text("ريال", style = t.bodyMedium, color = c.onSurfaceVariant) }, singleLine = true,
+    OutlinedTextField(value, LocalDraft.current.let { d -> { s: String -> val a = amountText(s); if (a != value) d?.touched = true; onChange(a) } }, modifier.fillMaxWidth().testTag(tag), label = { Text(label, style = LocalTextStyle.current) }, suffix = { Text("ريال", style = t.bodyMedium, color = c.onSurfaceVariant) }, singleLine = true,
         textStyle = if (big) number else t.bodyLarge, shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.tertiary, focusedLabelColor = c.tertiary, cursorColor = c.tertiary, unfocusedBorderColor = c.outline))
 
@@ -52,7 +52,7 @@ fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
     val sums = rememberSaveable(saver = texts) { mutableStateListOf() }; val names = rememberSaveable(saver = texts) { mutableStateListOf() }; var saved by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
         MoneyField(salary, { salary = it }, if (rest) "كم باقي معك الحين؟" else "كم نزل راتبك؟", "salary_amount", big = true)
-        if (first) Text(if (rest) "راتبك قرّب، فنبدأ باللي بقي معك. ولما ينزل سجّله من «نزل الراتب»." else "لو صرفت منه، اكتب اللي باقي معك الحين.", style = t.bodyMedium, color = c.onSurfaceVariant)
+        if (first) Text(if (rest) (if (all.prefs.salary > 0) "راتبك ${money(all.prefs.salary * 100)} محفوظ. " else "") + "وقته قرّب، فنبدأ باللي بقي معك. ولما ينزل سجّله من «نزل الراتب»." else "لو صرفت منه، اكتب اللي باقي معك الحين.", style = t.bodyMedium, color = c.onSurfaceVariant)
         PayDays(calendar, calendar, all.prefs.payday, next) { next = it }
         sums.indices.forEach { i -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MoneyField(sums[i], { sums[i] = it }, "المبلغ", "extra_$i", Modifier.weight(1f)); Field(names[i], { names[i] = it.cut(30) }, "المصدر", "extra_name_$i", Modifier.weight(1f))
@@ -125,18 +125,18 @@ fun MoreSheet(b: Money, p: Plan, mo: Month, app: App, close: () -> Unit, say: Sa
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CategorySheet(b: Money, x: Category?, app: App, close: () -> Unit, say: Say) = Sheet(close, "category_sheet", if (x == null) "تصنيف جديد" else "عدّل التصنيف") {
-    var name by rememberSaveable { mutableStateOf(x?.name.orEmpty()) }; var icon by rememberSaveable { mutableStateOf(x?.icon ?: "store") }; var color by rememberSaveable { mutableIntStateOf(x?.color ?: (moneyColors.indices.firstOrNull { i -> b.categories.none { it.color == i } } ?: 0)) }; var saved by remember { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf(x?.name.orEmpty()) }; var icon by rememberSaveable { mutableStateOf(x?.icon ?: "store") }; var color by rememberSaveable { mutableIntStateOf(x?.color ?: (moneyColors.indices.firstOrNull { i -> b.categories.none { it.color == i } } ?: 0)) }; var saved by remember { mutableStateOf(false) }; val draft = LocalDraft.current
     val items = remember { mutableStateListOf<Item>().apply { x?.let { addAll(b.items(it)) } } }; val gone = remember { mutableStateListOf<Item>() }; var new by rememberSaveable { mutableStateOf("") }
     fun add() { val n = new.trim(); if (n.isNotEmpty() && items.none { it.name == n }) items.add(Item(Ids.next(), x?.id ?: 0, n)); new = "" }
     Field(name, { name = it.cut(30) }, "اسم التصنيف", "category_name")
-    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, maxItemsInEachRow = 7) { moneyColors.indices.forEach { i -> Box(Modifier.size(40.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton) { color = i }.semantics { contentDescription = "لون ${i + 1}" }, Alignment.Center) { Box(Modifier.size(if (i == color) 36.dp else 28.dp).clip(CircleShape).background(moneyColor(i)).then(if (i == color) Modifier.border(3.dp, c.onSurface, CircleShape) else Modifier)) } } }
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, maxItemsInEachRow = 7) { moneyColors.indices.forEach { i -> Box(Modifier.size(40.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton, onClick = draft.touching { color = i }).semantics { contentDescription = "لون ${i + 1}" }, Alignment.Center) { Box(Modifier.size(if (i == color) 36.dp else 28.dp).clip(CircleShape).background(moneyColor(i)).then(if (i == color) Modifier.border(3.dp, c.onSurface, CircleShape) else Modifier)) } } }
     if (x?.rare == true) Text("هذا للأشياء النادرة، مثل شراء جوال أو سلفة لصديق. ينحسب من فلوسك، وما يدخل في توقع آخر الشهر.", style = t.bodyMedium, color = c.onSurfaceVariant)
     else FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), maxItemsInEachRow = 6) {
-        moneyIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton) { icon = k }.semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
+        moneyIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton, onClick = draft.touching { icon = k }).semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }
         repeat((6 - moneyIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) }
     }
     Text("بنوده (اختياري)", style = t.titleSmall, color = c.onSurfaceVariant)
-    items.forEachIndexed { n, i -> Row(verticalAlignment = Alignment.CenterVertically) { Field(i.name, { items[n] = i.copy(name = it.cut(30)) }, "البند", "item_name_$n", Modifier.weight(1f)); IconButton({ items.removeAt(n); gone.add(i.copy(hidden = true)) }) { Icon(Icons.Trash2, "شيل ${i.name}", Modifier.size(19.dp), tint = c.onSurfaceVariant) } } }
+    items.forEachIndexed { n, i -> Row(verticalAlignment = Alignment.CenterVertically) { Field(i.name, { items[n] = i.copy(name = it.cut(30)) }, "البند", "item_name_$n", Modifier.weight(1f)); IconButton(draft.touching { items.removeAt(n); gone.add(i.copy(hidden = true)) }) { Icon(Icons.Trash2, "شيل ${i.name}", Modifier.size(19.dp), tint = c.onSurfaceVariant) } } }
     Row(verticalAlignment = Alignment.CenterVertically) { Field(new, { new = it.cut(30) }, "بند جديد، مثل: بنزين", "item_new", Modifier.weight(1f)); IconButton({ add() }, Modifier.testTag("item_add"), enabled = new.isNotBlank()) { Icon(Icons.Plus, "أضف البند", Modifier.size(22.dp), tint = if (new.isNotBlank()) c.tertiary else c.outline) } }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("category_save"), enabled = name.isNotBlank()) { if (!saved) { saved = true; add(); val old = x?.let { b.items(it).map { o -> o.id } }.orEmpty(); app.saveCategory(x, name.trim(), icon, color, items.filter { it.name.isNotBlank() }.map { it.copy(name = it.name.trim()) } + gone.filter { it.id in old }); close() } }
     if (x != null) TextButton({ close(); app.hideCategory(x, true); say("انحذف تصنيف «${x.name}»، ومصاريفه باقية محسوبة", "تراجع") { app.hideCategory(x, false) } }, Modifier.fillMaxWidth().testTag("category_remove")) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text("احذف التصنيف", style = t.labelLarge, color = c.error) }

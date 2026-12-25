@@ -265,7 +265,7 @@ private fun QuickCard(b: Money, mo: Month, today: Long, dayStart: Int, app: App,
             Text((if (s.amount < 0) "+" else "") + money(kotlin.math.abs(s.amount)), style = t.titleSmall); Icon(Icons.Pencil, null, Modifier.size(16.dp), tint = c.outline)
         } }
     }
-    if (choosing in read.indices) Sheet({ choosing = -1 }, "place_sheet", "وين تروح «${read[choosing].name.ifBlank { money(read[choosing].amount) }}»؟") {
+    if (choosing in read.indices) Sheet({ choosing = -1 }, "place_sheet", "وين تروح «${read[choosing].name.ifBlank { money(read[choosing].amount) }}»؟", guard = false) {
         MoneyField(sums[choosing] ?: plain(read[choosing].amount), { sums[choosing] = it }, "المبلغ", "place_amount")
         val asked = place(choosing, read[choosing]) == null; if (asked && read[choosing].name.isNotBlank()) Text("اختر مرة وحدة، وبعدها أعرفها لحالي.", style = t.bodyMedium, color = c.onSurfaceVariant)
         Places(b, place(choosing, read[choosing])) { x -> moved[choosing] = x; if (asked) choosing = -1 }

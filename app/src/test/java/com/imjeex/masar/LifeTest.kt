@@ -169,6 +169,11 @@ class LifeTest {
         assertEquals(listOf("خلصت: كتاب كتاب", "مهامك: مهمة", "مواعيدك: موعد", "عاداتك: قراءة، مشي", "تعلمت 50 د: إكسل", "قريت 12 صفحة: كتاب", "صرفت 15 ريال: قهوة", "دفعت 300 ريال: زين"), dayLog(a, sun).map { "${it.title}: ${it.names}" })
         assertEquals(listOf("عاداتك", "صرفت 99 ريال"), dayLog(a, sun - 1).map { it.title }); assertTrue(dayLog(a, sun + 1).isEmpty())
     }
+    /** His day begins at four: what he did at two in the night is of the day before, in the record as in the count of his days. And a finished course is said once. */
+    @Test fun aDayThatBeginsLate() {
+        val c = Course(1, "إكسل", "study", 0, sun - 9, sun - 9, doneDay = sun); val a = All(true, prefs = Prefs(dayStart = 240), courses = listOf(c, c.copy(id = 2)), life = Life(events = listOf(Event(1, "دواء", sun + 1, 0, 120), Event(2, "نادي", sun + 1, 1, 960)), eventsDone = setOf(EventDone(1, sun + 1), EventDone(2, sun + 1))))
+        assertEquals(listOf("خلصت: كورس إكسل", "مواعيدك: دواء"), dayLog(a, sun).map { "${it.title}: ${it.names}" }); assertEquals(listOf("نادي"), dayLog(a, sun + 1).map { it.names }); assertEquals(setOf(sun, sun + 1), a.everyActiveDay)
+    }
     @Test fun whatTheQuietHoldsBack() {
         val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int) = Event(h.toLong(), "م$h", sun, 1, h * 60)
         val l = Life(listOf(ev(7), ev(9), ev(11), ev(14), ev(16))); assertEquals(listOf(9L, 11), held(l, at("2027-01-03T13:30:00"), q).map { it.id }); assertTrue(held(l, at("2027-01-03T15:30:00"), q).isEmpty() || !q.has(at("2027-01-03T15:30:00")))

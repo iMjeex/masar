@@ -208,7 +208,7 @@ private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.
 @Composable
 private fun SafeTile(all: All, m: Moment, modifier: Modifier, onMoney: () -> Unit) = Card(modifier.testTag("today_safe"), onMoney, 14) {
     val b = all.money; val mo = b.month; Text("آمن للصرف", style = t.titleSmall, color = c.onSurfaceVariant)
-    if (mo == null) Text("سجّل راتبك، ويطلع لك هنا كم تقدر تصرف.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+    if (mo == null) Text(if (all.prefs.salary > 0) "ابدأ شهرك من هنا، ويطلع لك كم تقدر تصرف." else "سجّل راتبك، ويطلع لك هنا كم تقدر تصرف.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant)
     else {
         val left = b.daysLeft(mo, m.today); val free = b.free(mo)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Text(money(free.coerceAtLeast(0)), Modifier.testTag("today_free"), style = t.headlineSmall, color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }

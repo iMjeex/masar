@@ -249,7 +249,10 @@ class TextLayer(ctx: Context, file: File) : Closeable {
             .map { when (it) { '(' -> ')'; ')' -> '('; else -> it } }.joinToString("")
             .map { when (it) { '«' -> '»'; '»' -> '«'; else -> it } }.joinToString("")
             .replace(BULLET_X, "• ")
-            .replace(MARK_APART, "$1").replace(KULLAN, "كلًّا").replace(AWWALAN, "أولًا")
+            .let(::mend)
+
+        /** The later part of [fixText], for a line that has been through the rest of it. */
+        fun mend(s: String): String = s.replace(MARK_APART, "$1").replace(KULLAN, "كلًّا").replace(AWWALAN, "أولًا")
             .replace(NUMBER_COLON, " $1:").replace(NUMBER_STOP, " $3$2$1").replace(STOP_APART, "")
             // several Latin words inside an Arabic line come out with their order turned round
             .let { l -> if (l.any(::isArabicLetter)) l.replace(LATIN_WORDS) { m -> m.value.split(' ').reversed().joinToString(" ") } else l }
@@ -257,9 +260,11 @@ class TextLayer(ctx: Context, file: File) : Closeable {
         private val MARK_APART = Regex("(?<=[\\u0621-\\u064A]{2}) +([\\u064B-\\u0652])")
         private val KULLAN = Regex("(?<![\\u0621-\\u064A])لك[\\u064B\\u0651]{2}ا(?: ?[\\u064B\\u0651]{2})?")
         private val AWWALAN = Regex("أوًلًا")
-        private val NUMBER_COLON = Regex("(?<=[\\u0621-\\u064A]) :(\\d+)")
+        /** 2017, 1,500, 10:30 or 15/3/2020: never cut in its middle. */
+        private const val NUMBER = "\\d++(?:[.,:/٫-]\\d++)*+"
+        private val NUMBER_COLON = Regex("(?<=[\\u0621-\\u064A]) :($NUMBER)")
         /** "في عام ،2017" and "بنسبة ،%85": the sign that follows a number comes out before it. */
-        private val NUMBER_STOP = Regex("(?<=[\\u0621-\\u064A]) ([،؛.])(%?)(\\d+)(?![\\d.])")
+        private val NUMBER_STOP = Regex("(?<=[\\u0621-\\u064A]) ([،؛.])(%?)($NUMBER)(?![\\d.])")
         private val STOP_APART = Regex("(?<=[\\u0621-\\u0652]) +(?=[،؛؟!](?!\\.)|\\.(?![.\\d]))")
         private val LATIN_WORDS = Regex("[A-Za-z][A-Za-z'’-]*(?: [A-Za-z][A-Za-z'’-]*)+")
 

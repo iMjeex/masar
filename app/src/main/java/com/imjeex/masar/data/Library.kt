@@ -70,6 +70,11 @@ class Library(private val db: MasarDb, val filesDir: File) {
     private fun place(text: String, words: String, at: Int): Int =
         if (text.startsWith(words, at)) at else generateSequence(text.indexOf(words)) { i -> text.indexOf(words, i + 1) }.takeWhile { it >= 0 }.minByOrNull { abs(it - at) } ?: -1
 
+    /** The same words as they stand on a page that is read more truly now, and where: [words] themselves, or with what is mended in them. */
+    private fun found(text: String, words: String, at: Int): Pair<Int, String>? = sequenceOf(words, words.split('\n').joinToString("\n", transform = TextLayer::mend)).distinct().map { place(text, it, at) to it }.firstOrNull { it.first >= 0 }
+    /** Where [words] begin; when not all of them stand there any more, their first ones say it. */
+    private fun begins(text: String, words: String, at: Int): Int = (found(text, words, at) ?: found(text, words.take(20), at).takeIf { words.length > 20 })?.first ?: -1
+
     suspend fun setNail(bookId: Long, nail: Nail?) = updateBook(bookId) { it.copy(nail = nail) }
     /** Drops the nail on a word of the text. */
     suspend fun nailText(bookId: Long, page: Int, offset: Int, words: String = "") {
@@ -96,10 +101,10 @@ class Library(private val db: MasarDb, val filesDir: File) {
     /** Puts marks, nail and place back on their words, where the page under them is not the one they were made on. */
     suspend fun anchor(bookId: Long) = db.withWriteTransaction {
         val b = dao.book(bookId) ?: return@withWriteTransaction; val pages = dao.pages(bookId).associate { it.page to it.text }; if (pages.isEmpty()) return@withWriteTransaction
-        dao.putHighlights(dao.highlightList().filter { it.bookId == bookId && it.text.isNotEmpty() }.mapNotNull { h -> val t = pages[h.page] ?: return@mapNotNull null; place(t, h.text, h.start).takeIf { it >= 0 && (it != h.start || h.end - h.start != h.text.length) }?.let { h.copy(start = it, end = it + h.text.length) } })
-        val nail = b.nail?.let { n -> val t = pages[n.page]; if (!n.inText || t == null || n.snippet.isEmpty()) n else place(t, n.snippet, n.offset).let { if (it >= 0) n.copy(offset = it) else n } }
+        dao.putHighlights(dao.highlightList().filter { it.bookId == bookId && it.text.isNotEmpty() }.mapNotNull { h -> val t = pages[h.page] ?: return@mapNotNull null; found(t, h.text, h.start)?.let { (at, w) -> h.copy(start = at, end = at + w.length, text = w) }?.takeIf { it != h } })
+        val nail = b.nail?.let { n -> val t = pages[n.page]; if (!n.inText || t == null || n.snippet.isEmpty()) n else begins(t, n.snippet, n.offset).let { if (it >= 0) n.copy(offset = it) else n } }
         // the snippet is kept on one line: spaces stand where the page has line ends
-        val at = pages[b.lastPage]?.let { t -> if (b.lastSnippet.isBlank()) -1 else place(t.replace('\n', ' '), b.lastSnippet.replace('\n', ' '), b.lastOffset) } ?: -1
+        val at = pages[b.lastPage]?.let { t -> if (b.lastSnippet.isBlank()) -1 else begins(t.replace('\n', ' '), b.lastSnippet.replace('\n', ' '), b.lastOffset) } ?: -1
         val now = b.copy(nail = nail, lastOffset = if (at >= 0) at else b.lastOffset); if (now != b) dao.putBook(now)
     }
 

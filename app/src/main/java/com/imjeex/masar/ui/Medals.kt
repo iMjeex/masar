@@ -71,11 +71,11 @@ private fun turned(degrees: Float): ColorFilter {
         0f, 0f, 0f, 1f, 0f)))
 }
 private val grey = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-private const val WIDE = 532f / 856f     // of the picture
-private const val MIDDLE = .4957f        // where the middle of its disc lies, from the left
-private const val HEART = .6970f         // and from the top
-private const val DISC = .407f           // where its disc begins, from the top
-private const val RIBBON = .31f          // where its ribbon goes into the ring, whose arms stand at either side of its end
+private const val WIDE = 498f / 856f     // of the picture
+private const val MIDDLE = .4992f        // where the middle of its disc lies, from the left
+private const val HEART = .7090f         // and from the top
+private const val DISC = .426f           // where its disc begins, from the top
+private const val RIBBON = .338f          // where its ribbon goes into the ring, whose arms stand at either side of its end
 
 /** The painted medal, whatever its size: the picture's own shape rules, so the sign always lies in the middle of the disc. [share]: how much of its disc is gold, from below; the ribbon has its colour only with the whole of it. [kind]: which colour that is; 0 is the painted one. */
 @Composable
@@ -84,7 +84,7 @@ fun Medal(icon: ImageVector, share: Float, kind: Long, modifier: Modifier = Modi
     if (!whole) Image(art, null, Modifier.fillMaxSize().alpha(.42f), contentScale = ContentScale.FillBounds, colorFilter = grey)
     if (share > 0f) Image(art, null, Modifier.fillMaxSize().drawWithContent { clipRect(top = size.height * edge) { this@drawWithContent.drawContent() } }, contentScale = ContentScale.FillBounds)
     if (whole && ribbon != null) Image(art, null, Modifier.fillMaxSize().drawWithContent {
-        clipRect(bottom = size.height * RIBBON) { this@drawWithContent.drawContent() }; clipRect(size.width * .355f, size.height * RIBBON, size.width * .639f, size.height * .341f) { this@drawWithContent.drawContent() }
+        clipRect(bottom = size.height * RIBBON) { this@drawWithContent.drawContent() }; clipRect(size.width * .349f, size.height * RIBBON, size.width * .653f, size.height * .371f) { this@drawWithContent.drawContent() }
     }, contentScale = ContentScale.FillBounds, colorFilter = ribbon)
     // the part of the sign that lies on gold is dark, the part on grey is grey
     val s = w * .40f; val top = h * HEART - s / 2; val place = Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(w * MIDDLE - s / 2, top).size(s); val line = ((h * edge - top) / s).coerceIn(0f, 1f)

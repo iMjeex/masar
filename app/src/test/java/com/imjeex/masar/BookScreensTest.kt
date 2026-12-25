@@ -184,7 +184,7 @@ class BookScreensTest {
         fun page(n: Int) = rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة $n من 40").fetchSemanticsNodes().isNotEmpty() }
         fun go(n: Int) { tap("reader_more"); tap("jump_btn"); type("jump_field", "$n"); tapDown("jump_go"); page(n) }
         Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("listen_bar"); go(20); tap("listen_toggle"); rule.waitUntil(5000) { Voice.state.value != null }; assertEquals("he read on to page 20", 20, at())
-        Voice.stop(); rule.waitForIdle()
+        Voice.stop(); rule.waitForIdle(); Thread.sleep(400)     // what the voice had asked of the data is answered before the data closes
     }
     /** A book he has finished says so, and nothing on its page says that he stopped in the middle. */
     @Test fun finishedMeansFinished() {

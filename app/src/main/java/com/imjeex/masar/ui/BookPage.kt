@@ -76,17 +76,19 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
                 }
                 ChapterBar(b, chapters.orEmpty(), Modifier.padding(top = 10.dp).semantics { contentDescription = "قريت ${percent(b.percent)} من الكتاب" })
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(8.dp)) {
-                    MainButton(if (over) "اقراه من جديد" else if (b.nailApart) "أكمل من المسمار" else if (b.started) "أكمل القراءة" else "ابدأ القراءة", Modifier.weight(1f).testTag("read"), Icons.BookOpen) { if (over) nav.goTo(b, 0) else nav.carryOn(b) }
+                    MainButton(if (over) "اقراه من جديد" else if (b.nailApart) "أكمل من المسمار، صفحة ${b.nail!!.page + 1}" else if (b.started) "أكمل القراءة" else "ابدأ القراءة", Modifier.weight(1f).testTag("read"), Icons.BookOpen) { if (over) nav.goTo(b, 0) else nav.carryOn(b) }
                     QuietButton("الفصول", Modifier.testTag("chapters")) { list = true }
                 }
                 if (b.nailApart && !over) TextButton({ nav.open(b) }, Modifier.fillMaxWidth().testTag("read_last")) { Text("أو من آخر صفحة وصلتها، ${b.page}", style = t.titleSmall, color = c.secondary) }
+                // reading it once more: the way back to where that has come
+                if (over && b.page in 2 until b.pages && all.life.readings.any { it.book == id && it.day > b.doneDay }) TextButton({ nav.open(b) }, Modifier.fillMaxWidth().testTag("read_again_on")) { Text("أو كمّل قراءتك الجديدة، صفحة ${b.page}", style = t.titleSmall, color = c.secondary) }
                 if (b.text == Book.TAKING || b.text == Book.NOT_LOOKED) Text("أطلّع نص الكتاب من ملفه، ثواني ويجهز للتظليل وتكبير الخط.", Modifier.padding(top = 10.dp), style = t.bodySmall, color = c.onSurfaceVariant)
                 if (b.text == Book.PICTURES) Text("هالكتاب صفحاته صور، فتقراه مثل ما هو، ومعه المسمار ولون الصفحة. الصوت والتظليل وحجم الخط تحتاج كتاب نصّي.", Modifier.padding(top = 10.dp).testTag("pictures"), style = t.bodySmall, color = c.onSurfaceVariant)
                 if (b.text == Book.PICTURES && remember(b.id) { app.library.gaveUp(id).exists() }) TextButton({ app.shelve { tryAgain(id) }.invokeOnCompletion { app.takeTexts() } }, Modifier.testTag("text_again")) { Text("جرّب تطلّع نصه مرة ثانية", style = t.titleSmall, color = c.secondary) }
             }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) { stateNames.forEach { (k, name) -> Chip(name, b.state == k, Modifier.testTag("set_$k")) { app.shelve { setState(id, k, m.today) } } } }
             val nail = b.nail
-            if (nail != null && here && !over) InfoCard(Icons.Pin, "وقفت عند المسمار", "صفحة ${nail.page + 1}" + if (nail.inText && nail.snippet.isNotBlank()) "، «${oneLine(nail.snippet)}»" else "", Modifier.testTag("book_nail")) { nav.carryOn(b) }
+            if (nail != null && here && !over) InfoCard(Icons.Pin, "مسمارك هنا", "صفحة ${nail.page + 1}" + if (nail.inText && nail.snippet.isNotBlank()) "، «${oneLine(nail.snippet)}»" else "", Modifier.testTag("book_nail")) { nav.carryOn(b) }
             else if (b.lastSnippet.isNotBlank() && here && !over) InfoCard(Icons.Bookmark, "وقفت عند", "«${oneLine(b.lastSnippet)}»", Modifier.testTag("book_stop")) { nav.open(b) }
             val words = lib.words.count { it.bookId == id }
             if (mine.isNotEmpty() || words > 0) InfoCard(Icons.Highlighter, if (mine.isEmpty()) "مفردات هالكتاب" else marksCount(mine.size) + " من هالكتاب", if (mine.isEmpty()) wordsCount(words) else "آخرها ${agoLabel(mine.maxOf { it.createdAt }, today)}", Modifier.testTag("book_marks")) { nav.go(Screen.Kept(id)) }
@@ -124,17 +126,18 @@ private fun EditBook(b: Book, lib: Shelves, app: App, close: () -> Unit) {
     fun covered(ok: Boolean) { if (ok) app.shelve { java.io.File(folder(b.id), "cover-big.png").delete(); updateBook(b.id) { it.copy(customCover = true, coverAt = Clock.now()) } }; note = if (ok) "تغيّر الغلاف" else "ما قدرت أغيّر الغلاف" }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { covered(withContext(Dispatchers.IO) { app.library.folder(b.id).mkdirs(); app.importer.coverFromPicture(uri, app.library.cover(b.id)) }) } }
     Sheet(close, "edit_sheet", "بيانات الكتاب") {
+        val draft = LocalDraft.current
         Field(title, { title = it.cut(120) }, "اسم الكتاب", "edit_title"); Field(author, { author = it.cut(60) }, "المؤلف", "edit_author"); Field(tags, { tags = it.cut(120) }, "وسوم، بينها فاصلة", "edit_tags")
         Text("الرف", style = t.titleSmall, color = c.onSurfaceVariant)
         ShelfChips(lib, shelf, "edit", { shelf = it }) { naming = true }
-        Text("لغة الكتاب", style = t.titleSmall, color = c.onSurfaceVariant); Segments(listOf("ar" to "عربي", "en" to "إنجليزي"), lang, "edit_lang", Modifier.fillMaxWidth()) { lang = it }
+        Text("لغة الكتاب", style = t.titleSmall, color = c.onSurfaceVariant); Segments(listOf("ar" to "عربي", "en" to "إنجليزي"), lang, "edit_lang", Modifier.fillMaxWidth()) { draft?.touched = true; lang = it }
         Text("لون الكعب", style = t.titleSmall, color = c.onSurfaceVariant)
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { spines.forEachIndexed { i, r -> Box(Modifier.size(40.dp, 72.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.RadioButton) { color = i }.semantics { contentDescription = "لون ${i + 1}" }.testTag("edit_color_$i"), Alignment.BottomCenter) { Image(painterResource(r), null, Modifier.size(if (color == i) 28.dp else 20.dp, if (color == i) 70.dp else 52.dp), contentScale = ContentScale.FillBounds) } } }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { spines.forEachIndexed { i, r -> Box(Modifier.size(40.dp, 72.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.RadioButton, onClick = draft.touching { color = i }).semantics { contentDescription = "لون ${i + 1}" }.testTag("edit_color_$i"), Alignment.BottomCenter) { Image(painterResource(r), null, Modifier.size(if (color == i) 28.dp else 20.dp, if (color == i) 70.dp else 52.dp), contentScale = ContentScale.FillBounds) } } }
         if (b.hasFile) {
             Text("الغلاف", style = t.titleSmall, color = c.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 BookCover(b, Modifier.width(80.dp).aspectRatio(.69f))
-                Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { Field(page, { page = digits(it).take(5) }, "رقم الصفحة اللي تبيها غلاف", "cover_page", number = true)
+                Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { KeptAtOnce { Field(page, { page = digits(it).take(5) }, "رقم الصفحة اللي تبيها غلاف", "cover_page", number = true) }
                     QuietButton("خلّها الغلاف", Modifier.fillMaxWidth().testTag("cover_set"), enabled = (page.toIntOrNull() ?: 0) in 1..b.pages) { val p = page.toInt() - 1; scope.launch { covered(withContext(Dispatchers.IO) { runCatching { BookImporter.drawCover(app.library.pdf(b.id), app.library.cover(b.id), p) }.isSuccess }) } } }
             }
             QuietButton("صورة من الاستوديو", Modifier.fillMaxWidth(), Icons.Image) { runCatching { gallery.launch("image/*") }.onFailure { note = "ما لقيت معرض صور في الجوال" } }

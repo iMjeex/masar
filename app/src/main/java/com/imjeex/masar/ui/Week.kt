@@ -103,7 +103,7 @@ fun WeekPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
                     val day = week + i; val now = day == today; val picked = day == mark; val list = l.on(day); val hot = over == day
                     if (i > 0) HorizontalDivider(color = c.outlineVariant)
                     Row(Modifier.height(IntrinsicSize.Min).heightIn(min = 60.dp).then(if (picked) Modifier.padding(vertical = 2.dp).border(2.dp, c.tertiary, MaterialTheme.shapes.medium).padding(4.dp).testTag("picked_day") else Modifier.padding(vertical = 4.dp))) {
-                        Column(Modifier.width(side).fillMaxHeight().clip(MaterialTheme.shapes.small).background(if (now) c.primary else androidx.compose.ui.graphics.Color.Transparent), Arrangement.Center, Alignment.CenterHorizontally) {
+                        Column(Modifier.width(side).fillMaxHeight().clip(MaterialTheme.shapes.small).background(if (now) c.primary else androidx.compose.ui.graphics.Color.Transparent).clickable(role = Role.Button, onClickLabel = "أضف") { edit = null to day }.testTag("name_$i"), Arrangement.Center, Alignment.CenterHorizontally) {
                             Text(Days.weekday(day).removePrefix("ال"), style = t.labelMedium, color = if (now) c.onPrimary else c.onSurface, maxLines = 1); Text("${LocalDate.ofEpochDay(day).dayOfMonth}", style = t.titleSmall, color = if (now) c.onPrimary else c.onSurfaceVariant)
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 6.dp).onGloballyPositioned { cells[day] = it.boundsInRoot() }.clip(MaterialTheme.shapes.small).background(if (hot) c.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
@@ -120,7 +120,7 @@ fun WeekPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
                     }
                 }
             }
-            Text("اضغط يوم وأضف موعد فيه. واضغط مطوّل على موعد واسحبه ليوم ثاني.", Modifier.padding(horizontal = 16.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+            Text("اضغط اسم اليوم وأضف موعد فيه. واضغط مطوّل على موعد واسحبه ليوم ثاني.", Modifier.padding(horizontal = 16.dp), style = t.bodySmall, color = c.onSurfaceVariant)
             LookBack(all, week, today) { looking = true }
             }
         }
@@ -194,20 +194,21 @@ fun EventSheet(e: Event?, day0: Long, today: Long, l: Life, app: App, say: Say, 
     if (e != null && (day0 <= today || another != null)) KeptAtOnce { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (day0 <= today) { val done = l.isDone(e, day0); Chip(if (done) "تم" else "تم؟", done, Modifier.testTag("event_done")) { app.toggleEvent(e, day0) } }
         // his place in the week is full of this one: another goes beside it from here
-        if (another != null) Chip("أضف نشاط ثاني معه", false, Modifier.testTag("event_another"), Icons.Plus) { another() }
+        if (another != null) Chip("أضف نشاط ثاني معه", false, Modifier.testTag("event_another"), Icons.Plus) { if (draft?.touched == true) draft.asking = true else another() }
     } }
     Field(title, { title = it.cut(60) }, "وش هو؟ مثل: موعد أسنان، نادي", "event_title")
     Text("يتكرر؟", style = t.titleSmall, color = c.onSurfaceVariant)
     /** A new one does not begin on a day that has passed. */
-    fun coming(d: Long) = if (e == null && d < today) d + 7 else d
+    fun coming(d: Long) = if (e == null && d < today) d + (today - d + 6) / 7 * 7 else d
+    fun monthly(d: Long) = if (e == null && d < today) Event(0, "", d, 0, again = true, every = Event.MONTH).after(today - 1) ?: d else d
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(ONCE to ("مرة" to "event_once"), Event.DAY to ("كل يوم" to "event_daily"), Event.WEEK to ("كل أسبوع" to "event_weekly"), Event.MONTH to ("كل شهر" to "event_monthly")).forEach { (k, v) -> Chip(v.first, every == k, Modifier.testTag(v.second)) { every = k; if (e == null) { if (k == Event.DAY) day = maxOf(day, today); if (k == Event.WEEK) day = coming(day) } } }
+        listOf(ONCE to ("مرة" to "event_once"), Event.DAY to ("كل يوم" to "event_daily"), Event.WEEK to ("كل أسبوع" to "event_weekly"), Event.MONTH to ("كل شهر" to "event_monthly")).forEach { (k, v) -> Chip(v.first, every == k, Modifier.testTag(v.second)) { every = k; if (e == null) { if (k == Event.DAY) day = maxOf(day, today); if (k == Event.WEEK) day = coming(day); if (k == Event.MONTH) day = monthly(day) } } }
     }
     // each asks only for what it needs: a daily one for no day, a weekly one for its weekday, the others for a date
     when (every) {
         Event.DAY -> {}
-        Event.WEEK -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { (0..6).forEach { i -> val d = weekOf(day0) + i; Chip(Days.weekday(d).removePrefix("ال"), Math.floorMod(day - d, 7L) == 0L, Modifier.testTag("weekday_$i")) { day = coming(d) } } }
-        Event.MONTH -> SettingRow(Icons.CalendarDays, "أي يوم من الشهر؟", null, "يوم ${LocalDate.ofEpochDay(day).dayOfMonth}", Modifier.testTag("event_day")) { picking = true }
+        Event.WEEK -> { Text("اختر يوم واحد. ولو يتكرر في يومين، أضف موعد لكل يوم.", style = t.bodySmall, color = c.onSurfaceVariant); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { (0..6).forEach { i -> val d = weekOf(day0) + i; Chip(Days.weekday(d).removePrefix("ال"), Math.floorMod(day - d, 7L) == 0L, Modifier.testTag("weekday_$i")) { day = coming(d) } } } }
+        Event.MONTH -> SettingRow(Icons.CalendarDays, "أي يوم من الشهر؟", null, "يوم ${dateOf(e, day0, day, every).takeIf { it > 0 } ?: LocalDate.ofEpochDay(day).dayOfMonth}", Modifier.testTag("event_day")) { picking = true }
         else -> SettingRow(Icons.CalendarDays, "أي يوم؟", null, dayName(day, today), Modifier.testTag("event_day")) { picking = true }
     }
     SettingRow(Icons.Clock, "الساعة", null, if (minute >= 0) Days.clock(minute) else "اختر الساعة", Modifier.testTag("event_time")) { timing = true }
@@ -248,7 +249,7 @@ fun EventSheet(e: Event?, day0: Long, today: Long, l: Life, app: App, say: Say, 
         if (!e.again || e.day >= day0) TextButton({ close(); val w = was.without(e); app.swap(was, w); say("انحذف «${e.title}»", "تراجع") { app.swap(w, was) } }, Modifier.fillMaxWidth().testTag("event_remove")) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text("احذفه", style = t.labelLarge, color = c.error) }
     }
     if (timing) TimeDialog("متى يبدأ؟", if (minute >= 0) minute else (Clock.minuteOfDay(now) / 60 + 1) % 24 * 60, { timing = false }) { draft?.touched = true; minute = it }
-    if (picking) DayDialog(day, { picking = false }) { draft?.touched = true; day = it }
+    if (picking) DayDialog(day, { picking = false }) { draft?.touched = true; day = if (every == Event.MONTH) monthly(it) else it }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -281,7 +282,7 @@ private fun ReviewSheet(all: All, week: Long, today: Long, app: App, say: Say, c
     Field(good, { good = it.cut(300) }, "وش نجح؟", "review_good", lines = 2)
     // only what has had its time; and it goes to a day that is still to come
     val left = remember { val now = Clock.now(); (week..minOf(week + 6, today)).flatMap { d -> all.life.on(d).filter { !it.again && !all.life.isDone(it, d) && eventMs(d, if (it.minute >= 0) it.minute else listOf(12, 18, 24)[it.part] * 60) <= now } } }; val gone = remember { mutableStateListOf<Long>() }
-    if (left.isNotEmpty()) { Text("ما تم. اضغط عليه وينتقل:", style = t.titleSmall, color = c.onSurfaceVariant); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { left.forEach { e -> val to = generateSequence(e.day + 7) { it + 7 }.first { it > today }; val on = e.id in gone; Chip("${e.title}، إلى ${Days.dayDate(to)}", on, Modifier.testTag("later_${e.title}")) { if (on) { gone.remove(e.id); app.saveEvent(e) } else { gone.add(e.id); app.saveEvent(e.copy(day = to)) } } } } }
+    if (left.isNotEmpty()) KeptAtOnce { Text("ما تم. اضغط عليه وينتقل:", style = t.titleSmall, color = c.onSurfaceVariant); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { left.forEach { e -> val to = generateSequence(e.day + 7) { it + 7 }.first { it > today }; val on = e.id in gone; Chip("${e.title}، إلى ${Days.dayDate(to)}", on, Modifier.testTag("later_${e.title}")) { if (on) { gone.remove(e.id); app.saveEvent(e) } else { gone.add(e.id); app.saveEvent(e.copy(day = to)) } } } } }
     Field(later, { later = it.cut(300) }, "وش يتأجل؟", "review_later", lines = 2); Field(next, { next = it.cut(300) }, "وش التالي؟", "review_next", lines = 2)
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("review_save"), enabled = good.isNotBlank() || later.isNotBlank() || next.isNotBlank()) { app.saveReview(Review(week, good.trim(), later.trim(), next.trim())); say("انحفظت مراجعة أسبوعك", null) {}; close() }
 }

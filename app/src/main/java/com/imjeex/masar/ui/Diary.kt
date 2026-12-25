@@ -44,7 +44,7 @@ fun DiaryPage(all: All, m: Moment, app: App, back: () -> Unit) {
     val month = YearMonth.of(ym / 12, ym % 12 + 1); val first = month.atDay(1).toEpochDay(); val now = LocalDate.ofEpochDay(m.today).let { it.year * 12 + it.monthValue - 1 }
     // another month shows a day of its own
     fun turn(by: Int) { ym += by; val f = YearMonth.of(ym / 12, ym % 12 + 1); day = minOf(f.atEndOfMonth().toEpochDay(), m.today) }
-    val scroll = rememberScrollState(); val did = remember(all) { all.everyActiveDay + all.money.spends.map { Days.of(it.at, all.prefs.dayStart) } }
+    val scroll = rememberScrollState(); val did = remember(all, first, m.today) { (first..minOf(month.atEndOfMonth().toEpochDay(), m.today)).filter { all.life.journalOn(it)?.empty == false || dayLog(all, it).isNotEmpty() }.toSet() }
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("diary"), Arrangement.spacedBy(GAP)) {
         PageTitle("اليوميات", null, back)
         Card(Modifier.fillMaxWidth()) {
@@ -134,7 +134,7 @@ private fun PastCard(all: All, day: Long, m: Moment) {
         if (!mood?.note.isNullOrBlank()) Text("«${mood?.note}»", Modifier.padding(top = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
         if (j == null && mood == null) Text("ما كتبت شي في هاليوم.", Modifier.padding(top = 6.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
     }
-    Record(all, day, "وش سويت فيه", "ما فيه شي مسجّل.")
+    Record(all, day, "وش سويت فيه", if (j == null || j.empty) "ما فيه شي مسجّل." else "كتبت يومياتك بس، وما علّمت على شي ثاني.")
 }
 
 private val lineIcons = mapOf(DayLine.Kind.REACHED to Icons.Trophy, DayLine.Kind.FOCUS to Icons.Target, DayLine.Kind.EVENT to Icons.CalendarDays, DayLine.Kind.HABIT to Icons.CircleCheck, DayLine.Kind.LEARN to Icons.Flame, DayLine.Kind.READ to Icons.BookOpen, DayLine.Kind.SPENT to Icons.Wallet, DayLine.Kind.PAID to Icons.Banknote)

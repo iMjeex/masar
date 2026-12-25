@@ -42,6 +42,14 @@ class BooksTest {
         lib.updateBook(1) { it.copy(page = 1, lastOffset = 0, lastSnippet = text.drop(at).take(30), nail = Nail(0, true, 0, 0f, text.drop(at).take(20), 1)) }; lib.anchor(1)
         assertEquals(m, lib.dao.highlight(7)); lib.dao.book(1)!!.let { assertEquals(at, it.lastOffset); assertEquals(at, it.nail!!.offset) }
     }
+    /** The page is read more truly than on the day he marked it: his marks, nail and place go along with the mended words. */
+    @Test fun marksFollowWordsThatWereMended() = runBlocking {
+        val old = "ولد في القرية ، وفي عام ،2017 نشر كتابه الأول ثم رجع إلى القراءة كل يوم"; val new = com.imjeex.masar.pdf.TextLayer.fixText(old); assertEquals("ولد في القرية، وفي عام 2017، نشر كتابه الأول ثم رجع إلى القراءة كل يوم", new); book(2, new)
+        fun m(id: Long, w: String) = old.indexOf(w).let { Highlight(id, 2, 0, it, it + w.length, w) }
+        lib.dao.putHighlights(listOf(m(21, "وفي عام ،2017 نشر"), m(22, "رجع إلى القراءة"))); val at = old.indexOf("القرية"); val stop = old.indexOf("عام"); lib.updateBook(2) { it.copy(page = 1, lastOffset = stop, lastSnippet = old.drop(stop).take(90), nail = Nail(0, true, at, 0f, old.drop(at).take(60), 1)) }; lib.anchor(2)
+        assertEquals(listOf("وفي عام 2017، نشر", "رجع إلى القراءة"), listOf(21L, 22).map { lib.dao.highlight(it)!!.let { h -> assertEquals(h.text, new.substring(h.start, h.end)); h.text } })
+        lib.dao.book(2)!!.let { assertEquals(new.indexOf("القرية"), it.nail!!.offset); assertEquals(new.indexOf("عام"), it.lastOffset) }
+    }
     @Test fun aHighlightThatLostItsPlaceKeepsItsWords() = runBlocking {
         lib.dao.putHighlights(listOf(Highlight(1, 1, 0, 4, 9, "كلام قديم"), Highlight(2, 1, 0, 900, 950, "كلام بعد آخر الصفحة"))); lib.replaceWord(1, "الرجل", "الشيخ")
         val hs = lib.dao.highlightsOn(1, 0).associateBy { it.id }; assertEquals("كلام قديم", hs.getValue(1).text); assertEquals("كلام بعد آخر الصفحة", hs.getValue(2).text); assertTrue(hs.getValue(2).end <= lib.dao.pageText(1, 0)!!.length)
@@ -101,6 +109,7 @@ class BooksTest {
     @Test fun signsAndForeignWordsStandWhereTheyBelong() {
         fun f(s: String) = com.imjeex.masar.pdf.TextLayer.fixText(s)
         assertEquals("في عام 2019، زادت بنسبة 40%، ثم وقفت.", f("في عام ،2019 زادت بنسبة ،%40 ثم وقفت .")); assertEquals("الفصل 3: البداية", f("الفصل :3 البداية")); assertEquals("كتاب The Long Way جميل", f("كتاب Way Long The جميل"))
+        assertEquals("a number is never cut in its middle", listOf("الساعة 10:30، ثم", "بلغت 1,500، ثم", "بين 2010-2015، ثم", "يوم 15/3/2020، ثم", "الساعة 10:30: نام"), listOf("الساعة ،10:30 ثم", "بلغت ،1,500 ثم", "بين ،2010-2015 ثم", "يوم ،15/3/2020 ثم", "الساعة :10:30 نام").map(::f))
         assertEquals("كان شخصًا هادئًا، ومهلًا؟", f("كان شخص ًا هادئًا ، ومهلًا ؟")); assertEquals("إن كلًّا منا", f("إن لكًّا ًّ منا")); assertEquals("a line of its own stays", "The Long Way", f("The Long Way")); assertEquals("ينتهي ....... 12", f("ينتهي ....... 12"))
     }
     @Test fun chapterHeadings() {
