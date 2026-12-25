@@ -208,7 +208,7 @@ interface BooksDao {
 @ColumnTypeConverters(Lists::class)
 abstract class MasarDb : RoomDatabase() {
     abstract fun dao(): MasarDao
-    abstract fun books(): BooksDao
+    abstract fun booksDao(): BooksDao
 
     /** A backup takes the place of everything, or of nothing. */
     suspend fun replaceAll(b: BackupData) = withWriteTransaction {
@@ -219,7 +219,7 @@ abstract class MasarDb : RoomDatabase() {
             b.money.run { putMonths(months); putIncomes(incomes); putDues(dues); putPlans(plans); putCategories(everyCategory); putItems(everyItem); putSpends(spends) }
             wipeEvents(); wipeEventsDone(); wipeFocus(); wipeReviews(); wipeBooks(); wipeReadings(); wipeJournal(); wipeAims(); wipeSteps(); wipeSleeps()
             b.life.run { putEvents(events); putEventsDone(eventsDone.toList()); putFocus(focus); putReviews(reviews); putBooks(books); putReadings(readings); putJournal(journal); putAims(aims); putSteps(steps); putSleeps(sleeps) }
-            books().run { wipeShelves(); wipeHighlights(); wipeWords(); b.life.run { putShelves(shelves); putHighlights(marks); putWords(words) } }
+            booksDao().run { wipeShelves(); wipeHighlights(); wipeWords(); b.life.run { putShelves(shelves); putHighlights(marks); putWords(words) } }
         }
     }
     suspend fun swap(old: Series, new: Series) = withWriteTransaction { dao().run { old.events.forEach { dropEvent(it.id); dropTicks(it.id) }; putEvents(new.events); putEventsDone(new.done.toList()) } }

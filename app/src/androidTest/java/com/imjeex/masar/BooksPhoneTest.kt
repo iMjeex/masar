@@ -1,0 +1,84 @@
+package com.imjeex.masar
+
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.imjeex.masar.audio.Ambient
+import com.imjeex.masar.audio.Voice
+import com.imjeex.masar.data.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** What only a real Android shows of the books: files, fingers and the voice. Folding a page brings this emulator itself down, so here the pages slide. */
+@RunWith(AndroidJUnit4::class)
+@org.junit.FixMethodOrder(org.junit.runners.MethodSorters.NAME_ASCENDING)
+class BooksPhoneTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val ins = InstrumentationRegistry.getInstrumentation(); private val ui = UiDevice.getInstance(ins); private val ctx = ins.targetContext; private val app get() = ctx.app; private val lib get() = app.library
+    private fun shot(name: String) { val d = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }; ins.uiAutomation.takeScreenshot()?.let { b -> File(d, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } } }
+    private fun asset(name: String) = File(ctx.cacheDir, name).also { f -> ins.context.assets.open(name).use { i -> f.outputStream().use { i.copyTo(it) } } }
+    /** Real time and the test's own clock together: gestures that settle and delays go by the second. */
+    private fun rest(ms: Long) { runCatching { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }; Thread.sleep(ms) }
+    private fun until(what: String, seconds: Int = 20, ok: () -> Boolean) { val end = System.currentTimeMillis() + seconds * 1000; while (!ok()) { if (System.currentTimeMillis() > end) { shot("books_failed"); throw AssertionError("waited $seconds s for: $what") }; rest(150) } }
+    private fun see(tag: String, seconds: Int = 20) = until("«$tag» on the screen", seconds) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() }
+    private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
+    private fun book(id: Long) = runBlocking { lib.dao.book(id)!! }
+    private fun add(f: File) = runBlocking { (app.importer.add(Uri.fromFile(f)) as? Added.New)?.book ?: error("import of ${f.name}") }.also { app.takeTexts() }
+    private fun page(id: Long, then: (ActivityScenario<MainActivity>) -> Unit) = ActivityScenario.launch(MainActivity::class.java).use { sc ->
+        tap("tab_BOOKS"); see("books"); val t = book(id).title; until("the book on its shelf") { runCatching { rule.onNodeWithTag("books").performScrollToNode(hasTestTag("book_$t")) }.isSuccess }; tap("book_$t"); see("book_page"); then(sc)
+    }
+    @Before fun before() {
+        ins.uiAutomation.grantRuntimePermission(ctx.packageName, "android.permission.POST_NOTIFICATIONS"); ui.findObject(By.text("Wait"))?.click()
+        runBlocking { app.prefs { Prefs(true, "مجيد", kinds = 2, medals = setOf("book:1")) }; app.dao.wipeBooks(); lib.prefs { ReadPrefs(fold = false) } }
+    }
+
+    /** A book with real text: its name, cover, pages and words come from the file, letter for letter like the checked reference. */
+    @Test fun a_aBookFromAFile() {
+        val b = add(asset("sample_ar.pdf")); assertEquals("sample ar", b.title); assertEquals(11, b.pages); assertEquals("ar", b.language); assertTrue(lib.cover(b.id).exists()); assertTrue("the same file twice", runBlocking { app.importer.add(Uri.fromFile(asset("sample_ar.pdf"))) } is Added.Already)
+        until("its words", 90) { book(b.id).text == Book.TEXT }; for (i in 0 until 11) assertEquals("page $i", ins.context.assets.open("golden/$i.txt").bufferedReader().readText(), runBlocking { lib.dao.pageText(b.id, i) })
+        page(b.id) {
+            rest(1500); shot("20_book"); rule.onNodeWithTag("book3d").performTouchInput { swipe(center, center + Offset(width * .3f, height * .12f), 300) }; rest(500); shot("21_turned"); rest(4000)
+            tap("chapters"); see("chapters_sheet"); rest(1200); shot("22_chapters"); ui.pressBack(); rest(600); tap("read"); see("text_pager"); see("page_label"); rest(900); shot("23_reader"); assertEquals(Book.READING, book(b.id).state)
+            repeat(3) { rule.onNodeWithTag("text_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; rest(700) }; until("its place") { book(b.id).page > 1 }
+            // the marker: a finger over a line, and the line is highlighted
+            tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; ui.swipe(w * 3 / 4, y, w / 4, y, 40); until("a highlight") { runBlocking { lib.dao.highlightList() }.isNotEmpty() }; tap("marker_done"); rest(700); shot("24_marked")
+            // a long press opens the phone's own menu, with the nail in it
+            ui.swipe(w / 2, y + 260, w / 2, y + 260, 150); rest(1500); shot("25_menu"); val m = ui.wait(Until.findObject(By.textContains("مسمار هنا")), 5000); assertNotNull("the menu", m); m.click(); until("the nail") { book(b.id).nail != null }
+            tap("to_pdf"); see("pdf_page_${book(b.id).lastPage}"); rest(1200); shot("26_original"); tap("to_text"); see("text_pager")
+        }
+        assertTrue("the reading is written down", runBlocking { app.dao.readingList() }.any { it.book == b.id })
+    }
+
+    /** A book of pictures opens as its own pages: it is zoomed, turned and nailed. */
+    @Test fun b_aBookOfPictures() {
+        val b = add(asset("scan_ar.pdf")); until("looked at", 60) { book(b.id).text == Book.PICTURES }
+        page(b.id) {
+            see("pictures"); tap("book3d"); see("pdf_page_0"); rest(900); shot("30_pictures"); tap("pin_btn"); see("nail_cancel"); rule.onNodeWithTag("pdf_pager").performTouchInput { click(Offset(width / 2f, height * .4f)) }; until("a nail") { book(b.id).nail != null }; assertTrue("at ${book(b.id).nail}", book(b.id).nail!!.fraction in .15f..(.5f))
+            rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1200); shot("31_zoomed"); rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(900)
+            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; until("page 2") { book(b.id).page == 2 }; see("finished"); shot("32_last"); tap("finished"); until("done") { book(b.id).state == Book.DONE }
+        }
+    }
+
+    /** The voice that comes inside the app reads the book, its place follows, and the timer ends it with the sound behind it. */
+    @Test fun c_theVoice() {
+        val b = add(asset("sample_ar.pdf")); until("its words", 90) { book(b.id).text == Book.TEXT }; runBlocking { lib.dao.setPlace(b.id, 1, 4, 0, "") }
+        page(b.id) {
+            tap("read"); see("text_pager"); Ambient.play(ctx, "rain"); tap("tool_btn_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; assertNull(Voice.problem.value); assertEquals("ammar", Voice.state.value!!.voice); shot("40_voice")
+            val first = Voice.state.value!!.start; until("the next sentence", 120) { Voice.state.value?.let { it.start > first || it.page > 4 } == true }; assertEquals("rain", Ambient.playing.value)
+            tap("listen_sleep"); see("sleep_sheet"); shot("41_sleep"); ui.pressBack(); rest(500); Voice.sleepAfter(0); until("the time is over") { Voice.state.value?.playing == false }; assertNull("the rain too", Ambient.playing.value); Voice.stop()
+        }
+    }
+}

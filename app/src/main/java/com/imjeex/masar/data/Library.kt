@@ -11,7 +11,7 @@ import kotlin.math.abs
 
 /** Everything that is done with books. Each change is one transaction: it happens whole or not at all. */
 class Library(private val db: MasarDb, val filesDir: File) {
-    val dao = db.books()
+    val dao = db.booksDao()
 
     // ---------- files
     fun folder(id: Long) = File(File(filesDir, "books"), "$id")
