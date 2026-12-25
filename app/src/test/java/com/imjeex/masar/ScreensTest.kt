@@ -79,15 +79,18 @@ class ScreensTest {
     @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { day("24T16:20:00", "65_small"); down("today", .6f); shot("66_small_down"); habits(); shot("67_small_habits"); tap("tab_LEARN"); shot("68_small_learn") }
 
     @Test fun aDayOfUse() {
-        day("24T16:20:00", "20_today"); val d = Days.of(now, 900); val before = app.all.value.points
+        day("24T16:20:00", "20_today"); val d = Days.of(now, 900)
         tap("habit_3"); until("done") { Done(3, d) in it.done }; tap("habit_5"); until("all done") { it.doneOn(d) == 5 }; shot("21_all_done")
-        tap("habit_5"); until("undone") { it.doneOn(d) == 4 }; assertEquals(before + 10, app.all.value.points)
-        down("today", .6f); tap("mood_4"); until("mood") { it.mood(d)?.level == 4 }; tapDown("mood_note"); type("mood_note", "أنجزت أول درس"); until("note") { it.mood(d)?.note == "أنجزت أول درس" }; shot("22_mood")
-        habits(); see("habits"); shot("23_habits"); tap("day_1_3"); until("a past day") { Done(1, d - 3) in it.done }
+        tap("habit_5"); until("undone") { it.doneOn(d) == 4 }
+        down("today", .6f); tap("mood_4"); until("mood") { it.mood(d)?.level == 4 }; see("mood_kept"); tapDown("good_1"); type("good_1", "كلمت أمي"); until("a blessing") { it.life.journalOn(d)?.good1 == "كلمت أمي" }; see("good_kept"); shot("22_mood")
+        habits(); see("habits"); shot("23_habits"); tapDown("done_3"); until("today, off") { Done(3, d) !in it.done }; tapDown("done_3"); until("and on") { Done(3, d) in it.done }
         tap("edit_2"); see("habit_sheet"); shot("24_edit"); type("habit_name", "قراءة 20 صفحة"); tapDown("habit_save"); until("renamed") { it.habits.any { h -> h.name == "قراءة 20 صفحة" } }; gone("habit_sheet")
-        val points = app.all.value.points; tap("edit_1"); tapDown("habit_remove"); until("removed") { it.habits.size == 4 }; assertEquals("points stay", points, app.all.value.points); shot("25_removed")
+        val days = app.all.value.activeDays; tap("edit_1"); tapDown("habit_remove"); until("removed") { it.habits.size == 4 }; assertEquals("its days stay", days, app.all.value.activeDays); shot("25_removed")
         rule.onNodeWithText("تراجع").performClick(); until("back") { it.habits.size == 5 }
-        tapDown("add_habit"); type("habit_name", "تمرين"); shot("26_new"); tapDown("habit_save"); until("added") { it.habits.size == 6 }
+        tapDown("add_habit"); type("habit_name", "تمرين"); shot("26_new")
+        // leaving with something written asks first; a sheet nothing was put into just goes
+        press(); see("draft_save"); shot("26b_unsaved"); tap("draft_drop"); gone("habit_sheet"); assertEquals(5, app.all.value.habits.size); tapDown("add_habit"); see("habit_sheet"); press(); gone("habit_sheet")
+        tapDown("add_habit"); type("habit_name", "تمرين"); press(); tap("draft_save"); gone("habit_sheet"); until("kept from the question") { it.habits.size == 6 }; tapDown("add_habit"); type("habit_name", "سباحة"); tapDown("habit_save"); until("added") { it.habits.size == 7 }
     }
 
     @Test fun aSession() {
@@ -117,9 +120,9 @@ class ScreensTest {
     }
     /** Things the testers found: each failed before it was mended. */
     @Test fun aNewDayStartsWithoutYesterdaysLine() {
-        day("24T16:20:00", "50_day"); val d = Days.of(now, 900); tapDown("mood_3"); until("mood") { it.mood(d)?.level == 3 }; tapDown("mood_note"); type("mood_note", "أمس"); habits(); until("kept though he left at once") { it.mood(d)?.note == "أمس" }
-        tap("tab_TODAY"); tapDown("mood_5"); until("the face changes, the line stays") { it.mood(d) == Mood(d, 5, "أمس") }
-        now += 24 * 3600_000L; scene.recreate(); see("today"); tapDown("mood_2"); until("new day") { it.mood(d + 1) != null }; assertEquals(Mood(d + 1, 2, ""), app.all.value.mood(d + 1)); assertEquals(Mood(d, 5, "أمس"), app.all.value.mood(d))
+        day("24T16:20:00", "50_day"); val d = Days.of(now, 900); tapDown("mood_3"); until("mood") { it.mood(d)?.level == 3 }; tapDown("good_1"); type("good_1", "أمس"); habits(); until("kept though he left at once") { it.life.journalOn(d)?.good1 == "أمس" }
+        tap("tab_TODAY"); tapDown("mood_5"); until("the face changes") { it.mood(d) == Mood(d, 5, "") }
+        now += 24 * 3600_000L; scene.recreate(); see("today"); tapDown("mood_2"); until("new day") { it.mood(d + 1) != null }; assertEquals(Mood(d + 1, 2, ""), app.all.value.mood(d + 1)); assertEquals(Mood(d, 5, ""), app.all.value.mood(d)); assertNull("the new day begins empty", app.all.value.life.journalOn(d + 1)); assertEquals("أمس", app.all.value.life.journalOn(d)?.good1)
     }
     @Test fun theLastInstantAndTheOtherDay() {
         day("24T16:20:00", "51_day"); val d = Days.of(now, 900); val was = app.all.value.candles(d); tap("tab_LEARN"); tapDown("field_إنجليزي"); tapDown("minutes_more"); tap("tab_ME"); tap("tab_LEARN")
@@ -130,7 +133,7 @@ class ScreensTest {
     }
 
     @Test fun whatTheSecondTestersFound() {
-        day("24T14:50:00", "52_before_three"); val d = Days.of(now, 900); rule.onNodeWithTag("date").assertTextEquals("الخميس 24 ديسمبر، ويومك للحين الأربعاء")
+        day("24T14:50:00", "52_before_three"); val d = Days.of(now, 900); rule.onNodeWithTag("date").assertTextEquals("الخميس 24 ديسمبر (12)، ويومك للحين الأربعاء")
         tapDown("mood_2"); until("mood") { it.mood(d)?.level == 2 }; tapDown("mood_2"); until("taken back") { it.mood(d) == null }
         tap("tab_ME"); shot("53_me"); tapDown("set_money"); type("budget", "4000"); tap("money_save"); gone("money_sheet"); tapDown("set_learn"); tap("goal_minutes_more"); until("30") { it.prefs.sessionMinutes == 30 }; back("learn_sheet"); shot("55_budget"); tap("tab_LEARN")
         listOf("إكسل", "الدبلوم", "إنجليزي").forEach { tapDown("field_$it"); tapDown("edit_field"); see("field_sheet"); tapDown("field_remove"); if (it == "إكسل") shot("54_drop"); tap("yes"); until("dropped") { a -> a.learning.none { x -> x.name == it } }; gone("field_sheet"); rule.onNodeWithTag("message").performTouchInput { swipeLeft() } }
@@ -160,6 +163,7 @@ class ScreensTest {
     @Test fun theVillageByDay() { day("24T16:20:00", "77_day"); tap("village"); shot("78_open_day") }
     @Test @Config(sdk = [31]) fun theVillageOnAnOlderPhone() { day("24T21:20:00", "79_older_night"); tap("village"); shot("79b_open") }
 
+    private fun press() { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
     private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
 
     /** The same second twice draws the same; another second does not: the village moves by itself. */

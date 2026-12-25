@@ -164,6 +164,13 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
         }
     }
 
+    /** Reads aloud from the page he is on: from the sentence the voice rested at when that is on it, else from its top. */
+    fun listen() {
+        val v = Voice.state.value
+        if (v?.playing == true) Voice.pause() else if (v != null && v.bookId == book.id && v.page == cur.page && v.start < cur.end && v.end > cur.start) Voice.resume() else Voice.start(ctx, book.id, cur.page, cur.start)
+    }
+    LaunchedEffect(Unit) { val w = nav.wish; nav.wish = null; when (w) { Nav.Wish.MARK -> marker = true; Nav.Wish.LISTEN -> listen(); null -> {} } }
+
     fun touch() { if (open == Open.DISPLAY) open = null else controls = !controls }
     fun setNail(page: Int, offset: Int) { nailing = false; app.shelve { nailText(book.id, page, offset, cut.texts[page].drop(offset).take(24)) }; say("ثبّت المسمار هنا") }
     fun pullNail() { val was = live.book(book.id)?.nail; app.shelve { setNail(book.id, null) }; tell("شلت المسمار", "تراجع") { app.shelve { setNail(book.id, was) } } }
@@ -232,18 +239,10 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
         if ("marker" !in hidden) ToolIcon(Icons.Highlighter, "قلم التظليل", false, "marker_btn") { marker = true }
         ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { open = Open.MORE }
     }
-    ReaderBottom(quiet, cur.page, book.pages, slide ?: pager.currentPage, list.size, !ltr, { slide = it }, { slide?.let { i -> list[i.coerceIn(0, list.lastIndex)].let { x -> leap(x.page, x.start) }; slide = null } }, above = { ListenBar(p, chapters.orEmpty()); if (cur.page >= book.pages - 1) FinishedIt(book, today, ::say) }) {
+    ReaderBottom(quiet, cur.page, book.pages, slide ?: pager.currentPage, list.size, !ltr, { slide = it }, { slide?.let { i -> list[i.coerceIn(0, list.lastIndex)].let { x -> leap(x.page, x.start) }; slide = null } }, above = { ListenBar(p, chapters.orEmpty(), ::listen); if (cur.page >= book.pages - 1) FinishedIt(book, today, ::say) }) {
         if ("chapters" !in hidden) Tool(Icons.List, "الفصول", "tool_btn_chapters") { open = Open.CHAPTERS }
         if ("font" !in hidden) Tool(Icons.ALargeSmall, "الخط", "font_btn") { open = Open.DISPLAY }
-        if ("listen" !in hidden) Tool(Icons.Headphones, "استماع", "tool_btn_listen", speaking?.playing == true) {
-            val v = speaking
-            when {
-                v?.playing == true -> Voice.pause()
-                // paused on this very screen: carry on from its sentence, not from the top
-                v != null && v.page == cur.page && v.start < cur.end && v.end > cur.start -> Voice.resume()
-                else -> Voice.start(ctx, book.id, cur.page, cur.start)
-            }
-        }
+        if ("listen" !in hidden) Tool(Icons.Headphones, "استماع", "tool_btn_listen", speaking?.playing == true) { listen() }
         if ("sounds" !in hidden) Tool(Icons.AudioLines, "أصوات", "tool_btn_sounds", sound != null) { open = Open.SOUNDS }
         if ("search" !in hidden) Tool(Icons.Search, "بحث", "search_btn") { open = Open.SEARCH }
     }

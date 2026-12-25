@@ -1,5 +1,6 @@
 package com.imjeex.masar.ui
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -62,12 +63,15 @@ fun CarePage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
 private enum class Air(val word: String, val full: Float) { IN("شهيق", 1f), OUT("زفير", 0f), EMPTY("احبس", 0f), DEEP("شهيق", 1f), HELD("احبس", 1f), LET("زفير", 0f) }
 private const val DEEP_BREATHS = 30
 private const val HOLD_FULL = 15
+/** What the makers of the exercise themselves warn of: wimhofmethod.com/safety-warnings. */
+private val RULES = listOf("سوّه وأنت جالس أو منسدح في مكان آمن.", "لا تسويه أبداً في مسبح أو بحر أو بانيو، ولا قبل السباحة أو الغوص.", "ولا وأنت تسوق.", "ممكن يسبب دوخة أو إغماء. إذا دخت وقّف وتنفّس عادي.", "ما يناسب الحامل ولا اللي عنده صرع.", "إذا عندك مشكلة في القلب أو أي حالة صحية، اسأل دكتورك أول.")
 
 /** A circle to breathe with, and in it the seconds that are left: four in and six out, or as Wim Hof does it, thirty deep breaths, a hold without air for as long as is easy, and one of fifteen seconds with it. */
 @Composable
 private fun Breath() = Card(Modifier.fillMaxWidth()) {
     var hof by rememberSaveable { mutableStateOf(false) }; var minutes by rememberSaveable { mutableIntStateOf(1) }; var pace by rememberSaveable { mutableIntStateOf(2) }; var rounds by rememberSaveable { mutableIntStateOf(3) }
     var going by remember { mutableStateOf(false) }; var ended by remember { mutableStateOf(false) }; var air by remember { mutableStateOf(Air.IN) }; var left by remember { mutableIntStateOf(0) }; var spent by remember { mutableIntStateOf(0) }; var breath by remember { mutableIntStateOf(1) }; var round by remember { mutableIntStateOf(1) }; var need by remember { mutableStateOf(false) }
+    var agreed by remember { mutableStateOf(false) }     // asked for every time
     val size = remember { Animatable(0f) }; val ring = remember { Animatable(0f) }; val feel = LocalHapticFeedback.current; val view = LocalView.current
     suspend fun take(a: Air, seconds: Int) = coroutineScope {
         air = a; left = seconds; feel.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -116,9 +120,13 @@ private fun Breath() = Card(Modifier.fillMaxWidth()) {
         else {
             Text("كم ثانية كل شهيق وكل زفير؟", Modifier.fillMaxWidth().padding(bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(2 to "ثانيتين", 3 to "3 ثواني"), pace, "pace_") { pace = it }
             Text("كم جولة؟", Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(1 to "جولة", 2 to "جولتين", 3 to "3 جولات"), rounds, "round_") { rounds = it }
-            Text("اجلس أو انسدح في مكان آمن. لا تسويه أبداً في الموية أو قريب منها، ولا وأنت تسوق، لأنه ممكن يسبب دوخة أو إغماء. إذا دخت، وقّف وتنفّس عادي. ما يناسب اللي عنده صرع ولا الحامل. وإذا عندك مشكلة في القلب أو أي حالة صحية، اسأل دكتورك أول.", Modifier.fillMaxWidth().padding(top = 12.dp).clip(MaterialTheme.shapes.medium).background(c.errorContainer).padding(12.dp).testTag("breath_warn"), style = t.bodySmall, color = c.onErrorContainer)
+            Column(Modifier.fillMaxWidth().padding(top = 16.dp).clip(MaterialTheme.shapes.medium).background(c.surfaceContainerHigh).padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp).testTag("breath_warn"), Arrangement.spacedBy(8.dp)) {
+                Text("قبل ما تبدأ", style = t.titleMedium, color = c.onSurface)
+                RULES.forEach { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Box(Modifier.padding(top = 9.dp).size(5.dp).clip(CircleShape).background(c.tertiary)); Text(it, Modifier.weight(1f), style = t.bodyMedium, color = c.onSurface) } }
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.small).toggleable(agreed, role = Role.Checkbox) { agreed = it }.testTag("breath_agree"), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Tick(agreed); Text("قريت شروط التمرين وموافق عليها", Modifier.weight(1f), style = t.titleSmall, color = c.onSurface) }
+            }
         }
-        MainButton("ابدأ", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_go"), Icons.Play) { ended = false; going = true }
+        MainButton("ابدأ", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("breath_go"), Icons.Play, enabled = !hof || agreed) { ended = false; going = true; agreed = false }
     }
 }
 
@@ -143,7 +151,7 @@ private fun SleepCards(all: All, m: Moment, app: App, say: Say, onBreath: () -> 
         if (week.isEmpty()) Text("سجّل نومك كم يوم، ويطلع لك نمطك هنا.", style = t.bodyMedium, color = c.onSurfaceVariant)
         else {
             Text(n?.let { "غالباً تنام ${Days.clock(it.from)} وتصحى ${Days.clock(it.to)}، حوالي ${hours(it.minutes)}" } ?: "بعد ${days((5 - mainNights(l).size).coerceAtLeast(1))} يطلع لك نمط نومك", Modifier.testTag("sleep_says"), style = t.bodyMedium, color = c.onSurfaceVariant)
-            Steady(all); val with = remember(all, m.today) { links(all, m.today - 1).firstOrNull { it.key == "sleep" && it.clear } }; if (with != null) { Text("ومزاجك مع نومك، كم يوم كان زين أو ممتاز:", Modifier.padding(top = 4.dp), style = t.bodyMedium, color = c.onSurfaceVariant); Compared(with, all) }
+            Steady(all)
             val most = maxOf(week.maxOf { it.minutes }, 480).toFloat()
             week.reversed().forEach { s -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = "عدّل") { edit = s }.padding(vertical = 8.dp).testTag("slept"), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Row { Text(Days.date(s.stop), Modifier.weight(1f), style = t.titleSmall); Text(hours(s.minutes), style = t.titleSmall) }; Text("${Days.clock(Clock.minuteOfDay(s.start))} إلى ${Days.clock(Clock.minuteOfDay(s.stop))}", style = t.bodySmall, color = c.onSurfaceVariant); Bar(s.minutes / most, Modifier.padding(top = 4.dp), moneyColor(3)) }
@@ -163,7 +171,7 @@ private fun SleepSheet(s: Sleep?, m: Moment, wake: Int, app: App, say: Say, clos
     Text(if (ahead) "وقت الصحوة هذا ما جا للحين" else "نمت ${hours(new.minutes)}", Modifier.testTag("sleep_sum"), style = t.titleMedium, color = if (ahead) c.error else c.onSurface)
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("sleep_save"), enabled = !ahead && new.minutes >= 1) { app.saveSleep(s, new); close() }
     if (s != null) TextButton({ app.dropSleep(s); close(); say("انحذفت النومة", "تراجع") { app.saveSleep(null, s) } }, Modifier.fillMaxWidth().testTag("sleep_remove")) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text("احذفها", style = t.labelLarge, color = c.error) }
-    if (picking) DayDialog(day, { picking = false }) { day = it }
+    val draft = LocalDraft.current; if (picking) DayDialog(day, { picking = false }) { draft?.touched = true; day = it }
 }
 
 /** The way from falling asleep, on the right, to waking, on the left, under his moon. */

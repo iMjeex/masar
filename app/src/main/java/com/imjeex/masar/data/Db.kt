@@ -17,7 +17,7 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 
-/** A daily habit. A removed one is only hidden: the days and points it brought stay. */
+/** A daily habit. A removed one is only hidden: the days it brought stay. */
 @Entity(tableName = "habit")
 data class Habit(@PrimaryKey val id: Long, val name: String, val icon: String, val position: Int, val createdDay: Long, val hidden: Boolean = false)
 

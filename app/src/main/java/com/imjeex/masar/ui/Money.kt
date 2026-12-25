@@ -159,7 +159,7 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             val bills = b.duesOf(mo).filter { it.kind == Due.BILL }; val goals = b.plansOf(Due.GOAL)
             Tile("الفواتير", if (bills.isEmpty()) "إيجار، جوال، كهرب" else "دفعت ${bills.count { it.paid }} من\u00A0${bills.size}", R.drawable.money_bills, Modifier.weight(1f).testTag("go_bills")) { go("bills") }
-            Tile("الأهداف", if (goals.isEmpty()) "وش تجمع له؟" else goals.maxBy { b.share(it) }.let { "${it.name} \u200E${(b.share(it) * 100).toInt()}%" }, jar(goals.maxOfOrNull { b.share(it) } ?: 0f), Modifier.weight(1f).testTag("go_goals")) { go("goals") }
+            Tile("الادخار", if (goals.isEmpty()) "وش تجمع له؟" else goals.maxBy { b.share(it) }.let { "${it.name} \u200E${(b.share(it) * 100).toInt()}%" }, jar(goals.maxOfOrNull { b.share(it) } ?: 0f), Modifier.weight(1f).testTag("go_goals")) { go("goals") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             val debts = b.plansOf(Due.DEBT); val owe = debts.sumOf { (it.target - b.reached(it)).coerceAtLeast(0) }; val more = b.incomesOf(mo).sumOf { it.amount }
@@ -209,7 +209,7 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(if (how) "أخفِها" else "كيف انحسب؟", style = t.titleSmall, color = c.tertiary); Icon(Icons.ChevronDown, null, Modifier.size(16.dp).graphicsLayer { rotationZ = if (how) 180f else 0f }, tint = c.tertiary) }
         AnimatedVisibility(how) {
             Column(Modifier.padding(top = 6.dp)) {
-                Line("دخلك", b.earned(mo), "incomes", go); if (b.carried(mo) > 0) Line("فائض راتب ${b.before(mo)?.let { Days.salaryMonth(it.nextPay) }.orEmpty()}", b.carried(mo), "incomes", go, "line_carry"); Line("الفواتير", -b.held(mo, Due.BILL), "bills", go); Line("ادخار الأهداف", -b.held(mo, Due.GOAL), "goals", go); Line("أقساط الديون", -b.held(mo, Due.DEBT), "debts", go); Line("اللي صرفته", -b.spent(mo), "spends", go)
+                Line("دخلك", b.earned(mo), "incomes", go); if (b.carried(mo) > 0) Line("فائض راتب ${b.before(mo)?.let { Days.salaryMonth(it.nextPay) }.orEmpty()}", b.carried(mo), "incomes", go, "line_carry"); Line("الفواتير", -b.held(mo, Due.BILL), "bills", go); Line("الادخار", -b.held(mo, Due.GOAL), "goals", go); Line("أقساط الديون", -b.held(mo, Due.DEBT), "debts", go); Line("اللي صرفته", -b.spent(mo), "spends", go)
                 HorizontalDivider(Modifier.padding(vertical = 4.dp), color = c.outlineVariant); Line("الباقي", free, null, go); val wait = b.duesOf(mo).filter { !it.paid }.sumOf { it.amount }
                 if (wait > 0) Text("منها ${money(wait)} ريال محجوزة لشي ما دفعته للحين.", style = t.bodySmall, color = c.onSurfaceVariant)
                 Text("الفواتير والأقساط محجوزة من راتبك حتى قبل ما تدفعها، عشان ما تنصرف بالغلط.", style = t.bodySmall, color = c.onSurfaceVariant)

@@ -154,11 +154,17 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
             ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { more = true }
         }
         ReaderBottom(quiet, cur, pdf.count, cur, pdf.count, !ltr, { slide = it }, { slide?.let { i -> leap(i); slide = null } }, above = {
-            if (book.text == Book.NOT_LOOKED || book.text == Book.TAKING) Text("أطلّع نص الكتاب. أول ما يجهز يطلع زر النص فوق، وفيه التظليل وتكبير الخط والاستماع.", Modifier.padding(bottom = 8.dp).testTag("text_coming"), style = t.bodySmall, color = c.onSurfaceVariant)
+            if (book.text == Book.NOT_LOOKED || book.text == Book.TAKING) Text("أطلّع نص الكتاب. أول ما يجهز يطلع لك التظليل والاستماع هنا.", Modifier.padding(bottom = 8.dp).testTag("text_coming"), style = t.bodySmall, color = c.onSurfaceVariant)
             if (cur >= pdf.count - 1) FinishedIt(book, today, ::say)
         }) {
             if ("chapters" !in hidden) Tool(Icons.List, "الفصول", "tool_btn_chapters") { list = true }
-            Tool(Icons.Palette, "العرض", "pdf_look") { look = true }
+            // the features of a typeset book are at hand here too: they open its text on this page, and begin
+            if (book.hasText) {
+                fun wish(w: Nav.Wish) { nav.wish = w; toText(cur, if (latest.lastPage == cur) latest.lastOffset else 0) }
+                if ("marker" !in hidden) Tool(Icons.Highlighter, "تظليل", "pdf_mark") { wish(Nav.Wish.MARK) }
+                if ("listen" !in hidden) Tool(Icons.Headphones, "استماع", "pdf_listen") { wish(Nav.Wish.LISTEN) }
+            }
+            Tool(Icons.Palette, if (book.hasText) "العرض" else "لون الصفحة", "pdf_look") { look = true }
             if ("sounds" !in hidden) Tool(Icons.AudioLines, "أصوات", "tool_btn_sounds", sound != null) { sounds = true }
             if ("jump" !in hidden) Tool(Icons.Hash, "صفحة", "jump_btn") { jump = true }
         }

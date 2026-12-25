@@ -41,7 +41,8 @@ private val heights = listOf(.26f, .34f, .46f, .52f, .62f, .68f, .75f, .81f, .87
 private fun height(g: Grove) = heights[g.shape] + (heights[g.next] - heights[g.shape]) * g.way * .8f
 
 /** What it still needs, in his words. */
-fun treeSays(g: Grove) = "باقي ${fullDays(g.left(g.next))} وتصير ${shapeNames[g.next]}"
+/** A full day of the tree is said for what it is: a session in everything he learns. */
+fun treeSays(g: Grove) = "تصير ${shapeNames[g.next]} بعد ${days(g.left(g.next))} تخلص فيها كل مجالاتك"
 fun treesCount(n: Int) = if (n == 1) "شجرة وحدة" else if (n == 2) "شجرتين" else if (n % 100 in 3..10) "$n أشجار" else "$n شجرة"
 
 /** The juniper that grows with what he learns, those grown before it, and what the year has held. The slider goes through its shapes, not through days. */

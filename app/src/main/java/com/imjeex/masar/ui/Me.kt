@@ -1,5 +1,7 @@
 package com.imjeex.masar.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -98,21 +100,23 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             }
         }
         val l = all.life; val today = Days.of(m.now, 0); val coming = l.on(today).count { !l.isDone(it, today) }; val aims = l.aims.filter { !it.hidden }
+        Group("كل يوم")
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
+            Door("اليوميات", if (l.journalOn(m.today) != null) "كتبت اليوم" else "وش صار اليوم؟", R.drawable.thing_journal, "go_diary", Modifier.weight(1f)) { go("diary") }
+            Door("العادات", if (all.habits.isEmpty()) "أضف أول عادة" else "${all.doneOn(m.today)} من ${all.habits.size} اليوم", R.drawable.plant_daisy, "go_habits", Modifier.weight(1f)) { go("habits") }
+        }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("الأسبوع", if (coming > 0) "عندك اليوم ${eventsCount(coming)}" else if (l.on(today).isEmpty()) "اليوم فاضي" else "خلصت أنشطة اليوم", R.drawable.thing_week, "go_week", Modifier.weight(1f)) { go("week") }
-            Door("اليوميات", if (l.journalOn(m.today) != null) "كتبت اليوم" else "وش صار اليوم؟", R.drawable.thing_journal, "go_diary", Modifier.weight(1f)) { go("diary") }
-        }
-        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
-            Door("العادات", if (all.habits.isEmpty()) "أضف أول عادة" else "${all.doneOn(m.today)} من ${all.habits.size} اليوم", R.drawable.plant_daisy, "go_habits", Modifier.weight(1f)) { go("habits") }
-            Door("أهدافي", if (aims.isEmpty()) "علّق أول هدف" else reached(aims), R.drawable.thing_goal, "go_aims", Modifier.weight(1f)) { go("aims") }
-        }
-        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("النوم والتنفس", if (all.prefs.asleepAt > 0) "نايم الحين" else l.sleeps.maxByOrNull { it.start }?.let { "نمت ${hours(it.minutes)}" } ?: "خذ لك نفس", R.drawable.thing_sleep, "go_care", Modifier.weight(1f)) { go("care") }
+        }
+        Group("على المدى البعيد")
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
+            Door("أهدافي", if (aims.isEmpty()) "علّق أول هدف" else reached(aims), R.drawable.thing_goal, "go_aims", Modifier.weight(1f)) { go("aims") }
             Door("الميداليات", (badges(all).count { it.got } + all.courses.count { it.finished } + all.habits.count { stationAt(all.daysOf(it)) > 0 }).let { if (it == 0) "أولها قريب" else "أخذت ${medalsCount(it)}" }, R.drawable.medal, "go_medals", Modifier.weight(1f)) { go("medals") }
         }
+        Group("أرقامك للحين")
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
-        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }
-        Text("نقاطك ${all.points}. العادة $HABIT_POINTS، والشمعة $CANDLE_POINTS، والمزاج $MOOD_POINTS، ولو غبت ما ينقص شي.", Modifier.padding(horizontal = 16.dp).testTag("points"), style = t.bodySmall, color = c.onSurfaceVariant)
+        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "أيام إنجازك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }
         Card(Modifier.fillMaxWidth()) {
             CardTitle("الإعدادات")
             SettingRow(Icons.User, "اسمك", null, p.name.ifBlank { "بدون" }, Modifier.testTag("set_name")) { open = "name" }
@@ -121,6 +125,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
                 val now = Clock.now(); if (Days.of(now, v) != Days.of(now, p.dayStart)) say("يومك الحين صار ${Days.weekday(Days.of(now, v))}، واللي سجلته باقي على تاريخه", null) {}
                 set { it.copy(dayStart = v) }
             }
+            SettingRow(Icons.Clock, "شكل الساعة", null, if (p.h24) "24 ساعة" else "12 ساعة", Modifier.testTag("set_clock")) { open = "clock" }
             SettingRow(Icons.Flame, "مدة جلسة التعلّم", null, minutes(p.sessionMinutes), Modifier.testTag("set_learn")) { open = "learn" }
             SettingRow(Icons.Moon, "ساعات الهدوء", "ما يرن فيها إلا اللي تختاره", if (p.quiet) "${Days.clock(p.quietFrom)} إلى ${Days.clock(p.quietTo)}" else "مقفلة", Modifier.testTag("set_quiet")) { open = "quiet" }
             SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) + "، يوم ${p.payday}" else if (p.budget > 0) "الميزانية ${riyals(p.budget)}" else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
@@ -138,6 +143,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
     val close = { open = "" }
     when (open) {
         "name" -> Sheet(close, "name_sheet", "اسمك") { var n by rememberSaveable { mutableStateOf(p.name) }; Field(n, { n = it.cut(24) }, "وش نناديك؟", "name_field"); MainButton("احفظ", Modifier.fillMaxWidth().testTag("name_save")) { set { it.copy(name = n.trim()) }; close() } }
+        "clock" -> Sheet(close, "clock_sheet", "شكل الساعة") { Text("يمشي على كل الأوقات في التطبيق.", style = t.bodyMedium, color = c.onSurfaceVariant); ClockChoice(app) }
         "learn" -> Sheet(close, "learn_sheet", "مدة جلسة التعلّم") { Card(Modifier.fillMaxWidth()) { LearnGoals(p) { set(it) } }; Text("تطلع لك جاهزة مع كل جلسة، وتقدر تغيّرها وقتها. ومجالاتك وكورساتك تعدلها من شاشة التعلّم.", style = t.bodyMedium, color = c.onSurfaceVariant) }
         "quiet" -> Sheet(close, "quiet_sheet", "ساعات الهدوء") {
             fun put(f: (Prefs) -> Prefs) { app.setQuiet(f) }
@@ -165,6 +171,8 @@ val looks = listOf("مع الشمس", "فاتح", "داكن")
 fun LearnGoals(p: Prefs, onChange: ((Prefs) -> Prefs) -> Unit) {
     Stepper("مدة الجلسة", p.sessionMinutes, minutes(p.sessionMinutes), 5..180, 5, "goal_minutes") { v -> onChange { it.copy(sessionMinutes = v) } }
 }
+
+@Composable private fun Group(text: String) = Text(text, Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = t.titleMedium, color = c.onSurfaceVariant)
 
 @Composable
 private fun Fact(big: String, small: String, modifier: Modifier) = Card(modifier.fillMaxHeight(), pad = 14) { Text(big, style = t.headlineSmall, color = c.secondary); Text(small, style = t.bodySmall, color = c.onSurfaceVariant) }

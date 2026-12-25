@@ -36,9 +36,16 @@ class LogicTest {
     @Test fun missedDaysTakeNothingAway() {
         val h = Habit(1, "قراءة", "book", 0, 0)
         val a = All(true, Prefs(), listOf(h), setOf(Done(1, 10), Done(1, 11), Done(1, 20)), listOf(Session(5, 20, "إكسل", 1500, true), Session(6, 21, "إكسل", 300, false)), listOf(Mood(20, 4)))
-        assertEquals(4, a.activeDays); assertEquals(3, a.daysOf(h)); assertEquals(3 * 10 + 15 + 5, a.points); assertEquals(1, a.candles(20)); assertEquals(0, a.candles(21))
+        assertEquals(4, a.activeDays); assertEquals(3, a.daysOf(h)); assertEquals(1, a.candles(20)); assertEquals(0, a.candles(21))
         assertEquals(listOf("إكسل" to 1800), a.week(21))
-        assertEquals("a removed habit keeps its points", a.points, a.copy(everyHabit = listOf(h.copy(hidden = true))).points)
+        assertEquals("a removed habit keeps its days", 4, a.copy(everyHabit = listOf(h.copy(hidden = true))).activeDays)
+    }
+    /** By the calendar of Umm al-Qura. */
+    @Test fun bothCalendarsAndBothClocks() {
+        fun d(s: String) = LocalDate.parse(s).toEpochDay()
+        assertEquals("16 رجب (7) 1448", Days.hijri(d("2026-12-25"))); assertEquals("1 رمضان (9) 1448", Days.hijri(d("2027-02-08"))); assertEquals(12, Days.monthNumber(d("2026-12-25")))
+        try { assertEquals(listOf("12:05 ص", "9:00 ص", "12:00 م", "9:30 م"), listOf(5, 540, 720, 1290).map(Days::clock)); Days.h24 = true; assertEquals(listOf("0:05", "9:00", "12:00", "21:30"), listOf(5, 540, 720, 1290).map(Days::clock)) } finally { Days.h24 = false }
+        assertTrue(Prefs.of(Prefs(h24 = true).rows()).h24); assertFalse(Prefs.of(emptyList()).h24)
     }
     @Test fun backupComesBackTheSame() {
         val b = BackupData(listOf(Habit(1, "مشي \"بعد العصر\"", "walk", 0, 100), Habit(2, "x", "target", 1, 100, true)), listOf(Done(1, 100)), listOf(Session(7, 100, "دبلوم", 1500, true)), listOf(Mood(100, 5, "يوم\nزين")), Prefs(onboarded = true, name = "مجيد", fields = listOf("إكسل", "أ,ب"), salary = 5000).rows())

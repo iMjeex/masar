@@ -1,5 +1,6 @@
 package com.imjeex.masar
 
+import kotlinx.coroutines.flow.onEach
 import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationChannel
@@ -8,8 +9,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
@@ -53,12 +52,12 @@ class App : Application() {
         val more = combine(week, pages, dao.aims(), dao.steps(), dao.sleeps()) { w, p, a, s, z -> w.copy(books = p.books, readings = p.readings, journal = p.journal, aims = a, steps = s, sleeps = z) }
         val shelf = combine(library.dao.shelves(), library.dao.highlights(), library.dao.words(), ::Triple)
         combine(life, money, more, shelf, dao.courses()) { l, m, o, (s, h, w), k -> l.copy(money = m, life = o.copy(shelves = s, marks = h, words = w), courses = k) }
-            .stateIn(scope, SharingStarted.Eagerly, All())
+            .onEach { Days.h24 = it.prefs.h24 }.stateIn(scope, SharingStarted.Eagerly, All())
     }
 
     /** Every change goes through here, one after the other, in the order he made them. */
     fun write(f: suspend App.() -> Unit) = scope.launch(start = CoroutineStart.UNDISPATCHED) { writing.withLock { f() } }
-    suspend fun prefsNow() = Prefs.of(dao.settingList())
+    suspend fun prefsNow() = Prefs.of(dao.settingList()).also { Days.h24 = it.h24 }
     suspend fun prefs(f: (Prefs) -> Prefs) = dao.putSettings(f(prefsNow()).rows())
     suspend fun today() = Days.of(Clock.now(), prefsNow().dayStart)
 
@@ -93,10 +92,9 @@ class App : Application() {
         dao.putHabits(listOf(old?.copy(name = name, icon = icon, hidden = false) ?: Habit((l.maxOfOrNull { it.id } ?: 0) + 1, name, icon, (l.maxOfOrNull { it.position } ?: 0) + 1, today())))
     }
     fun hideHabit(h: Habit, hidden: Boolean) = write { dao.putHabits(listOf(h.copy(hidden = hidden))) }
-    /** The face and the line are written apart, so neither can put back an older version of the other. */
+    /** A line that an older version kept beside the face stays with it. */
     fun moodLevel(day: Long, level: Int) = write { dao.putMoods(listOf(Mood(day, level, dao.moodList().firstOrNull { it.day == day }?.note.orEmpty()))) }
     fun clearMood(day: Long) = write { dao.clearMood(day) }
-    fun moodNote(day: Long, note: String) = write { dao.moodList().firstOrNull { it.day == day }?.let { dao.putMoods(listOf(it.copy(note = note))) } }
 
     // ---------------------------------------------------------------- learning sessions
     fun startSession(field: String, seconds: Int) = write {
@@ -139,10 +137,10 @@ class App : Application() {
         try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
     }
 
-    /** The screen is in front of him: it says so itself, with the phone's own sound. */
+    /** The app is in front of him. */
     @Volatile var seen = false
+    /** Said from the top of the screen, also while the app is open: he may be on another page of it. */
     private fun tellDone(r: Run) {
-        if (seen) { runCatching { RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.apply { audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build() }?.play() }; return }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "نهاية جلسة التعلّم", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

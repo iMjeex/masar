@@ -50,7 +50,7 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) app.bringIn(listOf(uri), waiting = b, tell = tell) }
     fun choose() { runCatching { file.launch(arrayOf("application/pdf")) }.onFailure { tell("ما لقيت مدير ملفات في الجوال") } }
 
-    val mine = lib.highlights.filter { it.bookId == id }; val left = (b.pages - b.page).coerceAtLeast(0); val chapters = if (here) rememberChapters(b) else emptyList()
+    val mine = lib.highlights.filter { it.bookId == id }; val left = (b.pages - b.page).coerceAtLeast(0); val over = b.state == Book.DONE; val chapters = if (here) rememberChapters(b) else emptyList()
     val at = if (b.started) chapters?.let { Chapters.current(it, b.lastPage, b.lastOffset) } ?: -1 else -1
     val today = com.imjeex.masar.logic.Days.of(m.now, 0)
     val skin = rememberBookSkin(b, BackCover(b.percent, mine.maxByOrNull { it.createdAt }?.text.orEmpty(), listOfNotNull(
@@ -69,25 +69,25 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
             } else Card(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (b.started) "صفحة ${b.page} من ${b.pages}" else pagesCount(b.pages), Modifier.testTag("book_where"), style = t.titleMedium)
-                        Text(if (b.started) (if (left == 0) "وصلت آخره" else "باقي ${pagesCount(left)}") + (if (at >= 0) "، ${chapters!![at].title}" else "") else "ما بديت فيه للحين", style = t.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (over) "قريته كامل" else if (b.started) "صفحة ${b.page} من ${b.pages}" else pagesCount(b.pages), Modifier.testTag("book_where"), style = t.titleMedium)
+                        Text(if (over) (if (b.doneDay > 0) "خلصته ${com.imjeex.masar.logic.Days.dayDate(b.doneDay)}، " else "") + pagesCount(b.pages) else if (b.started) (if (left == 0) "وصلت آخره" else "باقي ${pagesCount(left)}") + (if (at >= 0) "، ${chapters!![at].title}" else "") else "ما بديت فيه للحين", style = t.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(percent(b.percent), Modifier.testTag("book_percent"), style = t.headlineSmall, color = c.secondary)
                 }
                 ChapterBar(b, chapters.orEmpty(), Modifier.padding(top = 10.dp).semantics { contentDescription = "قريت ${percent(b.percent)} من الكتاب" })
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(8.dp)) {
-                    MainButton(if (b.nailApart) "أكمل من المسمار" else if (b.started) "أكمل القراءة" else "ابدأ القراءة", Modifier.weight(1f).testTag("read"), Icons.BookOpen) { nav.carryOn(b) }
+                    MainButton(if (over) "اقراه من جديد" else if (b.nailApart) "أكمل من المسمار" else if (b.started) "أكمل القراءة" else "ابدأ القراءة", Modifier.weight(1f).testTag("read"), Icons.BookOpen) { if (over) nav.goTo(b, 0) else nav.carryOn(b) }
                     QuietButton("الفصول", Modifier.testTag("chapters")) { list = true }
                 }
-                if (b.nailApart) TextButton({ nav.open(b) }, Modifier.fillMaxWidth().testTag("read_last")) { Text("أو من آخر صفحة وصلتها، ${b.page}", style = t.titleSmall, color = c.secondary) }
+                if (b.nailApart && !over) TextButton({ nav.open(b) }, Modifier.fillMaxWidth().testTag("read_last")) { Text("أو من آخر صفحة وصلتها، ${b.page}", style = t.titleSmall, color = c.secondary) }
                 if (b.text == Book.TAKING || b.text == Book.NOT_LOOKED) Text("أطلّع نص الكتاب من ملفه، ثواني ويجهز للتظليل وتكبير الخط.", Modifier.padding(top = 10.dp), style = t.bodySmall, color = c.onSurfaceVariant)
-                if (b.text == Book.PICTURES) Text("هالكتاب مصوّر، فتقراه بصفحاته الأصلية. التظليل وتكبير الخط والاستماع ما تشتغل عليه.", Modifier.padding(top = 10.dp).testTag("pictures"), style = t.bodySmall, color = c.onSurfaceVariant)
+                if (b.text == Book.PICTURES) Text("هالكتاب صفحاته صور، فتقراه مثل ما هو، ومعه المسمار ولون الصفحة. الصوت والتظليل وحجم الخط تحتاج كتاب نصّي.", Modifier.padding(top = 10.dp).testTag("pictures"), style = t.bodySmall, color = c.onSurfaceVariant)
                 if (b.text == Book.PICTURES && remember(b.id) { app.library.gaveUp(id).exists() }) TextButton({ app.shelve { tryAgain(id) }.invokeOnCompletion { app.takeTexts() } }, Modifier.testTag("text_again")) { Text("جرّب تطلّع نصه مرة ثانية", style = t.titleSmall, color = c.secondary) }
             }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) { stateNames.forEach { (k, name) -> Chip(name, b.state == k, Modifier.testTag("set_$k")) { app.shelve { setState(id, k, m.today) } } } }
             val nail = b.nail
-            if (nail != null && here) InfoCard(Icons.Pin, "وقفت عند المسمار", "صفحة ${nail.page + 1}" + if (nail.inText && nail.snippet.isNotBlank()) "، «${oneLine(nail.snippet)}»" else "", Modifier.testTag("book_nail")) { nav.carryOn(b) }
-            else if (b.lastSnippet.isNotBlank() && here) InfoCard(Icons.Bookmark, "وقفت عند", "«${oneLine(b.lastSnippet)}»", Modifier.testTag("book_stop")) { nav.open(b) }
+            if (nail != null && here && !over) InfoCard(Icons.Pin, "وقفت عند المسمار", "صفحة ${nail.page + 1}" + if (nail.inText && nail.snippet.isNotBlank()) "، «${oneLine(nail.snippet)}»" else "", Modifier.testTag("book_nail")) { nav.carryOn(b) }
+            else if (b.lastSnippet.isNotBlank() && here && !over) InfoCard(Icons.Bookmark, "وقفت عند", "«${oneLine(b.lastSnippet)}»", Modifier.testTag("book_stop")) { nav.open(b) }
             val words = lib.words.count { it.bookId == id }
             if (mine.isNotEmpty() || words > 0) InfoCard(Icons.Highlighter, if (mine.isEmpty()) "مفردات هالكتاب" else marksCount(mine.size) + " من هالكتاب", if (mine.isEmpty()) wordsCount(words) else "آخرها ${agoLabel(mine.maxOf { it.createdAt }, today)}", Modifier.testTag("book_marks")) { nav.go(Screen.Kept(id)) }
             Card(Modifier.fillMaxWidth(), pad = 16) {

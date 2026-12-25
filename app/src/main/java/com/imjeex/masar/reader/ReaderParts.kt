@@ -218,7 +218,7 @@ fun BoxScope.ModeHint(text: String?, done: String, tag: String, onDone: () -> Un
     }
 
 @Composable
-fun JumpDialog(count: Int, onDismiss: () -> Unit, onGo: (Int) -> Unit) = Sheet(onDismiss, "jump_sheet", "روح لصفحة") {
+fun JumpDialog(count: Int, onDismiss: () -> Unit, onGo: (Int) -> Unit) = Sheet(onDismiss, "jump_sheet", guard = false, title = "روح لصفحة") {
     var v by remember { mutableStateOf("") }; val n = v.toIntOrNull() ?: 0
     Field(v, { v = digits(it).take(5) }, "من 1 إلى $count", "jump_field", number = true)
     MainButton("روح", Modifier.fillMaxWidth().testTag("jump_go"), enabled = n in 1..count) { onGo(n - 1) }

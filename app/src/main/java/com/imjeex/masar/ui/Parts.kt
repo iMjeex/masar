@@ -1,5 +1,6 @@
 package com.imjeex.masar.ui
 
+import com.imjeex.masar.app
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asImageBitmap
@@ -73,7 +74,10 @@ private fun Pill(text: String, icon: ImageVector?, bg: Color, fg: Color, modifie
         Text(text, style = t.labelLarge, color = ink, textAlign = TextAlign.Center)
     }
 }
-@Composable fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.primary, c.onPrimary, modifier, enabled, onClick)
+@Composable fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
+    val draft = LocalDraft.current; if (draft != null) SideEffect { draft.name = text; draft.save = if (enabled) onClick else null; draft.keeps = true }
+    Pill(text, icon, c.primary, c.onPrimary, modifier, enabled, onClick)
+}
 @Composable fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.surfaceContainerHigh, c.onSurface, modifier.border(1.dp, c.outline.copy(alpha = .45f), CircleShape), enabled, onClick)
 
 /** A message can be pushed aside instead of waited for. */
@@ -135,7 +139,7 @@ fun Bar(share: Float, modifier: Modifier = Modifier, color: Color = c.tertiary) 
 
 @Composable
 fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) =
-    Row(modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (on) c.secondaryContainer else c.surfaceContainerHigh).border(1.dp, if (on) c.tertiary else c.outline.copy(alpha = .45f), CircleShape).selectable(on, role = Role.Checkbox, onClick = onClick).padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (on) c.secondaryContainer else c.surfaceContainerHigh).border(1.dp, if (on) c.tertiary else c.outline.copy(alpha = .45f), CircleShape).selectable(on, role = Role.Checkbox, onClick = LocalDraft.current.touching(onClick)).padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         val ink = if (on) c.onSecondaryContainer else c.onSurface
         if (on || icon != null) Icon(if (on) Icons.Check else icon!!, null, Modifier.size(18.dp), tint = ink)
         Text(text, style = t.titleSmall, color = ink)
@@ -145,6 +149,7 @@ fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, icon: ImageVe
 @Composable
 fun Stepper(label: String, value: Int, shown: String, range: IntRange, step: Int, tag: String, onChange: (Int) -> Unit) =
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        val draft = LocalDraft.current; val onChange: (Int) -> Unit = { draft?.touched = true; onChange(it) }
         Text(label, Modifier.weight(1f), style = t.bodyLarge)
         // the sign of the last button, and not the air around it, ends where the card's words end
         Row(Modifier.offset(x = 17.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -156,24 +161,38 @@ fun Stepper(label: String, value: Int, shown: String, range: IntRange, step: Int
 
 @Composable
 fun Field(value: String, onChange: (String) -> Unit, label: String, tag: String, modifier: Modifier = Modifier, number: Boolean = false, lines: Int = 1) =
-    OutlinedTextField(value, onChange, modifier.fillMaxWidth().testTag(tag), label = { Text(label, style = LocalTextStyle.current) }, singleLine = lines == 1, minLines = lines, textStyle = t.bodyLarge, shape = MaterialTheme.shapes.medium,
+    OutlinedTextField(value, LocalDraft.current.let { d -> { s: String -> if (s != value) d?.touched = true; onChange(s) } }, modifier.fillMaxWidth().testTag(tag), label = { Text(label, style = LocalTextStyle.current) }, singleLine = lines == 1, minLines = lines, textStyle = t.bodyLarge, shape = MaterialTheme.shapes.medium,
         keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.tertiary, focusedLabelColor = c.tertiary, cursorColor = c.tertiary, unfocusedBorderColor = c.outline))
 
 /** Reads ٣٥٠٠, 3,500 and 3500 the same way. */
 fun digits(s: String): String = s.map { when (it) { in '٠'..'٩' -> '0' + (it - '٠'); in '۰'..'۹' -> '0' + (it - '۰'); else -> it } }.filter { it in '0'..'9' }.joinToString("").take(9)
 
+/** What he has put into a sheet and not kept yet. The fields in it say when they are [touched]; its main button is what would keep it: [keeps] when there is one, [save] while it can be pressed. */
+class Draft { var touched by mutableStateOf(false); var name = ""; var save: (() -> Unit)? = null; var keeps = false; var asking by mutableStateOf(false) }
+val LocalDraft = staticCompositionLocalOf<Draft?> { null }
+fun Draft?.touching(f: () -> Unit): () -> Unit = if (this == null) f else ({ touched = true; f() })
+/** For what is kept at once, inside a sheet that keeps the rest later. */
+@Composable fun KeptAtOnce(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDraft provides null, content = content)
+
+/** [guard]: what was put in and not kept is asked about before the sheet goes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(onDismiss: () -> Unit, tag: String, title: String, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) =
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.background, contentColor = c.onSurface) {
+fun Sheet(onDismiss: () -> Unit, tag: String, title: String, scroll: Boolean = true, guard: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val draft = remember { Draft() }
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true) { to -> if (guard && to == SheetValue.Hidden && draft.touched && draft.keeps) { draft.asking = true; false } else true }, containerColor = c.background, contentColor = c.onSurface) {
         // a sheet is a window of its own: it has to be told the direction again
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDraft provides draft) {
             Column(Modifier.fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().imePadding().testTag(tag), Arrangement.spacedBy(GAP)) {
                 Text(title, Modifier.semantics { heading() }, style = t.headlineSmall, color = c.secondary); content()
             }
+            if (draft.asking) { val save = draft.save; AlertDialog({ draft.asking = false }, containerColor = c.surfaceContainer,
+                title = { Text("ما حفظت اللي كتبته", style = t.titleLarge, color = c.secondary) }, text = { Text(if (save == null) "باقي شي ناقص قبل ما ينحفظ. تكمّله، ولا تطلع بدونه؟" else "تحفظه قبل ما تطلع؟", style = t.bodyLarge, color = c.onSurface) },
+                confirmButton = { TextButton({ draft.asking = false; save?.invoke() }, Modifier.testTag("draft_save")) { Text(if (save == null) "أكمّله" else draft.name, style = t.labelLarge, color = c.tertiary) } },
+                dismissButton = { TextButton({ draft.asking = false; onDismiss() }, Modifier.testTag("draft_drop")) { Text("تجاهل", style = t.labelLarge, color = c.error) } }) }
         }
     }
+}
 
 @Composable
 fun Ask(title: String, text: String, yes: String, onDismiss: () -> Unit, no: String = "إلغاء", loses: Boolean = true, onYes: () -> Unit) = AlertDialog(onDismiss, containerColor = c.surfaceContainer,
@@ -184,21 +203,26 @@ fun Ask(title: String, text: String, yes: String, onDismiss: () -> Unit, no: Str
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeDialog(title: String, value: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
-    val s = rememberTimePickerState(value / 60, value % 60, is24Hour = false)
+    val app = LocalContext.current.app; val h24 = Days.h24; val s = key(h24) { rememberTimePickerState(value / 60, value % 60, is24Hour = h24) }
     AlertDialog(onDismiss, modifier = Modifier.padding(horizontal = 12.dp), containerColor = c.surfaceContainer, title = { Text(title, style = t.titleLarge, color = c.secondary) },
         confirmButton = { TextButton({ onPick(s.hour * 60 + s.minute); onDismiss() }, Modifier.testTag("time_ok")) { Text("احفظ", style = t.labelLarge, color = c.tertiary) } },
         dismissButton = { TextButton(onDismiss) { Text("إلغاء", style = t.labelLarge, color = c.onSurface) } },
-        text = { Box(Modifier.fillMaxWidth(), Alignment.Center) {
+        text = { Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
             // hours stand to the left of minutes in Arabic too
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { TimeInput(s) }
+            KeptAtOnce { ClockChoice(app) }
         } })
 }
+
+/** Twelve hours or twenty-four, for the whole app. */
+@Composable
+fun ClockChoice(app: com.imjeex.masar.App) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(false to "12 ساعة", true to "24 ساعة").forEach { (on, name) -> Chip(name, Days.h24 == on, Modifier.testTag(if (on) "clock_24" else "clock_12")) { app.write { prefs { it.copy(h24 = on) } } } } }
 
 @Composable
 fun TimeRow(label: String, sub: String?, value: Int, tag: String, icon: ImageVector? = null, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRow(icon, label, sub, Days.clock(value), Modifier.testTag(tag)) { open = true }
-    if (open) TimeDialog(label, value, { open = false }, onPick)
+    val draft = LocalDraft.current; SettingRow(icon, label, sub, Days.clock(value), Modifier.testTag(tag)) { open = true }
+    if (open) TimeDialog(label, value, { open = false }) { draft?.touched = true; onPick(it) }
 }
 
 @Composable

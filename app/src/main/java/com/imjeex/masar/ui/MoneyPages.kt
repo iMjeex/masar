@@ -68,7 +68,7 @@ fun BillsPage(b: Money, mo: Month, app: App, back: () -> Unit, open: (MoneySheet
 @Composable
 fun PlansPage(b: Money, mo: Month, kind: Int, app: App, back: () -> Unit, say: Say, open: (MoneySheet) -> Unit) {
     val goal = kind == Due.GOAL; val l = b.plansOf(kind)
-    Page(if (goal) "goals" else "debts", if (goal) "الأهداف" else "الديون", when { l.isEmpty() -> if (goal) "تجمع لشي؟ نحجز له من كل راتب" else "سجّل اللي عليك ونقسّطه من كل راتب"; goal -> "وفّرت ${money(l.sumOf { b.reached(it) })} ريال"; else -> "باقي عليك ${money(l.sumOf { (it.target - b.reached(it)).coerceAtLeast(0) })} ريال" }, back) {
+    Page(if (goal) "goals" else "debts", if (goal) "الادخار" else "الديون", when { l.isEmpty() -> if (goal) "تجمع لشي؟ نحجز له من كل راتب" else "سجّل اللي عليك ونقسّطه من كل راتب"; goal -> "وفّرت ${money(l.sumOf { b.reached(it) })} ريال"; else -> "باقي عليك ${money(l.sumOf { (it.target - b.reached(it)).coerceAtLeast(0) })} ريال" }, back) {
         items(l, { it.id }) { p ->
             val got = b.reached(p); val rest = (p.target - got).coerceAtLeast(0); val due = b.duesOf(mo).firstOrNull { it.kind == kind && it.plan == p.id && it.monthly }; val late = b.duesOf(mo).firstOrNull { it.kind == kind && it.plan == p.id && it.late }; val lateLeft = b.lateOf(p, mo.id)
             Card(Modifier.fillMaxWidth().testTag("plan_${p.name}")) {
@@ -80,9 +80,9 @@ fun PlansPage(b: Money, mo: Month, kind: Int, app: App, back: () -> Unit, say: S
                         Text(when { rest == 0L -> if (goal) "كمّلته" else "خلصت منه"; p.monthly <= 0 -> "باقي ${money(rest)}، وما حددت له مبلغ شهري"; else -> "كل شهر ${money(p.monthly)}، " + ((rest - lateLeft - (due?.takeIf { !it.paid }?.amount ?: 0)).coerceAtLeast(0) + p.monthly - 1).div(p.monthly).toInt().let { n -> if (due == null && n == 0) "وما بقي إلا حق الشهر اللي فات" else if (due == null) "يبدأ من راتبك الجاي، ويخلص في ${monthsCount(n)}" else if (n == 0) "ويكمل هالشهر" else "ويبقى ${monthsCount(n)} بعد هالشهر" } }, style = t.bodySmall, color = c.onSurfaceVariant)
                     }
                 }
-                if (late != null) Chip(if (late.paid) "سددت ${money(late.amount)} من الشهر اللي فات" else "عليك ${money(late.amount)} من الشهر اللي فات. سددتها؟", late.paid, Modifier.padding(top = 10.dp).testTag("late_${p.name}")) { app.pay(late) }
+                if (late != null) Chip(if (late.paid) "سددت ${money(late.amount)} من الشهر اللي فات" else "سجّل سداد ${money(late.amount)} من الشهر اللي فات", late.paid, Modifier.padding(top = 10.dp).testTag("late_${p.name}")) { app.pay(late) }
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    if (due != null) Chip(if (due.paid) (if (goal) "وفّرت حق هالشهر" else "سددت قسط هالشهر") else (if (goal) "وفّرت ${money(due.amount)}؟" else "سددت ${money(due.amount)}؟"), due.paid, Modifier.weight(1f, false).testTag("part_${p.name}")) { app.pay(due) }
+                    if (due != null) Chip(if (due.paid) (if (goal) "وفّرت حق هالشهر" else "سددت قسط هالشهر") else (if (goal) "سجّل ادخار ${money(due.amount)}" else "سجّل سداد ${money(due.amount)}"), due.paid, Modifier.weight(1f, false).testTag("part_${p.name}")) { app.pay(due) }
                     if (rest - lateLeft > 0) Chip(if (goal) "أضف له" else "سدّد زيادة", false, Modifier.testTag("more_${p.name}"), Icons.Plus) { open(MoneySheet.More(p)) }
                 }
                 b.extras(mo, p).forEach { e -> Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("${if (goal) "أضفت له" else "سددت زيادة"} ${money(e.amount)}، ${Days.date(e.paidAt ?: mo.startedAt)}", Modifier.weight(1f), style = t.bodyMedium, color = c.onSurfaceVariant)

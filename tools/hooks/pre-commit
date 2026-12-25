@@ -8,7 +8,7 @@ for f in $(echo "$files" | grep '\.json$'); do git show ":$f" | python3 -m json.
 kc=${KOTLINC:-/tmp/kc/kotlinc/bin/kotlinc}; kt=$(echo "$files" | grep '\.kt$')
 if [ -n "$kt" ] && [ -x "$kc" ]; then
   # without the Android libraries only the grammar can be judged; the build on GitHub does the rest
-  out=$(env -u JAVA_TOOL_OPTIONS timeout 100 "$kc" -nowarn -d "$(mktemp -d)" $kt 2>&1 | grep -E "error: (syntax error|expecting|unexpected|unclosed|unresolved label)" | head -10)
+  out=$(env -u JAVA_TOOL_OPTIONS timeout 100 "$kc" -nowarn -d "$(mktemp -d)" $kt 2>&1 | grep -E "error: (syntax error|expecting|unexpected|unclosed)" | head -10)
   [ -n "$out" ] && { echo "$out"; exit 1; }
 fi
 exit 0

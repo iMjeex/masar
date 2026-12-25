@@ -20,6 +20,9 @@ class Nav(start: List<Screen> = listOf(Screen.Shelves)) {
     val top get() = stack.last()
     /** A book is open: it has the whole screen. */
     val reading get() = top is Screen.Text || top is Screen.Pdf
+    /** What he pressed on the original page and only the text can do: the text opens and does it. */
+    enum class Wish { MARK, LISTEN }
+    var wish: Wish? = null
     fun go(s: Screen) { stack.add(s) }
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }

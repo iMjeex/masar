@@ -1,9 +1,14 @@
 package com.imjeex.masar.logic
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.chrono.HijrahDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoField
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.asin
@@ -29,13 +34,21 @@ object Days {
     fun dayDate(day: Long): String = LocalDate.ofEpochDay(day).let { "${names[it.dayOfWeek.value - 1]} ${it.dayOfMonth} ${months[it.monthValue - 1]}" }
     /** The month whose salary runs until [nextPay]: until 27 January it is "ديسمبر", also when it came a little early or late. */
     fun salaryMonth(nextPay: Long): String = months[LocalDate.ofEpochDay(nextPay).minusMonths(1).monthValue - 1]
+    fun monthNumber(day: Long): Int = LocalDate.ofEpochDay(day).monthValue
     fun month(day: Long): String = months[LocalDate.ofEpochDay(day).monthValue - 1]
     fun weekday(day: Long): String = names[LocalDate.ofEpochDay(day).dayOfWeek.value - 1]
     /** One letter for the row of days: ح ن ث ر خ ج س. */
     fun letter(day: Long): String = listOf("ن", "ث", "ر", "خ", "ج", "س", "ح")[LocalDate.ofEpochDay(day).dayOfWeek.value - 1]
 
+    /** The day by the calendar of Umm al-Qura, with the number of its month: "16 رجب (7) 1448". */
+    fun hijri(day: Long): String = HijrahDate.from(LocalDate.ofEpochDay(day)).let { val m = it.get(ChronoField.MONTH_OF_YEAR); "${it.get(ChronoField.DAY_OF_MONTH)} ${hijriMonths[m - 1]} ($m) ${it.get(ChronoField.YEAR)}" }
+    private val hijriMonths = listOf("محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة")
+
+    /** He reads the clock with 24 hours. It follows his settings, and every screen that shows a time follows it. */
+    var h24 by mutableStateOf(false)
     fun clock(minute: Int): String {
-        val h = minute / 60; val m = minute % 60; val h12 = if (h % 12 == 0) 12 else h % 12
+        val h = minute / 60; val m = minute % 60; if (h24) return "$h:${m.toString().padStart(2, '0')}"
+        val h12 = if (h % 12 == 0) 12 else h % 12
         return "$h12:${m.toString().padStart(2, '0')} ${if (h < 12) "ص" else "م"}"
     }
     /** "1:05": minutes and seconds left. */

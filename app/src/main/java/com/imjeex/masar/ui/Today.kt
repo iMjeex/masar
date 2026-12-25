@@ -92,7 +92,7 @@ private class Curtain(private val most: Float, private val atTop: () -> Boolean,
 }
 
 @Composable
-fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn: () -> Unit, onMe: (String) -> Unit, onCovered: (Boolean) -> Unit) {
+fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn: () -> Unit, onMe: (String) -> Unit, onMoney: () -> Unit, onBook: (Book?) -> Unit, onCovered: (Boolean) -> Unit) {
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize().testTag("today")) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val picture = maxWidth * .75f; val head = picture + top + 14.dp
@@ -106,12 +106,13 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                     .clickable(null, null, onClickLabel = if (curtain.open) "رجّع البطاقات" else "شف القرية كاملة") { if (!curtain.open) scope.launch { scroll.animateScrollTo(0) }; scope.launch { curtain.settle(!curtain.open) } }, if (n == 0) 0f else all.doneOn(m.today) / n.toFloat()) { curtain.down / most }
                 val dark = m.light.darkSky
                 // the rain is light where the last lines stand
-                if (m.light.rain > 0) Box(Modifier.fillMaxWidth().height(top + 150.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to (if (dark) Color(0x99101828) else Color(0x99FFF3DC)), .76f to (if (dark) Color(0x8C101828) else Color(0x8CFFF3DC)), 1f to Color.Transparent)))
-                else Box(Modifier.fillMaxWidth().height(top + 112.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(if (dark) listOf(Color(0x99101828), Color(0x66101828), Color.Transparent) else listOf(Color(0x66FFF3DC), Color(0x4DFFF3DC), Color.Transparent))))
+                if (m.light.rain > 0) Box(Modifier.fillMaxWidth().height(top + 172.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to (if (dark) Color(0x99101828) else Color(0x99FFF3DC)), .76f to (if (dark) Color(0x8C101828) else Color(0x8CFFF3DC)), 1f to Color.Transparent)))
+                else Box(Modifier.fillMaxWidth().height(top + 134.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(if (dark) listOf(Color(0x99101828), Color(0x66101828), Color.Transparent) else listOf(Color(0x66FFF3DC), Color(0x4DFFF3DC), Color.Transparent))))
                 val ink = if (dark) Color(0xFFFFF6E6) else Color(0xFF3B2A1C)
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = top + 6.dp).graphicsLayer { translationY = scroll.value * .2f; alpha = 1 - scroll.value / 500f }) {
                     Text(greeting(Clock.minuteOfDay(m.now), all.prefs.wake) + if (all.prefs.name.isBlank()) "" else " يا ${all.prefs.name}", Modifier.testTag("greeting").semantics { heading() }, style = t.headlineLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(Days.date(m.now) + if (Days.of(m.now, 0) == m.today) "" else "، ويومك للحين ${Days.weekday(m.today)}", Modifier.testTag("date"), style = t.titleSmall, color = ink)
+                    Text(Days.date(m.now) + " (${Days.monthNumber(Days.of(m.now, 0))})" + if (Days.of(m.now, 0) == m.today) "" else "، ويومك للحين ${Days.weekday(m.today)}", Modifier.testTag("date"), style = t.titleSmall, color = ink)
+                    remember(m.now / 60_000) { runCatching { Days.hijri(Days.of(m.now, 0)) }.getOrNull() }?.let { Text(it, Modifier.testTag("hijri"), style = t.titleSmall, color = ink) }
                     viewLine(all.prefs.scene, m.light.rain > 0)?.let { Text(it, Modifier.testTag("view_line"), style = t.titleSmall, color = ink) }
                 }
             }
@@ -120,10 +121,10 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
                     Card(Modifier.weight(1f).fillMaxHeight().testTag("today_tree"), { onMe("tree") }, 12) { Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         val g = all.grove; val conf = androidx.compose.ui.platform.LocalConfiguration.current; val side = if (conf.screenWidthDp / conf.fontScale < 345) 34.dp else 48.dp     // a narrow phone or large letters: the picture gives way to the words
-                        Image(rememberSmall(trees[g.shape], side), null, Modifier.size(side)); Column { Text("شجرتك", style = t.titleMedium); Text("${fullDays(g.left(g.next))} وتصير ${shapeNames[g.next]}", style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Image(rememberSmall(trees[g.shape], side), null, Modifier.size(side)); Column { Text("شجرتك", style = t.titleMedium); Text(treeSays(g), style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
-                    Card(Modifier.weight(1f).fillMaxHeight(), null, 12) { Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text(days(all.activeDays), style = t.titleMedium); Text("سلسلتك", style = t.bodySmall, color = c.onSurfaceVariant) }
+                    Card(Modifier.weight(1f).fillMaxHeight().testTag("active_days"), { onMe("diary") }, 12) { Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text(days(all.activeDays), style = t.titleMedium); Text("أيام إنجازك. اضغط وشف وش سويت كل يوم", style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                 }
                 // for a week after a month is over, until he has looked at it
@@ -133,6 +134,7 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                 } }
                 look?.let { MonthSheet(it, all, true) { look = null } }
                 HabitsCard(all, m, app, onHabits)
+                Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { SafeTile(all, m, Modifier.weight(1f).fillMaxHeight(), onMoney); BookTile(all, Modifier.weight(1f).fillMaxHeight(), onBook) }
                 SayingCard(m.today)
                 FocusCard(all, m, app)
                 EventsCard(all, m, app, say) { onMe("week") }
@@ -202,20 +204,42 @@ private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.
     MainButton(if (run != null) "ارجع للجلسة" else "افتح التعلّم", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("learn_go"), Icons.Flame, onClick = onLearn)
 }
 
+/** What he may spend until the salary, as the money part counts it. */
+@Composable
+private fun SafeTile(all: All, m: Moment, modifier: Modifier, onMoney: () -> Unit) = Card(modifier.testTag("today_safe"), onMoney, 14) {
+    val b = all.money; val mo = b.month; Text("آمن للصرف", style = t.titleSmall, color = c.onSurfaceVariant)
+    if (mo == null) Text("سجّل راتبك، ويطلع لك هنا كم تقدر تصرف.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+    else {
+        val left = b.daysLeft(mo, m.today); val free = b.free(mo)
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Text(money(free.coerceAtLeast(0)), Modifier.testTag("today_free"), style = t.headlineSmall, color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
+        Text(if (free < 0) "التزاماتك وصرفك أكثر من دخلك" else if (Days.of(m.now, 0) >= mo.nextPay) "وصل موعد راتبك" else "باقي ${days(left)} على الراتب", style = t.bodySmall, color = if (free < 0) c.error else c.onSurfaceVariant)
+    }
+}
+
+/** The book he is in the middle of. */
+@Composable
+private fun BookTile(all: All, modifier: Modifier, onBook: (Book?) -> Unit) {
+    val b = all.life.books.filter { it.state == Book.READING }.maxByOrNull { it.lastOpenedAt }
+    Card(modifier.testTag("today_book"), { onBook(b) }, 14) {
+        Text("كتابي الحالي", style = t.titleSmall, color = c.onSurfaceVariant)
+        if (b == null) Text("افتح كتاب من مكتبتك، ويطلع لك هنا وين وصلت.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+        else { Text(b.title, Modifier.padding(vertical = 4.dp), style = t.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); Spacer(Modifier.weight(1f)); Bar(b.share); Text(if (b.pages > 0) "صفحة ${b.page} من ${b.pages}" else percent(b.percent), Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
+    }
+}
+
 @Composable
 private fun MoodCard(all: All, m: Moment, app: App, onDiary: () -> Unit) = Card(Modifier.fillMaxWidth()) {
-    val day = m.today; val mood = all.mood(day); var note by remember(day, mood == null) { mutableStateOf(mood?.note.orEmpty()) }; var typed by remember(day, mood == null) { mutableStateOf(false) }; val feel = LocalHapticFeedback.current
+    val day = m.today; val mood = all.mood(day); val feel = LocalHapticFeedback.current
     CardHead("كيفك فعلاً؟", "يومياتك", "to_diary", onDiary)
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
         faces.forEachIndexed { i, f ->
             val on = mood?.level == i + 1; val s by animateFloatAsState(if (on) 1.12f else if (mood == null) 1f else .86f, spring(.5f, Spring.StiffnessMediumLow), label = "face")
-            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(on, role = Role.RadioButton) { feel.performHapticFeedback(HapticFeedbackType.Confirm); if (!on) app.moodLevel(day, i + 1) else if (note.isBlank() && mood?.note.isNullOrBlank()) app.clearMood(day) }.padding(vertical = 6.dp).testTag("mood_${i + 1}"), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).selectable(on, role = Role.RadioButton) { feel.performHapticFeedback(HapticFeedbackType.Confirm); if (!on) app.moodLevel(day, i + 1) else if (mood.note.isBlank()) app.clearMood(day) }.padding(vertical = 6.dp).testTag("mood_${i + 1}"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(painterResource(f), null, Modifier.size(46.dp).graphicsLayer { scaleX = s; scaleY = s; alpha = if (on || mood == null) 1f else .6f })
                 Text(moodNames[i], Modifier.padding(top = 6.dp), style = if (on) t.labelMedium else t.labelSmall, color = if (on) c.onSurface else c.onSurfaceVariant, maxLines = 1)
             }
         }
     }
-    androidx.compose.animation.AnimatedVisibility(mood != null) {
-        Column { Spacer(Modifier.height(8.dp)); Field(if (typed) note else mood?.note ?: note, { note = it.cut(280); typed = true; app.moodNote(day, note) }, "سطر عن يومك (اختياري)", "mood_note") }
-    }
+    if (mood != null) KeptLine(true, "انحفظ مزاجك: ${moodNames[mood.level - 1]}", "mood_kept")
+    Spacer(Modifier.height(16.dp)); Blessings(rememberWritten(all, day, app))
 }
