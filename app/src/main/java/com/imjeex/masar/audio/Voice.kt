@@ -207,7 +207,7 @@ object Voice {
         sleep.value?.let { if (over(it, p.page, p.start)) return fallAsleep() }
         state.value = s.copy(page = p.page, start = p.start, end = p.end, playing = true)
         // the place in the book follows the voice even with the screen off
-        app.app.shelve { dao.setPlace(s.bookId, System.currentTimeMillis(), p.page, p.start, texts.getOrElse(p.page) { "" }.drop(p.start).take(90)) }
+        app.app.shelve { dao.setPlace(s.bookId, com.imjeex.masar.logic.Clock.now(), p.page, p.start, texts.getOrElse(p.page) { "" }.drop(p.start).take(90)) }
     }
 
     /** The sleep timer: after some [minutes]. */

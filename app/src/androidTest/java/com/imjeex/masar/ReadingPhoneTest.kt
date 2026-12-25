@@ -25,7 +25,7 @@ import java.io.File
 /** What only a real Android shows of the books: files, fingers and the voice. Folding a page brings this emulator itself down, so here the pages slide. */
 @RunWith(AndroidJUnit4::class)
 @org.junit.FixMethodOrder(org.junit.runners.MethodSorters.NAME_ASCENDING)
-class BooksPhoneTest {
+class ReadingPhoneTest {
     @get:Rule val rule = createEmptyComposeRule()
     private val ins = InstrumentationRegistry.getInstrumentation(); private val ui = UiDevice.getInstance(ins); private val ctx = ins.targetContext; private val app get() = ctx.app; private val lib get() = app.library
     private fun shot(name: String) { val d = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }; ins.uiAutomation.takeScreenshot()?.let { b -> File(d, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } } }
@@ -41,6 +41,7 @@ class BooksPhoneTest {
         tap("tab_BOOKS"); see("books"); val t = book(id).title; until("the book on its shelf") { runCatching { rule.onNodeWithTag("books").performScrollToNode(hasTestTag("book_$t")) }.isSuccess }; tap("book_$t"); see("book_page"); then(sc)
     }
     @Before fun before() {
+        com.imjeex.masar.ui.Live.moving = false      // the village never rests, and this kind of test waits until everything does
         ins.uiAutomation.grantRuntimePermission(ctx.packageName, "android.permission.POST_NOTIFICATIONS"); ui.findObject(By.text("Wait"))?.click()
         runBlocking { app.prefs { Prefs(true, "مجيد", kinds = 2, medals = setOf("book:1")) }; app.dao.wipeBooks(); lib.prefs { ReadPrefs(fold = false) } }
     }
