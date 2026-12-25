@@ -207,5 +207,5 @@ fun SettingRow(icon: ImageVector?, label: String, sub: String?, value: String?, 
         if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = c.tertiary)
         Column(Modifier.weight(1f)) { Text(label, style = t.titleMedium); if (sub != null) Text(sub, style = t.bodySmall, color = c.onSurfaceVariant) }
         if (value != null) Text(value, style = t.titleSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Icon(Icons.ChevronLeft, null, Modifier.size(18.dp), tint = c.outline)
+        Icon(Icons.ChevronLeft, null, Modifier.offset(x = 6.dp).size(18.dp), tint = c.outline)
     }

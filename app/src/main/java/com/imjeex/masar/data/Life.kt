@@ -61,6 +61,8 @@ data class Book(@PrimaryKey val id: Long, val title: String, val author: String,
     val started get() = page > 0
     val hasFile get() = hash.isNotEmpty()
     val hasText get() = text == TEXT
+    /** He read on past his nail, or back before it: going on means one of two places. */
+    val nailApart get() = started && nail != null && nail.page != lastPage
     companion object { const val WANT = 0; const val READING = 1; const val DONE = 2; const val NOT_LOOKED = 0; const val TAKING = 1; const val TEXT = 2; const val PICTURES = 3 }
 }
 /** The stop mark: on a word ([inText], [offset]) or at a height of the original page ([fraction]). */
@@ -115,7 +117,7 @@ data class Life(
     /** Days on which something here was done. An activity stands on the calendar's day; before the hour at which his day begins it still belongs to the day before. */
     fun activeDays(dayStart: Int): Set<Long> {
         val by = events.associateBy { it.id }; val went = eventsDone.map { d -> val m = by[d.event]?.let { if (it.minute >= 0) it.minute else partHour[it.part] * 60 } ?: dayStart; if (m < dayStart) d.day - 1 else d.day }
-        return (readings.filter { it.pages > 0 || it.seconds >= 60 }.map { it.day } + journal.filter { !it.empty }.map { it.day } + focus.filter { it.done }.map { it.day } + went).toSet()
+        return (readings.filter { if (it.seconds > 0) it.seconds >= 60 else it.pages > 0 }.map { it.day } + journal.filter { !it.empty }.map { it.day } + focus.filter { it.done }.map { it.day } + went).toSet()
     }
 }
 

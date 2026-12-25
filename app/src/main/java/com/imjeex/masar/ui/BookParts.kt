@@ -20,6 +20,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -32,8 +37,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.imjeex.masar.R
@@ -48,12 +56,33 @@ import java.io.File
 @Composable
 fun IconBtn(icon: ImageVector, name: String, modifier: Modifier = Modifier, tint: Color = c.onSurface, onClick: () -> Unit) = IconButton(onClick, modifier.size(48.dp)) { Icon(icon, name, Modifier.size(24.dp), tint = tint) }
 
+/** Is the book's own file on this phone? A backup brings a book back without it. */
+@Composable
+fun isHere(b: Book): Boolean { val app = LocalContext.current.app; return remember(b.id, b.hash, b.coverAt) { b.hasFile && app.library.pdf(b.id).exists() } }
+
+/** One line cut between two words: cut inside an Arabic word, its last letter changes shape and pushes the dots out of sight. */
+@Composable
+fun OneLine(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) = BoxWithConstraints(modifier) {
+    val ruler = rememberTextMeasurer(); val room = constraints.maxWidth
+    val fit = remember(text, style, room) {
+        fun wide(s: String) = ruler.measure(s, style, softWrap = false, maxLines = 1).size.width > room
+        generateSequence(text) { s -> s.substringBeforeLast(' ', "").trimEnd(' ', '،', ':').ifEmpty { null } }.map { if (it == text) it else "$it…" }.firstOrNull { !wide(it) } ?: text
+    }
+    Text(fit, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** A row that goes on past the edge fades there, instead of being sliced. */
+fun Modifier.fadeEnd(more: () -> Boolean) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent(); if (more()) { val w = 24.dp.toPx(); val rtl = layoutDirection == LayoutDirection.Rtl
+        drawRect(Brush.horizontalGradient(if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent), if (rtl) 0f else size.width - w, if (rtl) w else size.width), blendMode = BlendMode.DstIn) }
+}
+
 /** A paper card with a picture and two lines. */
 @Composable
-fun InfoCard(icon: ImageVector, title: String, sub: String, modifier: Modifier = Modifier, lines: Int = 1, onClick: () -> Unit) = Card(modifier.fillMaxWidth(), onClick, 12) {
+fun InfoCard(icon: ImageVector, title: String, sub: String, modifier: Modifier = Modifier, lines: Int = 1, end: @Composable () -> Unit = {}, onClick: () -> Unit) = Card(modifier.fillMaxWidth(), onClick, 16) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(c.secondaryContainer), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = c.onSecondaryContainer) }
-        Column(Modifier.weight(1f)) { Text(title, style = t.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); if (sub.isNotEmpty()) Text(sub, style = t.bodySmall, color = c.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis) }
+        Column(Modifier.weight(1f)) { Text(title, style = t.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); if (sub.isNotEmpty()) Text(sub, style = t.bodySmall, color = c.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis) }; end()
     }
 }
 

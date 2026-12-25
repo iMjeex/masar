@@ -17,6 +17,7 @@ class ChapterFinder(private val ctx: Context, private val lib: Library) {
     suspend fun find(book: Book): List<Chapter> {
         val pdf = lib.pdf(book.id)
         val texts = if (book.hasText) lib.texts(book.id) else emptyList()
+        if (!book.hasText && lib.gaveUp(book.id).exists()) return emptyList()       // this file may bring the app down
         val list = read(book) ?: look(book, pdf, texts).also { if (pdf.exists()) save(book, it) }
         // the titles spelled right, each on its line in the text
         val names = Chapters.spelled(list.map { it.title }); val placed = Chapters.onTheirPages(list.mapIndexed { i, ch -> ch.copy(title = names[i]) }, texts)

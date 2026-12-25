@@ -23,6 +23,8 @@ class Nav(start: List<Screen> = listOf(Screen.Shelves)) {
     fun go(s: Screen) { stack.add(s) }
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    /** The book is gone: no screen of it is left to come back to. */
+    fun forget(id: Long) { stack.removeAll { (it is Screen.BookPage && it.id == id) || (it is Screen.Text && it.id == id) || (it is Screen.Pdf && it.id == id) || (it is Screen.Kept && it.id == id) } }
     fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
 
     /** Opens the book where he left it. */

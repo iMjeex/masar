@@ -68,12 +68,14 @@ fun App.bringIn(uris: List<Uri>, shelf: Long = 0, waiting: Book? = null, tell: (
     if (uris.isEmpty()) return@launch
     tell(if (uris.size == 1) "أجهّز الكتاب" else "أجهّز ${booksCount(uris.size)}")
     val got = uris.map { importer.add(it, shelf, waiting) }; takeTexts()
-    val new = got.filterIsInstance<Added.New>().map { it.book }; val had = got.filterIsInstance<Added.Already>().map { it.book }; val bad = got.filterIsInstance<Added.Failed>()
+    val new = got.filterIsInstance<Added.New>().map { it.book }; val old = got.filterIsInstance<Added.Already>(); val had = old.map { it.book }; val bad = got.filterIsInstance<Added.Failed>()
     tell(listOfNotNull(
         when { new.size == 1 -> if (waiting != null) "وصل ملف «${new[0].title}»" else "انضاف «${new[0].title}»"; new.isNotEmpty() -> "انضافت ${booksCount(new.size)}"; else -> null },
-        when { had.size == 1 -> "«${had[0].title}» عندك من قبل"; had.isNotEmpty() -> "${booksCount(had.size)} عندك من قبل"; else -> null },
-        bad.firstOrNull()?.let { if (uris.size == 1) "ما انضاف. ${it.why}" else "ما انضافت ${bad.size} من الملفات. ${it.why}" },
+        when { had.size == 1 -> old[0].let { x -> if (x.back) "رجع ملف «${x.book.title}»، وكل اللي حفظته عليه" else "«${x.book.title}» عندك من قبل" + if (x.moved) "، ونقلته لهالرف" else "" }; had.isNotEmpty() -> "${booksCount(had.size)} عندك من قبل"; else -> null },
+        bad.firstOrNull()?.let { if (uris.size == 1) "ما انضاف. ${it.why}" else when (bad.size) { 1 -> "ملف ما انضاف"; 2 -> "ملفين ما انضافوا"; else -> "${bad.size} ملفات ما انضافت" } + ". ${it.why}" },
     ).joinToString("\n"))
+    // shown in one language only, a book in the other one would seem lost
+    if (new.any { it.language != all.value.read.lang }) shelve { prefs { it.copy(lang = "") } }
     if (uris.size == 1) (new + had).firstOrNull()?.let(then)
 }
 
@@ -91,9 +93,9 @@ fun BooksTab(all: All, m: Moment, app: App, nav: Nav, say: Say) {
     }, contentKey = ::keyOf, label = "book") { s -> when (s) {
         Screen.Shelves -> ShelvesPage(all, m, app, nav, list, tell)
         is Screen.BookPage -> BookPage(s.id, all, m, app, nav, tell)
-        is Screen.Text -> TextReader(s, lib, nav, m.today, tell)
-        is Screen.Pdf -> PdfReader(s, lib, nav, m.today, tell)
-        is Screen.Kept -> KeptPage(s.id, lib, nav)
+        is Screen.Text -> TextReader(s, lib, nav, m.today, say)
+        is Screen.Pdf -> PdfReader(s, lib, nav, m.today, say)
+        is Screen.Kept -> KeptPage(s.id, lib, nav, say)
     } }
 }
 
@@ -116,20 +118,22 @@ private fun ShelvesPage(all: All, m: Moment, app: App, nav: Nav, list: LazyListS
     BackHandler(query != null) { query = null }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().testTag("books"), list, PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) {
         item(key = "head") {
-            Row { Box(Modifier.weight(1f)) { ScreenTitle("كتبي", if (lib.books.isEmpty()) null else yearOfReading(all, from)) }
+            Column { Row { Box(Modifier.weight(1f)) { ScreenTitle("كتبي") }
                 if (lib.books.isNotEmpty()) Row(Modifier.padding(top = titleDrop()).offset(x = 12.dp)) {
+                    IconBtn(Icons.Plus, "أضف كتاب", Modifier.testTag("add_top"), c.secondary) { add() }
                     IconBtn(Icons.Bookmark, "المحفوظات", Modifier.testTag("kept_open"), c.secondary) { nav.go(Screen.Kept()) }
                     IconBtn(Icons.Search, "بحث", Modifier.testTag("search"), c.secondary) { query = if (query == null) "" else null }
                     IconBtn(Icons.ArrowUpDown, "العرض والترتيب", Modifier.testTag("look"), c.secondary) { look = true }
-                }
+                } }
+                if (lib.books.isNotEmpty()) Text(yearOfReading(all, from), Modifier.padding(bottom = 8.dp).testTag("year_line"), style = t.bodyMedium, color = c.onSurfaceVariant)
             }
         }
         if (lib.books.isEmpty()) { item(key = "empty") { Empty(Icons.BookOpen, "رفوفك فاضية", "أضف كتاب من ملفات جوالك (PDF)، وغلافه وصفحاته يجون معه.") { MainButton("أضف كتاب", Modifier.testTag("add_book"), Icons.Plus) { add() } } }; return@LazyColumn }
         if (query != null) item(key = "find") { val focus = remember { FocusRequester() }; LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }; Field(query!!, { query = it }, "العنوان أو المؤلف أو الوسم", "search_field", Modifier.focusRequester(focus)) }
-        if (now != null && state < 0 && q.isEmpty()) item(key = "now") { NowCard(now, { nav.go(Screen.BookPage(now.id)) }) { nav.carryOn(now) } }
+        if (now != null && state < 0 && q.isEmpty()) item(key = "now") { NowCard(now, { nav.go(Screen.BookPage(now.id)) }) { if (app.library.pdf(now.id).exists()) nav.carryOn(now) else nav.go(Screen.BookPage(now.id)) } }
         item(key = "states") { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { (listOf(-1 to "الكل") + stateNames).forEach { (k, name) -> Chip(name, state == k, Modifier.testTag("state_$k")) { state = k } } } }
         if (seen.isEmpty()) item(key = "none") { Text(if (q.isNotEmpty()) "ما لقيت كتاب فيه «$q»." else "ما عندك كتب هنا.", Modifier.padding(vertical = 24.dp), style = t.bodyLarge, color = c.onSurfaceVariant) }
-        items(groups, key = { (s, _) -> "shelf_${s?.id}" }) { (s, l) -> ShelfCard(s, l, p.look, alone = lib.shelves.isEmpty(), { shelf = s }, { nav.go(Screen.BookPage(it.id)) }) { if (it.hasFile) nav.carryOn(it) else nav.go(Screen.BookPage(it.id)) } }
+        items(groups, key = { (s, _) -> "shelf_${s?.id}" }) { (s, l) -> ShelfCard(s, l, p.look, alone = lib.shelves.isEmpty(), { shelf = s }, { nav.go(Screen.BookPage(it.id)) }) { if (app.library.pdf(it.id).exists()) nav.carryOn(it) else nav.go(Screen.BookPage(it.id)) } }
         item(key = "add") { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             MainButton("أضف كتاب", Modifier.fillMaxWidth().testTag("add_book"), Icons.Plus) { add() }
             ActionRow(Icons.FolderPlus, "رف جديد", Modifier.testTag("new_shelf"), if (lib.shelves.isEmpty()) "سمّه مثل: تاريخ، تطوير الذات، روايات" else null) { naming = true }
@@ -144,7 +148,7 @@ private fun ShelvesPage(all: All, m: Moment, app: App, nav: Nav, list: LazyListS
 private fun yearOfReading(all: All, from: Long): String {
     val year = LocalDate.ofEpochDay(from).year; val n = all.life.books.count { it.state == Book.DONE && it.doneDay >= from }; val l = all.life.readings.filter { it.day >= from }; val pages = l.sumOf { it.pages }; val time = l.sumOf { it.seconds }.toInt()
     if (n == 0 && pages == 0) return "ما بديت القراءة في $year للحين"
-    return listOfNotNull(if (n > 0) "خلصت ${booksCount(n)}" else null, if (pages > 0) "قريت ${pagesCount(pages)}" + (if (time >= 60) " في ${time(time)}" else "") else null).joinToString("، و") + "، سنة $year"
+    return "سنة $year: " + listOfNotNull(if (n > 0) "خلصت ${booksCount(n)}" else null, if (pages > 0) "قريت ${pagesCount(pages)}" + (if (time >= 60) " في ${time(time)}" else "") else null).joinToString("، و")
 }
 
 /** The book he is in the middle of. */
@@ -157,7 +161,7 @@ private fun NowCard(b: Book, onPage: () -> Unit, onRead: () -> Unit) = Card(Modi
             Bar(b.share); Row { Text("صفحة ${b.page} من ${b.pages}", Modifier.weight(1f).testTag("page_${b.title}"), style = t.bodySmall, color = c.onSurfaceVariant); Text(percent(b.percent), style = t.titleSmall, color = c.secondary) }
         }
     }
-    MainButton("أكمل القراءة", Modifier.fillMaxWidth().padding(top = 12.dp).testTag("read_now"), Icons.BookOpen, onClick = onRead)
+    MainButton(if (b.nailApart) "أكمل من المسمار، صفحة ${b.nail!!.page + 1}" else "أكمل القراءة", Modifier.fillMaxWidth().padding(top = 12.dp).testTag("read_now"), Icons.BookOpen, onClick = onRead)
 }
 
 @Composable
@@ -165,17 +169,18 @@ private fun ShelfCard(s: Shelf?, l: List<Book>, look: Look, alone: Boolean, onSh
     // the whole head opens the shelf's own menu; books on no shelf have none
     Row(Modifier.fillMaxWidth().then(if (s != null) Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = "خيارات الرف", onClick = onShelf) else Modifier).heightIn(min = 48.dp).testTag("head_${s?.name ?: "none"}"), verticalAlignment = Alignment.CenterVertically) {
         CardTitle(s?.name ?: if (alone) "رفّك" else "بدون رف", Modifier.weight(1f)); Text(if (l.isEmpty()) "فاضي" else booksCount(l.size), style = t.bodySmall, color = c.onSurfaceVariant)
-        if (s != null) Icon(Icons.EllipsisVertical, null, Modifier.padding(start = 8.dp).size(20.dp), tint = c.onSurfaceVariant)
+        if (s != null) Icon(Icons.EllipsisVertical, null, Modifier.padding(start = 8.dp).offset(x = 8.dp).size(20.dp), tint = c.onSurfaceVariant)
     }
     if (l.isEmpty()) return@Card Board()
     when (look) {
         Look.COVERS -> Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             // the board stays where it is while the books move along it
             Board(Modifier.padding(top = 148.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = 6.dp)) { items(l, { it.id }) { b -> CoverTile(b, { onOpen(b) }) { onRead(b) } } }
+            val row = rememberLazyListState()
+            LazyRow(Modifier.fadeEnd { row.canScrollForward }, row, horizontalArrangement = Arrangement.spacedBy(14.dp)) { items(l, { it.id }) { b -> CoverTile(b, { onOpen(b) }) { onRead(b) } } }
         }
         Look.SPINES -> l.chunked(8).forEach { row -> Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Row(Modifier.fillMaxWidth().height(158.dp).padding(horizontal = 10.dp), Arrangement.spacedBy(1.dp), Alignment.Bottom) { row.forEach { b -> Spine(b, Modifier.weight(1f, false)) { onOpen(b) } } }; Board()
+            Row(Modifier.fillMaxWidth().height(158.dp), Arrangement.spacedBy(1.dp), Alignment.Bottom) { row.forEach { b -> Spine(b, Modifier.weight(1f, false)) { onOpen(b) } } }; Board()
         } }
         Look.LIST -> l.forEach { b -> BookRow(b) { onOpen(b) } }
     }
@@ -184,7 +189,8 @@ private fun ShelfCard(s: Shelf?, l: List<Book>, look: Look, alone: Boolean, onSh
 @Composable private fun Board(modifier: Modifier = Modifier) = Image(painterResource(R.drawable.shelf), null, modifier.fillMaxWidth().height(18.dp), contentScale = ContentScale.FillBounds)
 
 /** How the book stands, in a word; null while it is being read. */
-fun says(b: Book): String? = when { !b.hasFile -> "ينتظر ملفه"; b.state == Book.DONE -> "قريته"; b.started -> null; else -> pagesCount(b.pages) }
+@Composable
+fun says(b: Book): String? = when { b.state == Book.DONE -> "قريته"; !isHere(b) -> "ينتظر ملفه"; b.started -> null; else -> pagesCount(b.pages) }
 
 /** A cover on the board: a touch opens the book's page, a long press goes straight to reading. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -198,7 +204,7 @@ private fun CoverTile(b: Book, onOpen: () -> Unit, onRead: () -> Unit) = Column(
 @Composable
 private fun Spine(b: Book, modifier: Modifier, onOpen: () -> Unit) { val i = Math.floorMod(b.color, 8)
     Box(modifier.width((30 + (b.pages.coerceIn(80, 600) - 80) * 14 / 520).dp).height((120 + (b.pages.coerceIn(80, 600) - 80) * 36 / 520).dp).clickable(role = Role.Button, onClickLabel = b.title, onClick = onOpen).testTag("book_${b.title}"), Alignment.Center) {
-        Image(painterResource(spines[i]), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds); Text(b.title, Modifier.sideways().padding(horizontal = 20.dp), style = t.labelSmall, color = spineInk[i], maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Image(painterResource(spines[i]), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds); OneLine(b.title, t.labelSmall, spineInk[i], Modifier.sideways().padding(horizontal = 20.dp))
     }
 }
 
@@ -239,7 +245,7 @@ private val CREDITS = listOf(
     "أصوات القراءة: نموذج (Phonon 40M Arabic) من (Gradium)" to "رخصة (CC BY-NC 4.0): للاستخدام غير التجاري، بدون تعديل. creativecommons.org/licenses/by-nc/4.0. مشغّله (xn-ptts) برخصة (MIT / Apache-2.0)، والأصوات الستة (Apache-2.0)",
     "المطر (alex36917) والبحر (Luftrum)" to "رخصة (CC BY) من (freesound.org)، مقصوصة ومعدّلة المستوى، عن طريق مشروع (Blanket)",
     "العصافير (kvgarlic) والريح (felix.blume)" to "رخصة (CC0)، عن طريق مشروع (Blanket)",
-    "المدفأة (ezwa) والليل (Lisa Redfern)" to "ملك عام، عن طريق مشروع (Blanket)",
+    "نار الحطب (ezwa) والليل (Lisa Redfern)" to "ملك عام، عن طريق مشروع (Blanket)",
     "الخطوط: أميري، شهرزاد، وزير، مركزي، (Literata)" to "رخصة (SIL Open Font License 1.1)",
     "قارئ ملفات الكتب (PdfiumAndroid)" to "رخصة (Apache-2.0 / BSD)",
 )

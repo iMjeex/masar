@@ -143,11 +143,32 @@ class BookScreensTest {
     }
 
     @Test fun marksOpenAtTheirWords() {
-        open(); tap("kept_open"); rule.onAllNodesWithText("مدّ يده", substring = true).onFirst().performClick(); see("text_pager"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 6 من 40"); back(); see("kept"); tap("quote"); see("quote_sheet"); shot("b53_quote")
+        open(); tap("kept_open"); rule.onAllNodesWithText("مدّ يده", substring = true).onFirst().performClick(); see("text_pager"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 6 من 40"); back(); see("kept"); tap("quote"); see("quote_sheet"); shot("b53_quote"); close("quote_sheet"); assertEquals("a look at page 6 does not move him from page 18", 18, book(1).page)
+        // from the moment he turns a page there, it is where he reads
+        rule.onAllNodesWithText("مدّ يده", substring = true).onFirst().performClick(); see("page_label"); rule.onNodeWithTag("text_pager").performTouchInput { swipeRight(startX = width * .15f, endX = width * .9f) }; Thread.sleep(400); rule.waitForIdle(); until("he reads on from there") { it.library.book(1)!!.page in 6..7 }
+    }
+
+    /** The nail stands on page 18 and he read on to page 31: both are named, and looking at the nail loses nothing. */
+    @Test fun theNailAndTheLastPageAreTwoPlaces() {
+        open(); runBlocking { app.library.dao.setPlace(1, now, 30, 0, "كلمة") }; until("read on") { it.library.book(1)!!.page == 31 }; rule.onNodeWithText("أكمل من المسمار، صفحة 18").assertExists(); shot("b57_apart_shelves"); tap("now_ضوء على الرف"); see("read_last"); Thread.sleep(900); shot("b58_apart")
+        tapDown("read"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); Thread.sleep(700); back(); see("book_page"); assertEquals(31, book(1).page); tapDown("read_last"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 31 من 40")
+        // the nail is taken out by a wrong touch, and comes back
+        back(); see("book_page"); tapDown("read"); see("page_label"); tap("pin_btn"); until("out") { it.library.book(1)!!.nail == null }; shot("b59_undo"); rule.onNodeWithText("تراجع").performClick(); until("back") { it.library.book(1)!!.nail != null }
+    }
+
+    /** Deleted from a page that was opened inside the reader: nothing of the book is left to come back to. */
+    @Test fun deletedFromInsideTheReader() {
+        open(); tap("now_ضوء على الرف"); see("book_page"); tapDown("to_shelf"); see("place_sheet"); shot("b64_place"); tap("place_shelf_تاريخ"); gone("place_sheet"); until("moved") { it.library.book(1)!!.shelfId == 3L }
+        tapDown("read"); see("page_label"); tap("reader_more"); tap("to_book"); see("book_page"); tapDown("delete_book"); tap("yes"); until("gone") { it.library.book(1) == null }; see("books"); see("shelf_أدب")
+    }
+
+    /** After a backup on another phone: the book is there, its file is not. */
+    @Test fun aBookWithoutItsFile() {
+        app.library.pdf(1); open(); app.library.pdf(1).delete(); scene.close(); scene = ActivityScenario.launch(MainActivity::class.java); tap("tab_BOOKS"); tap("now_ضوء على الرف"); see("no_file"); see("choose_file"); Thread.sleep(900); shot("b65_no_file"); assertEquals(18, book(1).page)
     }
 
     @Test fun theSleepTimer() {
-        open(); tap("read_now"); see("page_label"); Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("listen_bar"); shot("b54_listening"); tap("listen_sleep"); see("sleep_sheet"); shot("b55_sleep"); tap("sleep_60"); gone("sleep_sheet"); assertTrue(Voice.sleep.value!!.at > 0)
+        open(); tap("read_now"); see("page_label"); Voice.state.value = Speaking(1, 17, 0, 40, true, "ammar"); see("listen_bar"); shot("b54_listening"); tap("listen_sleep"); see("sleep_sheet"); shot("b55_sleep"); tap("sleep_60"); gone("sleep_sheet"); assertTrue(Voice.sleep.value!!.at > 0)
         rule.waitUntil(5000) { rule.onAllNodesWithText("يوقف بعد ساعة", substring = true).fetchSemanticsNodes().isNotEmpty() }; tap("listen_sleep"); type("sleep_minutes", "٤٥"); tapDown("sleep_own"); gone("sleep_sheet"); rule.waitUntil(5000) { rule.onAllNodesWithText("45 د", substring = true).fetchSemanticsNodes().isNotEmpty() }; shot("b56_sleeping")
         // the end of the chapter: page 18 is in the third one, the fourth begins on page 25
         tap("listen_sleep"); tap("sleep_chapter"); gone("sleep_sheet"); assertEquals(24, Voice.sleep.value!!.page); tap("listen_sleep"); tap("sleep_off"); gone("sleep_sheet"); assertNull(Voice.sleep.value)

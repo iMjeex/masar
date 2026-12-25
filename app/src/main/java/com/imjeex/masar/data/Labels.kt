@@ -4,6 +4,7 @@ import com.imjeex.masar.logic.Days
 
 private fun n(n: Int, one: String, two: String, few: String, many: String) = when { n == 1 -> one; n == 2 -> two; n % 100 in 3..10 -> "$n $few"; else -> "$n $many" }
 fun marksCount(x: Int) = if (x == 0) "ولا تظليل" else n(x, "تظليل واحد", "تظليلين", "تظليلات", "تظليل")
+fun wordsCount(x: Int) = n(x, "مفردة وحدة", "مفردتين", "مفردات", "مفردة")
 fun percent(n: Int) = "\u200E$n%"
 
 /** "اليوم", "أمس", "قبل 5 أيام", counted in calendar days. */
@@ -19,11 +20,11 @@ fun agoLabel(at: Long, today: Long): String {
 fun sayError(e: Throwable?): String {
     val m = generateSequence(e) { it.cause }.joinToString(" ") { it.message.orEmpty() }
     return when {
-        "ENOSPC" in m || m.contains("no space", true) || m.contains("disk is full", true) -> "المساحة في جوالك ما تكفي. فضّي شوي وجرّب مرة ثانية"
+        "ENOSPC" in m || m.contains("no space", true) || m.contains("disk is full", true) -> "المساحة في جوالك ما تكفي. فضّ شوي وجرّب مرة ثانية"
         e is SecurityException || "EACCES" in m || m.contains("permission denied", true) -> "ما عندي صلاحية أفتح هذا الملف. جرّب تختاره مرة ثانية"
         e is java.io.FileNotFoundException || "ENOENT" in m -> "الملف مو موجود. يمكن انحذف أو انتقل"
         e is OutOfMemoryError -> "الصفحة كبيرة على ذاكرة الجوال"
         m.contains("password", true) -> "الملف محمي بكلمة سر"
-        else -> "صار خطأ: ${e?.message ?: e?.javaClass?.simpleName ?: "غير معروف"}"
+        else -> "صار خطأ وما كمل. جرّب مرة ثانية"
     }
 }

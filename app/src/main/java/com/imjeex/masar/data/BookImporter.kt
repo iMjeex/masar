@@ -12,13 +12,16 @@ import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.pdf.TextLayer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 
 sealed interface Added {
     data class New(val book: Book) : Added
-    data class Already(val book: Book) : Added
+    /** [back]: its file was missing, and this was it. [moved]: it went to the shelf it was asked for. */
+    data class Already(val book: Book, val back: Boolean = false, val moved: Boolean = false) : Added
     data class Failed(val why: String) : Added
 }
 
@@ -26,22 +29,26 @@ sealed interface Added {
 class BookImporter(private val ctx: Context, private val lib: Library) {
 
     /** [waiting]: a book that is here without its file; the file is for it. */
-    suspend fun add(uri: Uri, shelfId: Long = 0, waiting: Book? = null): Added = withContext(Dispatchers.IO) {
+    suspend fun add(uri: Uri, shelfId: Long = 0, waiting: Book? = null): Added = oneByOne.withLock { bring(uri, shelfId, waiting) }
+    /** The same file sent twice in a row must find itself here the second time. */
+    private val oneByOne = Mutex()
+    private suspend fun bring(uri: Uri, shelfId: Long, waiting: Book?): Added = withContext(Dispatchers.IO) {
         val tmp = File(ctx.cacheDir, "import-${System.nanoTime()}.pdf"); var made = 0L
         try {
             (ctx.contentResolver.openInputStream(uri) ?: return@withContext Added.Failed("ما قدرت أفتح الملف")).use { i -> tmp.outputStream().use { i.copyTo(it) } }
             val hash = sha256(tmp); val had = lib.dao.bookWithHash(hash)
             if (had != null && had.id != waiting?.id) {
                 // a backup brings a book back without its file: this is how the file returns
-                if (!lib.pdf(had.id).exists()) { keep(tmp, had.id); lib.updateBook(had.id) { it.copy(coverAt = Clock.now()) } }
-                return@withContext Added.Already(had)
+                val back = !lib.pdf(had.id).exists(); val moved = shelfId != 0L && had.shelfId != shelfId
+                if (back) keep(tmp, had.id); if (back || moved) lib.updateBook(had.id) { it.copy(coverAt = if (back) Clock.now() else it.coverAt, shelfId = if (moved) shelfId else it.shelfId) }
+                return@withContext Added.Already(had, back, moved)
             }
             val pages = try { ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY).use { fd -> PdfRenderer(fd).use { it.pageCount } } } catch (e: Exception) { return@withContext Added.Failed("الملف مو (PDF) سليم، أو محمي بكلمة سر") }
             val name = cleanName(fileName(uri)) ?: "كتاب بدون اسم"
             // a file name in Latin letters says little about an Arabic book (DOC-WA0003.pdf): its own text decides
             val lang = TextLayer.language(ctx, tmp) ?: languageOf(name) ?: "ar"
             if (waiting != null) {
-                keep(tmp, waiting.id); lib.folder(waiting.id).resolve("chapters.json").delete()
+                keep(tmp, waiting.id); lib.folder(waiting.id).resolve("chapters.json").delete(); lib.gaveUp(waiting.id).delete()
                 // the marks of a book that had another file before belong to other pages, but they are his: they stay
                 lib.updateBook(waiting.id) { it.copy(pages = pages, page = it.page.coerceAtMost(pages), language = lang, hash = hash, coverAt = Clock.now(), text = Book.NOT_LOOKED) }
                 return@withContext Added.New(lib.dao.book(waiting.id) ?: waiting)

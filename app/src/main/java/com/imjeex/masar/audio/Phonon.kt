@@ -25,8 +25,8 @@ class Say(val page: Int, val start: Int, val end: Int, val text: String, val las
 object Phonon {
     class Person(val id: String, val name: String, val about: String)
     val people = listOf(
-        Person("ammar", "عمّار", "رجل، دافئ وهادي"), Person("bilal", "بلال", "رجل، رزين ومهذّب"), Person("suhaib", "صهيب", "رجل، صوت خشن وودود"),
-        Person("asma", "أسماء", "امرأة، واضح ومشرق"), Person("zainab", "زينب", "امرأة، عميق ومطمئن"), Person("tala", "تالا", "امرأة، مبحوح شوي وودود"))
+        Person("ammar", "عمّار", "صوت رجل، دافئ وهادي"), Person("bilal", "بلال", "صوت رجل، رزين ومهذّب"), Person("suhaib", "صهيب", "صوت رجل، خشن وودود"),
+        Person("asma", "أسماء", "صوت امرأة، واضح ومشرق"), Person("zainab", "زينب", "صوت امرأة، عميق ومطمئن"), Person("tala", "تالا", "صوت امرأة، مبحوح شوي وودود"))
     /** Said when a voice is chosen with no book being read. */
     const val HELLO = "كان الضوء يسقط على الرف كل مساء. هل سمعت هذا الصوت؟ يا لها من ليلة جميلة!"
 

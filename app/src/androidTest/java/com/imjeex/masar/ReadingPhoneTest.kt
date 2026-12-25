@@ -59,7 +59,12 @@ class ReadingPhoneTest {
             // a long press opens the phone's own menu, with the nail in it
             ui.swipe(w / 2, y + 260, w / 2, y + 260, 150); rest(1500); shot("25_menu"); val m = ui.wait(Until.findObject(By.textContains("مسمار هنا")), 5000); assertNotNull("the menu", m); m.click(); until("the nail") { book(b.id).nail != null }
             tap("to_pdf"); see("pdf_page_${book(b.id).lastPage}"); rest(1200); shot("26_original"); tap("to_text"); see("text_pager")
+            // the keyboard comes up over the book: what is written in the sheet stays
+            tap("search_btn"); see("find_field"); rule.onNodeWithTag("find_field").performClick(); rest(1500); rule.onNodeWithTag("find_field").performTextInput("كتاب"); rest(2000); shot("27_search"); rule.onNodeWithTag("find_field").assertTextContains("كتاب"); ui.pressBack(); rest(800); if (rule.onAllNodesWithTag("search_sheet").fetchSemanticsNodes().isNotEmpty()) ui.pressBack(); rest(800)
         }
+        // a word corrected in the whole book is still so when the text is taken out of the file again
+        val word = runBlocking { lib.dao.pageText(b.id, 5)!! }.split(' ', '\n').first { w -> w.length > 4 && w.all { it.isLetter() } }; val n = runBlocking { lib.replaceWord(b.id, word, "كلمةجديدة") }; assertTrue(n > 0)
+        val mine = runBlocking { lib.dao.pages(b.id) }; val marks = runBlocking { lib.dao.highlightList() }; runBlocking { lib.takeText(ctx, b.id) }; assertEquals(mine, runBlocking { lib.dao.pages(b.id) }); assertEquals(marks, runBlocking { lib.dao.highlightList() })
         assertTrue("the reading is written down", runBlocking { app.dao.readingList() }.any { it.book == b.id })
     }
 
@@ -69,7 +74,7 @@ class ReadingPhoneTest {
         page(b.id) {
             see("pictures"); tap("book3d"); see("pdf_page_0"); rest(900); shot("30_pictures"); tap("pin_btn"); see("nail_cancel"); rule.onNodeWithTag("pdf_pager").performTouchInput { click(Offset(width / 2f, height * .4f)) }; until("a nail") { book(b.id).nail != null }; assertTrue("at ${book(b.id).nail}", book(b.id).nail!!.fraction in .15f..(.5f))
             rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1200); shot("31_zoomed"); rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(900)
-            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; until("page 2") { book(b.id).page == 2 }; see("finished"); shot("32_last"); tap("finished"); until("done") { book(b.id).state == Book.DONE }
+            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; until("page 2") { book(b.id).page == 2 }; see("finished"); shot("32_last"); tap("finished"); until("done") { book(b.id).state == Book.DONE }; ui.pressBack(); see("book_page"); rule.onNodeWithTag("delete_book").performScrollTo().performClick(); see("yes"); rest(800); shot("33_ask")
         }
     }
 
