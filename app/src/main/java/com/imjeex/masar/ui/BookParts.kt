@@ -120,8 +120,8 @@ private fun rememberCover(file: File, version: Long, width: Int): Pair<Boolean, 
     val s by produceState<Pair<Boolean, ImageBitmap?>?>(covers.get(key)?.let { true to it.asImageBitmap() }, key) {
         if (covers.get(key) == null) value = withContext(Dispatchers.IO) { runCatching {
             if (!file.exists()) return@runCatching null
-            val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(file.path, size)
-            val b = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((size.outWidth / width).coerceAtLeast(1)) }) ?: return@runCatching null
+            val bytes = file.readBytes(); val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+            val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((size.outWidth / width).coerceAtLeast(1)) }) ?: return@runCatching null
             (if (b.width <= width) b else Bitmap.createScaledBitmap(b, width, (width.toLong() * b.height / b.width).toInt().coerceAtLeast(1), true)).also { covers.put(key, it) }
         }.getOrNull() }.let { (it != null) to it?.asImageBitmap() }
         else value = true to covers.get(key).asImageBitmap()
