@@ -208,8 +208,10 @@ class TextLayer(ctx: Context, file: File) : Closeable {
                 if (short || bigGap) { paras.add(cur.toString()); cur.clear() }
             }
             if (cur.isNotEmpty()) paras.add(cur.toString())
-            return paras.joinToString("\n\n")
+            return paras.joinToString("\n\n") { it.replace(STOP_BEFORE, " $2$1") }
         }
+        /** The full stop after a number that ends an Arabic paragraph comes out in front of it: "عام .١٩١٠". */
+        private val STOP_BEFORE = Regex("(?<=[\\u0600-\\u06FF]) ([.،؛])([\\u0660-\\u0669]{1,4}|\\d{3,4})$")
 
         /** The mark of broken lam-alef ligatures (InDesign Arabic): never found in correctly extracted text. */
         val LIG_SIGN = Regex("األأ|اإلإ|ألأن")
