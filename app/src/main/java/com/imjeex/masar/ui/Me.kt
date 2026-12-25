@@ -108,7 +108,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("النوم والتنفس", if (all.prefs.asleepAt > 0) "نايم الحين" else l.sleeps.maxByOrNull { it.start }?.let { "نمت ${hours(it.minutes)}" } ?: "خذ لك نفس", R.drawable.thing_sleep, "go_care", Modifier.weight(1f)) { go("care") }
-            Door("الميداليات", "أخذت ${badges(all).count { it.got } + all.courses.count { it.doneDay > 0 }} للحين", R.drawable.medal, "go_medals", Modifier.weight(1f)) { go("medals") }
+            Door("الميداليات", (badges(all).count { it.got } + all.courses.count { it.doneDay > 0 }).let { if (it == 0) "أولها قريب" else "أخذت ${medalsCount(it)}" }, R.drawable.medal, "go_medals", Modifier.weight(1f)) { go("medals") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }

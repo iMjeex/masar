@@ -86,6 +86,20 @@ fun Medal(icon: ImageVector, share: Float, kind: Long, modifier: Modifier = Modi
     Icon(icon, null, Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset((w - s) / 2, h * HEART - s / 2).size(s), tint = if (share >= .5f) Color(0xFF5A3E12) else if (dark) Color(0xFFB9C1CE) else Color(0xFF6E665C))
 }
 
+fun medalsCount(n: Int) = if (n == 1) "ميدالية وحدة" else if (n == 2) "ميداليتين" else if (n % 100 in 3..10) "$n ميداليات" else "$n ميدالية"
+/** Why this one has come to him. */
+private fun won(b: Badge): String = when (b.pic) {
+    "candle" -> if (b.need == 1) "كملت جلسة تعلّم لآخرها، وضوّيت شمعتها." else "كملت ${b.need} جلسة تعلّم لآخرها."
+    "course" -> if (b.need == 1) "خلصت أول كورس لك. اللي بعده أسهل." else "خلصت ${b.title} كاملة."
+    "hours" -> "قضيت ${b.title.removeSuffix(" تعلّم")} تتعلم. هذا وقت لك أنت."
+    "days" -> "أنجزت شي واحد على الأقل في ${days(b.need)}."
+    "book" -> if (b.need == 1) "خلصت أول كتاب، وصار على رفّك." else "خلصت ${b.title}، وكلها على رفّك."
+    "good" -> "كتبت 30 شي حلو صار لك في أيامك."
+    "week" -> "راجعت 4 أسابيع من حياتك."
+    "goal" -> "حققت هدف من لوحة أهدافك."
+    else -> "سددت دين كامل، وارتحت منه."
+}
+
 /** What a medal tells when it is touched. */
 private class Told(val icon: ImageVector, val share: Float, val kind: Long, val title: String, val how: String, val state: String)
 
@@ -128,7 +142,7 @@ private class Prize(val key: String, val title: String, val text: String, val ic
 private fun prizes(all: All): List<Prize> =
     all.courses.filter { it.doneDay > 0 }.map { Prize("of:${it.id}", "خلصت ${it.name}", record(it, all), habitIcon(it.icon), it.id, true) } +
         all.grove.done.mapIndexed { i, _ -> Prize("tree:$i", "اكتملت شجرتك", "${fullDays(shapeDays.last())} من التعلّم صارت عرعرة معمّرة، وانزرعت جنبها بذرة جديدة.", null, 0, true) } +
-        badges(all).filter { it.got }.map { Prize(it.key, it.title, it.how, badgeIcon(it.pic), 0, false) }
+        badges(all).filter { it.got }.map { Prize(it.key, it.title, won(it), badgeIcon(it.pic), 0, false) }
 
 private val bright = listOf(Color(0xFFFFC93C), Color(0xFFFF6B4A), Color(0xFF4FC58F), Color(0xFF4AA8FF), Color(0xFFB57BFF), Color(0xFFFF7FB0), Color(0xFFFFF0C2))
 private class Bit(val x: Float, val delay: Float, val speed: Float, val sway: Float, val turn: Float, val size: Float, val color: Color, val round: Boolean)
