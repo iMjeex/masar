@@ -86,10 +86,10 @@ fun PlansPage(b: Money, mo: Month, kind: Int, app: App, back: () -> Unit, say: S
                     if (rest - lateLeft > 0) Chip(if (goal) "أضف له" else "سدّد زيادة", false, Modifier.testTag("more_${p.name}"), Icons.Plus) { open(MoneySheet.More(p)) }
                 }
                 b.extras(mo, p).forEach { e -> Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("${if (goal) "أضفت له" else "سددت زيادة"} ${money(e.amount)}، ${Days.date(e.paidAt ?: mo.startedAt)}", Modifier.weight(1f), style = t.bodyMedium, color = c.onSurfaceVariant)
-                    IconButton({ app.dropExtra(p, e); say("انشالت ${money(e.amount)}، ورجعت لـ«آمن للصرف»", "تراجع") { app.addToPlan(p, e) } }, Modifier.testTag("drop_extra_${e.amount / 100}")) { Icon(Icons.Trash2, "شيل ${money(e.amount)}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } } }
+                    IconButton({ app.dropExtra(p, e); say("انشالت ${money(e.amount)}، ورجعت لـ«آمن للصرف»", "تراجع") { app.addToPlan(p, e) } }, Modifier.offset(x = 14.dp).testTag("drop_extra_${e.amount / 100}")) { Icon(Icons.Trash2, "شيل ${money(e.amount)}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } } }
             }
         }
-        if (l.isEmpty()) item { Card(Modifier.fillMaxWidth(), pad = 24) { Image(painterResource(if (goal) R.drawable.jar_0 else R.drawable.chain_2), null, Modifier.size(120.dp).align(Alignment.CenterHorizontally)); Text(if (goal) "كل هدف له جرّة، تمتلي كل ما وفّرت له." else "كل دين له سلسلة، تنفك كل ما سددت منه.", Modifier.fillMaxWidth().padding(top = 8.dp), style = t.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center) } }
+        if (l.isEmpty()) item { Card(Modifier.fillMaxWidth(), pad = 24) { (if (goal) R.drawable.jar_0 else R.drawable.chain_2).let { Image(painterResource(it), null, Modifier.size(120.dp).align(Alignment.CenterHorizontally).lifted(it)) }; Text(if (goal) "كل هدف له جرّة، تمتلي كل ما وفّرت له." else "كل دين له سلسلة، تنفك كل ما سددت منه.", Modifier.fillMaxWidth().padding(top = 8.dp), style = t.bodyMedium, color = c.onSurfaceVariant, textAlign = TextAlign.Center) } }
         item { QuietButton(if (goal) "أضف هدف" else "أضف دين", Modifier.fillMaxWidth().testTag("add_plan"), Icons.Plus) { open(MoneySheet.EditPlan(null, kind)) } }
     }
 }
@@ -143,7 +143,7 @@ fun SpendsPage(b: Money, mo: Month, m: Moment, dayStart: Int, app: App, back: ()
         } }
         // spent on, then deleted: still in the sum, so it is still said
         val lost = b.everyCategory.filter { it.hidden && b.spendsOf(mo).any { s -> s.category == it.id } }
-        if (lost.isNotEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("حذفتها، وصرفك عليها باقي محسوب", style = t.titleSmall, color = c.onSurfaceVariant); lost.forEach { x -> Row(verticalAlignment = Alignment.CenterVertically) { Text(x.name, Modifier.weight(1f), style = t.bodyLarge); Text(money(b.total(mo, x)), style = t.titleSmall); TextButton({ app.hideCategory(x, false) }, Modifier.testTag("bring_${x.name}")) { Text("رجّعها", style = t.titleSmall, color = c.tertiary) } } } } }
+        if (lost.isNotEmpty()) item { Card(Modifier.fillMaxWidth()) { Text("حذفتها، وصرفك عليها باقي محسوب", style = t.titleSmall, color = c.onSurfaceVariant); lost.forEach { x -> Row(verticalAlignment = Alignment.CenterVertically) { Text(x.name, Modifier.weight(1f), style = t.bodyLarge); Text(money(b.total(mo, x)), style = t.titleSmall); TextButton({ app.hideCategory(x, false) }, Modifier.offset(x = 12.dp).testTag("bring_${x.name}")) { Text("رجّعها", style = t.titleSmall, color = c.tertiary) } } } } }
         item { QuietButton("تصنيف جديد", Modifier.fillMaxWidth().testTag("add_category"), Icons.Plus) { open(MoneySheet.EditCategory(null)) } }
     }
 }
@@ -157,9 +157,9 @@ fun IncomesPage(b: Money, mo: Month, app: App, back: () -> Unit, say: Say, open:
         if (b.carried(mo) > 0) item { Card(Modifier.fillMaxWidth()) { Row(Modifier.fillMaxWidth().testTag("carried"), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) { Icon(Icons.Wallet, null, Modifier.size(22.dp), tint = c.tertiary); Column(Modifier.weight(1f)) { Text("فائض راتب ${b.before(mo)?.let { Days.salaryMonth(it.nextPay) }.orEmpty()}", style = t.titleMedium); Text("انتقل معك من الشهر اللي قبله", style = t.bodySmall, color = c.onSurfaceVariant) }; Text(money(b.carried(mo)), style = t.titleSmall, color = c.onSurfaceVariant); Spacer(Modifier.width(18.dp)) } } }
         item { QuietButton("أضف مبلغ", Modifier.fillMaxWidth().testTag("add_income"), Icons.Plus) { open(MoneySheet.Extra) } }
         items(by, { it.key }) { (n, l) -> Card(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { val before = l.filter { it.month != mo.id }.sumOf { it.amount }; Text(n, style = t.titleMedium); Text("هالشهر" + if (before > 0) "، ومن قبل ${money(before)}" else "", style = t.bodySmall, color = c.onSurfaceVariant) }; Text(money(l.filter { it.month == mo.id }.sumOf { it.amount }), style = number, color = c.secondary) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { val before = l.filter { it.month != mo.id }.sumOf { it.amount }; Text(n, style = t.titleMedium); Text("هالشهر" + if (before > 0) "، ومن قبل ${money(before)}" else "", style = t.bodySmall, color = c.onSurfaceVariant) }; Text(money(l.filter { it.month == mo.id }.sumOf { it.amount }), style = number, color = c.secondary); Spacer(Modifier.width(32.dp)) }
             l.sortedByDescending { it.at }.forEach { i -> Row(verticalAlignment = Alignment.CenterVertically) { Text(Days.date(i.at), Modifier.weight(1f), style = t.bodyMedium, color = c.onSurfaceVariant); Text(money(i.amount), style = t.titleSmall)
-                if (i.month == mo.id) IconButton({ app.dropIncome(i); say("انشالت ${money(i.amount)} من دخلك", "تراجع") { app.addIncome(i.amount, i.source) } }, Modifier.testTag("drop_income")) { Icon(Icons.Trash2, "شيل ${money(i.amount)}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } else Spacer(Modifier.width(48.dp)) } }
+                if (i.month == mo.id) Box(Modifier.width(32.dp).height(48.dp), Alignment.Center) { IconButton({ app.dropIncome(i); say("انشالت ${money(i.amount)} من دخلك", "تراجع") { app.addIncome(i.amount, i.source) } }, Modifier.requiredSize(48.dp).offset(x = 7.dp).testTag("drop_income")) { Icon(Icons.Trash2, "شيل ${money(i.amount)}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } } else Spacer(Modifier.width(32.dp)) } }
         } }
         if (by.isEmpty()) item { Text("المبالغ اللي تجيك غير الراتب (أرباح، بيع، هدية) تنضاف هنا مع مصدرها، وتدخل في «آمن للصرف».", style = t.bodyLarge, color = c.onSurfaceVariant) }
     }

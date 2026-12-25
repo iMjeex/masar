@@ -10,10 +10,10 @@ import java.time.LocalDate
 
 /** Something in his week. [day]: the calendar's day. [minute]: when it begins, or -1 when it only belongs to a [part] of the day.
  *  [again]: it comes back, until [until] when that is not 0; how, says [every]. [sound]: the address of its tone, "" for the phone's own. [loud]: it is heard in the quiet hours too.
- *  [date]: the day of the month it was made for, when [day] is another one: what belongs to the 31st and was changed in February is still for the 31st. */
+ *  [date]: the day of the month it was made for, when [day] is another one: what belongs to the 31st and was changed in February is still for the 31st. [link]: the one it goes on from, when he gave that another time or day. */
 @Entity(tableName = "event")
 data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val part: Int, val minute: Int = -1, @ColumnInfo(name = "weekly") val again: Boolean = false, val color: Int = 0, val until: Long = 0,
-    @ColumnInfo(defaultValue = "0") val every: Int = WEEK, @ColumnInfo(defaultValue = "") val sound: String = "", @ColumnInfo(defaultValue = "0") val loud: Boolean = false, @ColumnInfo(defaultValue = "0") val date: Int = 0) {
+    @ColumnInfo(defaultValue = "0") val every: Int = WEEK, @ColumnInfo(defaultValue = "") val sound: String = "", @ColumnInfo(defaultValue = "0") val loud: Boolean = false, @ColumnInfo(defaultValue = "0") val date: Int = 0, @ColumnInfo(defaultValue = "0") val link: Long = 0) {
     fun on(d: Long): Boolean = if (!again) d == day else d >= day && (until == 0L || d <= until) && when (every) {
         DAY -> true
         // the 31st falls on the last day of a shorter month

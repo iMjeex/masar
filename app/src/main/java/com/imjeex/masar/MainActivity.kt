@@ -90,7 +90,8 @@ class MainActivity : ComponentActivity() {
         val page = rememberSaveable { mutableStateOf("home") }     // where he is in the money part
         val mine = rememberSaveable { mutableStateOf("home") }     // and in his own
         var fromToday by rememberSaveable { mutableStateOf(false) }     // a page of his own that he opened from the first one leads back there
-        LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) { tab = Tab.MONEY; page.value = "bills" }; if (wanted == "WEEK") { tab = Tab.ME; mine.value = "week" }; wanted = null }
+        var left by rememberSaveable { mutableStateOf(false) }     // and is not to be found open afterwards
+        LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) { tab = Tab.MONEY; page.value = "bills" }; if (wanted == "WEEK") { tab = Tab.ME; mine.value = "week"; fromToday = false; left = false }; wanted = null }
         BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
         Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
@@ -103,14 +104,14 @@ class MainActivity : ComponentActivity() {
             say(if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "ضوّيت شمعة $field", null) {}
         } } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
-            bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; fromToday = false; tab = it } }) { p ->
+            bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; if (left) { mine.value = "home"; left = false }; fromToday = false; tab = it } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).imePadding(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
                 when (it) {
-                    Tab.TODAY -> Today(all, m, app, say, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { p -> mine.value = p; fromToday = true; tab = Tab.ME }) { covered = it }
+                    Tab.TODAY -> Today(all, m, app, say, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { p -> mine.value = p; fromToday = true; left = false; tab = Tab.ME }) { covered = it }
                     Tab.HABITS -> HabitsScreen(all, m, app, say)
                     Tab.LEARN -> LearnScreen(all, m, app, wish, length, say)
                     Tab.MONEY -> MoneyScreen(all, m, app, page, say)
-                    Tab.ME -> MeScreen(all, m, app, mine, say) { mine.value = "home"; if (fromToday) { fromToday = false; tab = Tab.TODAY } }
+                    Tab.ME -> MeScreen(all, m, app, mine, say) { if (fromToday) { fromToday = false; left = true; tab = Tab.TODAY } else mine.value = "home" }
                 }
             }
         }

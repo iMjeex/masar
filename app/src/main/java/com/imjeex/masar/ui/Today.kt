@@ -114,7 +114,8 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
             Column(Modifier.offset(y = (-26).dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.background).drawBehind { val w = 36.dp.toPx(); val h = 4.dp.toPx(); drawRoundRect(handle, Offset((size.width - w) / 2, 6.dp.toPx()), Size(w, h), CornerRadius(h / 2)) }.padding(EDGE), Arrangement.spacedBy(GAP)) {
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
                     Card(Modifier.weight(1f).fillMaxHeight().testTag("today_tree"), { onMe("tree") }, 12) { Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val g = all.grove; Image(rememberSmall(trees[g.shape], 48.dp), null, Modifier.size(48.dp)); Column { Text("شجرتك", style = t.titleMedium); Text("${fullDays(g.left(g.next))} وتصير ${shapeNames[g.next]}", style = t.bodySmall, color = c.onSurfaceVariant) }
+                        val g = all.grove; val conf = androidx.compose.ui.platform.LocalConfiguration.current; val side = if (conf.screenWidthDp / conf.fontScale < 345) 34.dp else 48.dp     // a narrow phone or large letters: the picture gives way to the words
+                        Image(rememberSmall(trees[g.shape], side), null, Modifier.size(side)); Column { Text("شجرتك", style = t.titleMedium); Text("${fullDays(g.left(g.next))} وتصير ${shapeNames[g.next]}", style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                     Card(Modifier.weight(1f).fillMaxHeight(), null, 12) { Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text(days(all.activeDays), style = t.titleMedium); Text("سلسلتك", style = t.bodySmall, color = c.onSurfaceVariant) }
@@ -137,7 +138,7 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
 @Composable
 private fun HabitsCard(all: All, m: Moment, app: App, onHabits: () -> Unit) = Card(Modifier.fillMaxWidth(), pad = 0) {
     val n = all.habits.size; val done = all.doneOn(m.today)
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         CardTitle("عادات اليوم", Modifier.weight(1f))
         TextButton(onHabits, Modifier.testTag("to_habits")) { Text(if (n == 0) "أضف عادة" else "$done من $n", style = t.titleSmall, color = c.tertiary) }
     }

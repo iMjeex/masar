@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -142,7 +141,7 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, wish: 
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
         app.startSession(x.name, minutes * 60)
     }
-    if (!full && (been > 0 || x.length > 0)) TextButton({ ending = x }, Modifier.layout { m, k -> val p = m.measure(k); layout(p.width, p.height - 8.dp.roundToPx()) { p.place(0, 0) } }.fillMaxWidth().testTag("course_done")) { Icon(Icons.Trophy, null, Modifier.size(18.dp), tint = c.tertiary); Spacer(Modifier.width(8.dp)); Text("خلصت الكورس", style = t.titleSmall, color = c.tertiary) }
+    if (!full && (been > 0 || x.length > 0)) TextButton({ ending = x }, Modifier.lowFoot().fillMaxWidth().testTag("course_done")) { Icon(Icons.Trophy, null, Modifier.size(18.dp), tint = c.tertiary); Spacer(Modifier.width(8.dp)); Text("خلصت الكورس", style = t.titleSmall, color = c.tertiary) }
     edit?.let { e -> CourseSheet(e, all, app, say, { edit = null }) { wish.value = it } }
     ending?.let { x -> val gift = gift(x, all.courses, all.sessions); Ask("خلصت «${x.name}»؟", "تصير ميداليته ذهبية، ${if (gift > 0) "وينضاف لشجرتك ${fullDays(gift)}، " else ""}ويطلع من مجالاتك اليومية. وتقدر ترجّعه بعدين.", "إيه، خلصته", { ending = null }, "باقي لي", false) { app.finishCourse(x) } }
 }
@@ -176,7 +175,7 @@ private fun CourseSheet(x: Course?, all: All, app: App, say: Say, close: () -> U
     MainButton(if (x == null) "أضفه" else "احفظ", Modifier.fillMaxWidth().testTag("field_save"), enabled = n.isNotEmpty() && !twice && !used) { if (!saved) { saved = true; app.saveCourse(x, n, icon, length.toIntOrNull() ?: 0); onSaved(n); close() } }
     if (x != null) { val going = all.prefs.run?.field == x.name
         TextButton({ sure = true }, Modifier.fillMaxWidth().testTag("field_remove"), enabled = !going) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = if (going) c.outline else c.error); Spacer(Modifier.width(8.dp)); Text("شيله من مجالاتي", style = t.labelLarge, color = if (going) c.outline else c.error) }
-        if (sure) Ask("تشيل «${x.name}»؟", "الوقت اللي تعلمته فيه يبقى محسوب لك، وعدّاد أيامه وميداليته ينشالون معه.", "شيله", { sure = false }) { close(); app.dropCourse(x); say("انشال «${x.name}»", "تراجع") { app.putCourse(x) } } }
+        if (sure) Ask("تشيل «${x.name}»؟", if (all.courses.any { it.id != x.id && it.name == x.name && it.since == x.since && it.doneDay > 0 }) "يرجع لـ«كورسات خلصتها» بميداليته، والوقت اللي تعلمته يبقى محسوب لك." else "الوقت اللي تعلمته فيه يبقى محسوب لك، وعدّاد أيامه وميداليته ينشالون معه.", "شيله", { sure = false }) { close(); app.dropCourse(x); say("انشال «${x.name}»", "تراجع") { app.putCourse(x) } } }
 }
 
 @Composable

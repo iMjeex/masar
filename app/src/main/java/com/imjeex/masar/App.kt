@@ -119,7 +119,7 @@ class App : Application() {
 
     // ---------------------------------------------------------------- backup
     suspend fun backup(): String = writing.withLock { Backup.write(BackupData(dao.habitList(), dao.doneList(), dao.sessionList(), dao.moodList(), dao.settingList(), moneyNow(), lifeNow(), dao.courseList())) }
-    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0, summed = Clock.now(), later = emptyList(), turn = 0).rows())); ring(null); settle(); freshen(); remind(); ringEvents() }
+    suspend fun restore(b: BackupData) = writing.withLock { db.replaceAll(b.copy(settings = Prefs.of(b.settings).copy(onboarded = true, run = null, asleepAt = 0, summed = Clock.now(), since = Clock.now(), later = emptyList(), turn = 0).rows())); ring(null); settle(); freshen(); remind(); ringEvents() }
 
     companion object { private const val CHANNEL = "session" }
 }

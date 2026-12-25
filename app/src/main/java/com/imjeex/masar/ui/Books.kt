@@ -48,7 +48,7 @@ fun BooksPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(b, Modifier.width(104.dp).clickable(role = Role.Button, onClickLabel = "عدّل") { edit = b })
                 Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Text(b.title, Modifier.weight(1f), style = t.titleLarge, color = c.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis); IconButton({ edit = b }, Modifier.testTag("edit_book_${b.title}")) { Icon(Icons.Pencil, "عدّل ${b.title}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Text(b.title, Modifier.weight(1f), style = t.titleLarge, color = c.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis); IconButton({ edit = b }, Modifier.offset(x = 15.dp).testTag("edit_book_${b.title}")) { Icon(Icons.Pencil, "عدّل ${b.title}", Modifier.size(18.dp), tint = c.onSurfaceVariant) } }
                     if (b.author.isNotBlank()) Text(b.author, style = t.bodyMedium, color = c.onSurfaceVariant)
                     Bar(b.share); Text("صفحة ${b.page} من ${b.pages}", Modifier.testTag("page_${b.title}"), style = t.bodySmall, color = c.onSurfaceVariant)
                 }
@@ -62,7 +62,7 @@ fun BooksPage(all: All, m: Moment, app: App, back: () -> Unit, say: Say) {
         } }
         if (want.isNotEmpty()) item { Card(Modifier.fillMaxWidth()) { CardTitle("أبغى أقراه"); want.forEach { b -> Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(role = Role.Button) { edit = b }.padding(vertical = 6.dp).testTag("want_${b.title}")) { Text(b.title, style = t.titleMedium); if (b.author.isNotBlank()) Text(b.author, style = t.bodySmall, color = c.onSurfaceVariant) }
-            TextButton({ app.saveBook(b.copy(state = Book.READING, startedDay = m.today)) }, Modifier.testTag("begin_${b.title}")) { Text("ابدأه", style = t.titleSmall, color = c.tertiary) }
+            TextButton({ app.saveBook(b.copy(state = Book.READING, startedDay = m.today)) }, Modifier.offset(x = 12.dp).testTag("begin_${b.title}")) { Text("ابدأه", style = t.titleSmall, color = c.tertiary) }
         } } } }
         item { QuietButton("أضف كتاب", Modifier.fillMaxWidth().testTag("add_book"), Icons.Plus) { new = true } }
     }

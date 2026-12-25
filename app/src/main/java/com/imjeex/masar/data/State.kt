@@ -10,8 +10,8 @@ data class Run(val startedAt: Long, val field: String, val total: Int, val endAt
     fun left(now: Long): Int = pausedLeft ?: ((endAt - now + 999) / 1000).toInt().coerceIn(0, total)
 }
 
-/** He asked to be reminded again: of what, which time of it, and when. */
-data class Later(val event: Long, val start: Long, val at: Long)
+/** He asked to be reminded again: of what, which time of it, and when; and whether that has been done. */
+data class Later(val event: Long, val start: Long, val at: Long, val told: Boolean = false)
 
 data class Prefs(
     val onboarded: Boolean = false,
@@ -46,6 +46,8 @@ data class Prefs(
     val quietTo: Int = 15 * 60,
     /** Until when what he missed in them has been told. */
     val summed: Long = 0,
+    /** From when these hours are as they are: what began before has rung, or has been told. */
+    val since: Long = 0,
     val later: List<Later> = emptyList(),
     /** When the day begins at midnight for him, who came from a version in which it began at three; 0 when that is behind him. */
     val turn: Long = 0,
@@ -54,7 +56,7 @@ data class Prefs(
         Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
         Setting("sessionMinutes", "$sessionMinutes"), Setting("fields", JSONArray(fields).toString()),
         Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"), Setting("kinds", "$kinds"), Setting("scene", "$scene"), Setting("asleepAt", "$asleepAt"),
-        Setting("ver", "$ver"), Setting("medals", medals?.let { JSONArray(it.sorted()).toString() } ?: ""), Setting("quiet", "$quiet"), Setting("quietFrom", "$quietFrom"), Setting("quietTo", "$quietTo"), Setting("summed", "$summed"), Setting("later", later.joinToString(";") { "${it.event},${it.start},${it.at}" }), Setting("turn", "$turn"),
+        Setting("ver", "$ver"), Setting("medals", medals?.let { JSONArray(it.sorted()).toString() } ?: ""), Setting("quiet", "$quiet"), Setting("quietFrom", "$quietFrom"), Setting("quietTo", "$quietTo"), Setting("summed", "$summed"), Setting("since", "$since"), Setting("later", later.joinToString(";") { "${it.event},${it.start},${it.at},${if (it.told) 1 else 0}" }), Setting("turn", "$turn"),
         Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
     )
 
@@ -69,8 +71,8 @@ data class Prefs(
                 m["salary"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, m["budget"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, int("look", 0, 0..2),
                 runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(), int("payday", d.payday, 1..31), int("kinds", 1, 1..9), int("scene", 0, 0..5), m["asleepAt"]?.toLongOrNull() ?: 0,
                 int("ver", 0, 0..99), m["medals"]?.takeIf { it.isNotEmpty() }?.let { runCatching { JSONArray(it).let { a -> List(a.length()) { i -> a.getString(i) }.toSet() } }.getOrNull() },
-                m["quiet"] == "true", int("quietFrom", d.quietFrom, 0..1439), int("quietTo", d.quietTo, 0..1439), m["summed"]?.toLongOrNull() ?: 0,
-                m["later"].orEmpty().split(";").mapNotNull { x -> x.split(",").mapNotNull { it.toLongOrNull() }.takeIf { it.size == 3 }?.let { Later(it[0], it[1], it[2]) } }, m["turn"]?.toLongOrNull() ?: 0,
+                m["quiet"] == "true", int("quietFrom", d.quietFrom, 0..1439), int("quietTo", d.quietTo, 0..1439), m["summed"]?.toLongOrNull() ?: 0, m["since"]?.toLongOrNull() ?: 0,
+                m["later"].orEmpty().split(";").mapNotNull { x -> x.split(",").mapNotNull { it.toLongOrNull() }.takeIf { it.size == 4 }?.let { Later(it[0], it[1], it[2], it[3] == 1L) } }, m["turn"]?.toLongOrNull() ?: 0,
             )
         }
     }

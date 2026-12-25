@@ -171,7 +171,7 @@ private fun MonthGrid(l: Life, month: YearMonth, today: Long, onMonth: (Int) -> 
     Text((if (held == 0) "ما فيه أنشطة في ${Days.month(first)}. اضغط أي يوم ويفتح لك أسبوعه وتضيف." else "عندك ${eventsCount(held)} في ${Days.month(first)}. اضغط أي يوم ويفتح لك أسبوعه.") + if (daily) " واللي يتكرر كل يوم ما يتلوّن هنا." else "", Modifier.padding(6.dp, 10.dp, 6.dp, 4.dp).testTag("month_says"), style = t.bodySmall, color = c.onSurfaceVariant)
     // what lies in a later month would not be seen from here
     val later = l.events.filter { it.day >= first + month.lengthOfMonth() && it.day >= today && !l.isDone(it, it.day) }.sortedBy { it.day }
-    if (later.isNotEmpty()) TextButton({ onMonth(LocalDate.ofEpochDay(later.first().day).let { it.year * 12 + it.monthValue - 1 }) }, Modifier.offset(x = (-6).dp).testTag("month_later")) { Text("وبعده ${eventsCount(later.size)}${if (later.size > 1) "، أقربها" else ":"} ${Days.dayDate(later.first().day)}", style = t.titleSmall, color = c.tertiary) }
+    if (later.isNotEmpty()) TextButton({ onMonth(LocalDate.ofEpochDay(later.first().day).let { it.year * 12 + it.monthValue - 1 }) }, Modifier.offset(x = (-6).dp).lowFoot().testTag("month_later")) { Text("وبعده ${eventsCount(later.size)}${if (later.size > 1) "، أقربها" else ":"} ${Days.dayDate(later.first().day)}", style = t.titleSmall, color = c.tertiary) }
 }
 private fun short(day: Long) = LocalDate.ofEpochDay(day).let { "${it.dayOfMonth}/${it.monthValue}" }
 
@@ -194,7 +194,7 @@ private fun pickedTone(i: Intent?): String = i?.let { IntentCompat.getParcelable
 @Composable
 fun EventSheet(e: Event?, day0: Long, part0: Int, today: Long, l: Life, app: App, say: Say, another: (() -> Unit)? = null, shown: LongRange = weekOf(day0)..weekOf(day0) + 6, close: () -> Unit) = Sheet(close, "event_sheet", if (e == null) "نشاط أو موعد" else "عدّل «${e.title}»") {
     var title by rememberSaveable { mutableStateOf(e?.title.orEmpty()) }; var day by rememberSaveable { mutableLongStateOf(day0) }; var part by rememberSaveable { mutableIntStateOf(e?.part ?: part0) }; var minute by rememberSaveable { mutableIntStateOf(e?.minute ?: -1) }; var every by rememberSaveable { mutableIntStateOf(if (e?.again == true) e.every else ONCE) }; var sound by rememberSaveable { mutableStateOf(e?.sound.orEmpty()) }; var loud by rememberSaveable { mutableStateOf(e?.loud ?: false) }; var color by rememberSaveable { mutableIntStateOf(e?.color ?: 1) }
-    var picking by remember { mutableStateOf(false) }; var timing by remember { mutableStateOf(false) }; var saved by remember { mutableStateOf(false) }; val ask = askNotices(); val now = Clock.now(); val again = every != ONCE; val quiet = app.all.collectAsState().value.prefs.hush
+    var picking by remember { mutableStateOf(false) }; var timing by remember { mutableStateOf(false) }; var saved by remember { mutableStateOf(false) }; val ask = askNotices(); val now = Clock.now(); val again = every != ONCE; val next = e?.let { l.next(it, today) }; val quiet = app.all.collectAsState().value.prefs.hush
     if (e != null && (day0 <= today || another != null)) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (day0 <= today) { val done = l.isDone(e, day0); Chip(if (done) "تم" else "تم؟", done, Modifier.testTag("event_done")) { app.toggleEvent(e, day0) } }
         // his place in the week is full of this one: another goes beside it from here
@@ -228,18 +228,18 @@ fun EventSheet(e: Event?, day0: Long, part0: Int, today: Long, l: Life, app: App
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("event_save"), enabled = title.isNotBlank()) {
         if (!saved) {
             saved = true; val p = if (minute >= 0) partOf(minute) else part; val base = e ?: Event(Ids.next(), "", day, p)
-            val new = base.copy(title = title.trim(), day = day, part = p, minute = minute, again = again, color = color, every = maxOf(every, 0), sound = sound, loud = loud); val l2 = if (e == null) listOf(new) else changed(e, day0, new)
+            val new = base.copy(title = title.trim(), day = day, part = p, minute = minute, again = again, color = color, every = maxOf(every, 0), sound = sound, loud = loud); val l2 = if (e == null) listOf(new) else changed(e, day0, new, next)
             app.putEvents(l2, e, day0); if (minute >= 0) ask(); close()
-            if (e != null && l2.size > 1) say("تغيّر من ${dayName(day, today)}، واللي قبله على حاله", "تراجع") { app.putBack(e, l2, day0) }
+            if (e != null && l2.size > 1) say("تغيّر من ${dayName(day, today)}، واللي قبله على حاله", "تراجع") { app.putBack(e, l2, day0, next) }
             // where he looks nothing would be seen of it
-            else if (day !in shown) say("${if (e == null) "انحفظ" else "انتقل إلى"} ${dayName(day, today)}", "تراجع") { if (e == null) app.dropEvent(new) else app.putBack(e, l2, day0) }
+            else if (day !in shown && (e == null || day != day0)) say("${if (e == null) "انحفظ" else "انتقل إلى"} ${dayName(day, today)}", "تراجع") { if (e == null) app.dropEvent(new) else app.putBack(e, l2, day0, next) }
         }
     }
     if (e != null) {
         // what he has done stays: then it ends before its next time
         val from = if (l.isDone(e, day0)) e.after(day0) ?: (day0 + 1) else day0
-        if (e.again && e.day < from) TextButton({ close(); app.saveEvent(stopped(e, from)); say("«${e.title}» وقف من ${dayName(from, today)}", "تراجع") { app.saveEvent(e) } }, Modifier.fillMaxWidth().testTag("event_stop")) { Text("وقّفه من ${dayName(from, today)}", style = t.labelLarge, color = c.error) }
-        if (!e.again || e.day >= day0) TextButton({ close(); app.dropEvent(e); say("انحذف «${e.title}»", "تراجع") { app.saveEvent(e) } }, Modifier.fillMaxWidth().testTag("event_remove")) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text("احذفه", style = t.labelLarge, color = c.error) }
+        if (e.again && e.day < from) TextButton({ close(); app.stopEvent(e, from, next); say("«${e.title}» وقف من ${dayName(from, today)}", "تراجع") { app.putEvents(listOfNotNull(e, next)) } }, Modifier.fillMaxWidth().testTag("event_stop")) { Text("وقّفه من ${dayName(from, today)}", style = t.labelLarge, color = c.error) }
+        if (!e.again || e.day >= day0) TextButton({ close(); app.dropEvents(listOfNotNull(e, next)); say("انحذف «${e.title}»", "تراجع") { app.putEvents(listOfNotNull(e, next)) } }, Modifier.fillMaxWidth().testTag("event_remove")) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = c.error); Spacer(Modifier.width(8.dp)); Text("احذفه", style = t.labelLarge, color = c.error) }
     }
     if (timing) TimeDialog("متى يبدأ؟", if (minute >= 0) minute else partHour[part] * 60, { timing = false }) { minute = it; part = partOf(it) }
     if (picking) DayDialog(day, { picking = false }) { day = it }
@@ -291,7 +291,7 @@ fun FocusCard(all: All, m: Moment, app: App) = Card(Modifier.fillMaxWidth().test
     } }
     if (l.size < 3) {
         left.take(3 - l.size).forEach { o -> Chip("من أمس: ${o.text}", false, Modifier.padding(top = 6.dp).testTag("carry_${o.text}"), Icons.Plus) { app.carryFocus(o.text, m.today) } }
-        AddLine(if (l.isEmpty()) "وش أهم شي اليوم؟" else "أضف مهمة", "focus_add") { writing = Focus(Ids.next(), m.today, "") }
+        AddLine(if (l.isEmpty()) "وش أهم شي اليوم؟" else "أضف مهمة", "focus_add", l.isEmpty()) { writing = Focus(Ids.next(), m.today, "") }
     }
     writing?.let { f -> Sheet({ writing = null }, "focus_sheet", if (f.text.isEmpty()) "مهمة لليوم" else "عدّل المهمة") {
         var text by rememberSaveable { mutableStateOf(f.text) }; Field(text, { text = it.cut(80) }, "مثل: أخلص درس الإكسل", "focus_text")
@@ -318,6 +318,6 @@ fun EventsCard(all: All, m: Moment, app: App, say: Say, onWeek: () -> Unit) = Ca
             }
         } }
     }
-    AddLine("أضف موعد", "event_add") { edit = null to today }
+    AddLine("أضف موعد", "event_add", both.all { it.second.isEmpty() }) { edit = null to today }
     edit?.let { (e, d) -> EventSheet(e, d, e?.part ?: 2, today, l, app, say, shown = today..today + 1) { edit = null } }
 }

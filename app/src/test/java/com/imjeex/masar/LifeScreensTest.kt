@@ -151,6 +151,12 @@ class LifeScreensTest {
         runBlocking { app.answer("later", 3, at).join() }; assertEquals("put away", 0, s.size()); assertTrue(alarm.scheduledAlarms.any { it.triggerAtMs == now + 600_000 }); now += 600_000; runBlocking { app.sayEvents(now) }; assertEquals("بعد 20 دقيقة، الساعة 7:00 م", shadowOf(s.allNotifications.last()).contentText.toString())
         runBlocking { app.answer("done", 3, at).join() }; until("done from the notice") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone }; assertEquals(0, s.size()); now = ms("2027-01-05T18:50:01"); runBlocking { app.sayEvents(ms("2027-01-05T18:50:00")) }; assertEquals("done, so no more", 0, s.size())
     }
+    /** Switched off, on again and moved while they run: everything is told, and once. */
+    @Test fun quietHoursChangedWhileTheyRun() {
+        lived(); open("2027-01-06T07:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4, medals = emptySet(), quiet = true)); val nm = app.getSystemService(NotificationManager::class.java); val s = shadowOf(nm); fun told() = s.allNotifications.filter { shadowOf(it).contentTitle == "مواعيد وقت الهدوء" }.map { shadowOf(it).contentText.toString() }
+        runBlocking { app.saveEvent(Event(30, "بنك", day("2027-01-06"), 0, 9 * 60)).join(); app.saveEvent(Event(31, "غداء", day("2027-01-06"), 1, 14 * 60 + 30)).join() }; now = ms("2027-01-06T14:00:00"); runBlocking { app.setQuiet { it.copy(quietFrom = 12 * 60) }.join() }; assertEquals(listOf("بنك، 9:00 ص"), told()); nm.cancelAll()
+        now = ms("2027-01-06T14:01:00"); runBlocking { app.setQuiet { it.copy(quiet = false) }.join(); app.setQuiet { it.copy(quiet = true) }.join() }; assertEquals(0, told().size); now = ms("2027-01-06T15:00:00"); runBlocking { app.sayEvents(now, now) }; assertEquals(listOf("غداء، 2:30 م"), told())
+    }
     /** The phone was off when the quiet hours ended: he is told when it is on again, and once. */
     @Test fun toldLate() {
         lived(); open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4, medals = emptySet(), quiet = true, summed = ms("2027-01-05T18:00:00"))); val s = shadowOf(app.getSystemService(NotificationManager::class.java))
@@ -172,6 +178,11 @@ class LifeScreensTest {
     @Test fun ticksStay() {
         lived(); open("2027-01-05T18:00:00"); val e = app.all.value.life.events.first { it.id == 1L }; val seen = day("2027-01-04"); val l = changed(e, seen, e.copy(day = seen + 8)); runBlocking { app.putEvents(l, e, seen).join(); val t = app.dao.eventDoneList(); assertTrue("$t", EventDone(1, seen) in t && t.none { it.event == l[1].id }) }
         val n = Event(40, "جديد", seen, 0, 600, true); runBlocking { app.dao.putEvents(listOf(n)); app.dao.putEventsDone(listOf(EventDone(40, seen))); val m = moved(n, seen, seen + 2, 0); assertEquals(1, m.size); app.putEvents(m, n, seen).join(); assertTrue(EventDone(40, seen + 2) in app.dao.eventDoneList()); app.putBack(n, m, seen).join(); assertTrue(EventDone(40, seen) in app.dao.eventDoneList() && EventDone(40, seen + 2) !in app.dao.eventDoneList()) }
+    }
+    /** From the sheet: a later day, then stopped from the one that is still there. Nothing of it is left, and undone it is all there. */
+    @Test fun stoppedWithWhatFollows() {
+        lived(); open("2027-01-05T18:00:00", "week"); runBlocking { val e = app.dao.eventList().first { it.id == 2L }; val seen = day("2027-01-06"); app.putEvents(changed(e, seen, e.copy(day = seen + 8)), e, seen).join() }; until("two") { l -> l.events.count { it.title == "نادي" && it.on(day("2027-01-14")) } == 1 }
+        rule.onNode(hasTestTag("event_نادي") and hasAnyAncestor(hasTestTag("cell_3_2")), true).performScrollTo().performClick(); tapDown("event_stop"); until("gone") { l -> (day("2027-01-14")..day("2027-03-01")).none { d -> l.events.any { it.link == 2L && it.on(d) } } }; rule.onNodeWithText("تراجع").performClick(); until("back") { l -> l.events.any { it.link == 2L && it.on(day("2027-01-14")) } }
     }
     /** The phone woke two seconds late, and two things were due meanwhile: both are said. */
     @Test fun lateByTwoSeconds() {

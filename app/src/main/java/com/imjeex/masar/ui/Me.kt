@@ -117,7 +117,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             CardTitle("الإعدادات")
             SettingRow(Icons.User, "اسمك", null, p.name.ifBlank { "بدون" }, Modifier.testTag("set_name")) { open = "name" }
             TimeRow("وقت صحوتك", "التحية والتذكير يمشون عليه", p.wake, "set_wake", Icons.Sunrise) { v -> app.write { prefs { it.copy(wake = v) }; remind() } }
-            TimeRow("بداية يومك الجديد", if (p.turn > 0) "يصير من 12 الليل لحاله، بعد 3 العصر اليوم" else "قبلها ينحسب على اليوم اللي قبله", p.dayStart, "set_start", Icons.Clock) { v ->
+            TimeRow("بداية يومك الجديد", if (p.turn > 0 && p.dayStart == 15 * 60) "يصير من 12 الليل لحاله، بعد 3 العصر اليوم" else "قبلها ينحسب على اليوم اللي قبله", p.dayStart, "set_start", Icons.Clock) { v ->
                 val now = Clock.now(); if (Days.of(now, v) != Days.of(now, p.dayStart)) say("يومك الحين صار ${Days.weekday(Days.of(now, v))}، واللي سجلته باقي على تاريخه", null) {}
                 set { it.copy(dayStart = v) }
             }

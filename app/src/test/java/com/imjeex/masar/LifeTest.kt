@@ -101,10 +101,19 @@ class LifeTest {
         val m = Event(1, "فواتير", day("2026-12-27"), 1, 960, true, every = Event.MONTH); val next = changed(m, day("2027-01-27"), m.copy(day = day("2027-02-25"))); assertTrue(next[0].on(day("2027-01-27")) && !next[0].on(day("2027-02-27")) && next[1].on(day("2027-02-25")) && next[1].on(day("2027-03-25")))
         val same = changed(m, day("2027-01-27"), m.copy(day = day("2027-01-25"))); assertTrue("in its own month it is carried", !same[0].on(day("2027-01-27")) && same[1].on(day("2027-01-25")))
     }
+    /** What it is to go on as can be put right from the one that is still there, and does not come twice. */
+    @Test fun theOneItGoesOnAs() {
+        val m = Event(1, "فواتير", day("2026-12-27"), 1, 960, true, every = Event.MONTH); val seen = day("2027-01-27"); val l = changed(m, seen, m.copy(day = day("2027-02-25"))); val life = Life(l); assertEquals(l[1], life.next(l[0], seen)); assertNull("begun already", life.next(l[0], day("2027-02-25"))); assertNull(life.next(l[1], seen))
+        val again = changed(l[0], seen, l[0].copy(day = day("2027-02-26")), life.next(l[0], seen)); assertEquals(l[0], again[0]); assertEquals(l[1].id, again[1].id); assertTrue(again[1].on(day("2027-02-26")) && !again[1].on(day("2027-02-25")) && again[1].on(day("2027-03-26")))
+        assertEquals("its end is not pushed on", l[0].until, stopped(l[0], day("2027-03-10")).until)
+        // another way of coming back: what he did stays where it was
+        val w = changed(Event(1, "x", sun + 2, 0, 600, true, every = Event.MONTH), sun + 2, Event(1, "x", sun + 17, 0, 600, true, every = Event.WEEK)); assertTrue(w[0].on(sun + 2) && w[0].until == sun + 16 && w[1].on(sun + 17) && w[1].on(sun + 24)); val d = changed(Event(1, "x", sun + 3, 0, 600, true), sun + 3, Event(1, "x", sun + 5, 0, 600, true, every = Event.DAY)); assertTrue(d[0].on(sun + 3) && !d[0].on(sun + 10) && d[1].on(sun + 5) && d[1].on(sun + 6))
+    }
     @Test fun whatTheQuietHoldsBack() {
         val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int) = Event(h.toLong(), "م$h", sun, 1, h * 60)
         val l = Life(listOf(ev(7), ev(9), ev(11), ev(14), ev(16))); assertEquals(listOf(9L, 11), held(l, at("2027-01-03T13:30:00"), q).map { it.id }); assertTrue(held(l, at("2027-01-03T15:30:00"), q).isEmpty() || !q.has(at("2027-01-03T15:30:00")))
-        val e = Event(5, "x", sun, 0, 8 * 60 + 5); assertTrue("he heard it when he had asked for it", missed(Life(listOf(e)), at("2027-01-03T06:00:00"), q, listOf(Later(5, at("2027-01-03T08:05:00"), at("2027-01-03T08:04:30")))).isEmpty())
+        val e = Event(5, "x", sun, 0, 8 * 60 + 5); assertTrue("he heard it when he had asked for it", missed(Life(listOf(e)), at("2027-01-03T06:00:00"), q, listOf(Later(5, at("2027-01-03T08:05:00"), at("2027-01-03T08:04:30"), true))).isEmpty()); assertEquals("put off, but the phone was off", 1, missed(Life(listOf(e)), at("2027-01-03T06:00:00"), q, listOf(Later(5, at("2027-01-03T08:05:00"), at("2027-01-03T08:04:30")))).size)
+        assertEquals("told already, or rang before these hours were set", listOf(14L), missed(l, at("2027-01-03T06:00:00"), q, since = at("2027-01-03T13:30:00")).values.flatten().map { it.id })
     }
     @Test fun wordsAndNumbers() {
         assertEquals(listOf("يوم كامل", "يومين كاملين", "3 أيام كاملة", "11 يوم كامل"), listOf(1, 2, 3, 11).map { fullDays(it) }); assertEquals("103 ساعات", time(103 * 3600)); assertEquals("100 ساعة و5 د", time(100 * 3600 + 300)); assertEquals("ساعتين", time(7200))
@@ -137,7 +146,7 @@ class LifeTest {
     }
     @Test fun badgesAreEarned() { assertTrue(badges(All()).none { it.got }); val a = All(sessions = listOf(Session(1, 1, "x", 60, true))); assertEquals(listOf("أول شمعة"), badges(a).filter { it.got }.map { it.title }) }
     @Test fun theBackupHoldsIt() {
-        val l = Life(listOf(Event(1, "نادي \"أ\"", sun, 2, 1200, true, 3, sun + 70, Event.MONTH, "content://settings/7", true, 31)), setOf(EventDone(1, sun)), listOf(Focus(2, sun, "x", true)), listOf(Review(sun, "أ", "ب", "ج")), listOf(Book(3, "ك", "م", 300, 20, 4, 1, sun)), listOf(Reading(4, 3, sun, 20)), listOf(Journal(sun, "سطر\nسطر", "١", "", "٣")), listOf(Aim(5, "هدف", "book", 2, 9, 0)), listOf(Step(6, 5, "خطوة", true)), listOf(Sleep(7, 9)))
+        val l = Life(listOf(Event(1, "نادي \"أ\"", sun, 2, 1200, true, 3, sun + 70, Event.MONTH, "content://settings/7", true, 31, 9)), setOf(EventDone(1, sun)), listOf(Focus(2, sun, "x", true)), listOf(Review(sun, "أ", "ب", "ج")), listOf(Book(3, "ك", "م", 300, 20, 4, 1, sun)), listOf(Reading(4, 3, sun, 20)), listOf(Journal(sun, "سطر\nسطر", "١", "", "٣")), listOf(Aim(5, "هدف", "book", 2, 9, 0)), listOf(Step(6, 5, "خطوة", true)), listOf(Sleep(7, 9)))
         val text = Backup.write(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), Prefs(true, scene = 5, medals = setOf("candle:1"), quiet = true).rows(), Money(), l, listOf(Course(5, "كورس \"أ\"", "book", 30, sun, sun, sun + 9, 0)))); val r = Backup.read(text)!!; assertEquals(l, r.life); assertEquals(listOf(Course(5, "كورس \"أ\"", "book", 30, sun, sun, sun + 9, 0)), r.courses); assertEquals(setOf("candle:1"), Prefs.of(r.settings).medals); assertTrue(Prefs.of(r.settings).quiet); assertEquals(5, Prefs.of(r.settings).scene); assertEquals("a file of the second stage", Life(), Backup.read(JSONObject(text).apply { remove("life"); remove("courses"); put("version", 2) }.toString())!!.life)
         assertEquals(4, l.journal[0].lines)
     }

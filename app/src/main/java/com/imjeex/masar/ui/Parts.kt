@@ -102,10 +102,13 @@ fun CardHead(title: String, word: String, tag: String, onClick: () -> Unit) = Ro
     CardTitle(title, Modifier.weight(1f)); TextButton(onClick, Modifier.layout { m, k -> val p = m.measure(k); val out = 12.dp.roundToPx(); layout(p.width - out, 0) { p.placeRelative(0, -p.height / 2) } }.testTag(tag)) { Text(word, style = t.titleSmall, color = c.tertiary) }
 }
 
+/** For a line to press at the foot of a card: the air inside it is part of the card's own foot. */
+fun Modifier.lowFoot() = layout { m, k -> val p = m.measure(k); layout(p.width, p.height - 8.dp.roundToPx()) { p.place(0, 0) } }
+
 /** The last line of a list: adds another. Its plus stands under the ticks above, its words under theirs. */
 @Composable
-fun AddLine(text: String, tag: String, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().layout { m, k -> val p = m.measure(k); layout(p.width, p.height - 8.dp.roundToPx()) { p.place(0, 0) } }.heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.width(48.dp), Alignment.Center) { Icon(Icons.Plus, null, Modifier.size(20.dp), tint = c.tertiary) }; Text(text, Modifier.padding(start = 8.dp), style = t.titleSmall, color = c.tertiary)
+fun AddLine(text: String, tag: String, alone: Boolean = false, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().lowFoot().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.width(if (alone) 28.dp else 48.dp), Alignment.Center) { Icon(Icons.Plus, null, Modifier.size(20.dp), tint = c.tertiary) }; Text(text, Modifier.padding(start = 8.dp), style = t.titleSmall, color = c.tertiary)
 }
 
 /** A picture drawn much smaller than it is painted has rough edges: it is halved until it is near its size. */
@@ -144,7 +147,7 @@ fun Stepper(label: String, value: Int, shown: String, range: IntRange, step: Int
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = t.bodyLarge)
         // the sign of the last button, and not the air around it, ends where the card's words end
-        Row(Modifier.offset(x = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.offset(x = 17.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ onChange((value - step).coerceAtLeast(range.first)) }, Modifier.testTag("${tag}_less"), enabled = value > range.first) { Icon(Icons.Minus, "$label: أقل", Modifier.size(20.dp)) }
             Text(shown, Modifier.widthIn(min = 72.dp), style = t.titleMedium, textAlign = TextAlign.Center)
             IconButton({ onChange((value + step).coerceAtMost(range.last)) }, Modifier.testTag("${tag}_more"), enabled = value < range.last) { Icon(Icons.Plus, "$label: أكثر", Modifier.size(20.dp)) }
