@@ -83,7 +83,7 @@ class ReadingPhoneTest {
     @Test fun c_theVoice() {
         val b = add(asset("sample_ar.pdf")); until("its words", 90) { book(b.id).text == Book.TEXT }; runBlocking { lib.dao.setPlace(b.id, 1, 4, 0, "") }
         page(b.id) {
-            tap("read"); see("text_pager"); tap("to_pdf"); see("pdf_listen"); Ambient.play(ctx, "rain"); tap("pdf_listen"); see("text_pager"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; assertNull(Voice.problem.value); assertEquals("ammar", Voice.state.value!!.voice); shot("40_voice")
+            tap("read"); see("text_pager"); rest(1200); tap("to_pdf"); see("pdf_page_4"); rest(1200); Ambient.play(ctx, "rain"); tap("pdf_listen"); see("text_pager"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; assertNull(Voice.problem.value); assertEquals("ammar", Voice.state.value!!.voice); shot("40_voice")
             val first = Voice.state.value!!.start; until("the next sentence", 120) { Voice.state.value?.let { it.start > first || it.page > 4 } == true }; assertEquals("rain", Ambient.playing.value)
             val before = runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds }; ui.pressHome(); until("counted while away", 120) { runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds } > before + 8 }; assertEquals("reads on", true, Voice.state.value?.playing)
             ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); rest(1500); see("listen_sleep")

@@ -130,7 +130,7 @@ fun MedalsPage(all: All, back: () -> Unit) {
                     if (x.finished) "أخذتها" else if (x.length > 0 && been == 0) "ما بديته للحين، ومدته ${days(x.length)}" else if (x.length > been) "باقي لك ${days(x.length - been)}، وتعلمت $been من ${x.length}" else if (x.length > 0) "كملت مدته، وباقي تقول إنك خلصته" else if (been > 0) "تعلمته ${days(been)}" else if (spent >= 60) "تعلمت فيه ${time(spent)}" else "ما بديته للحين"), small, "medal_${x.name}") })
         }
         if (all.habits.isNotEmpty()) Card(Modifier.fillMaxWidth().testTag("habit_medals")) {
-            CardTitle("محطات عاداتك"); Text("لكل عادة 3 محطات: 7 أيام، ثم 30، ثم 66", style = t.bodyMedium, color = c.onSurfaceVariant)
+            CardTitle("ميداليات عاداتك"); Text("لكل عادة 3 ميداليات: 7 أيام، ثم 30، ثم 66", style = t.bodyMedium, color = c.onSurfaceVariant)
             Row3(all.habits.map { h -> val n = all.daysOf(h); val at = stationAt(n); val next = stationNext(n)
                 Triple(Told(habitIcon(h.icon), if (at > 0) 1f else n / stations[0].toFloat(), stationColor(at), h.name, "العادة ما تثبت في أسبوع. في الدراسات، نص الناس تقريباً ثبتت عندهم في 59 إلى 66 يوم والباقي احتاجوا أكثر، عشان كذا آخر ميدالية 66. واليوم اللي يفوتك ما ينقص منها شي.",
                     if (next == null) "أنجزتها ${days(n)}، ووصلت آخر ميدالية" else (if (at > 0) "وصلت ميدالية ${days(at)}. " else "") + "باقي ${days(next - n)} على ميدالية $next"), if (next == null) days(n) else "$n من $next", "medal_habit_${h.name}") })

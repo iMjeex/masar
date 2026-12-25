@@ -76,7 +76,7 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
                 }
                 ChapterBar(b, chapters.orEmpty(), Modifier.padding(top = 10.dp).semantics { contentDescription = "قريت ${percent(b.percent)} من الكتاب" })
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(8.dp)) {
-                    MainButton(if (over) "اقراه من جديد" else if (b.nailApart) "أكمل من المسمار، صفحة ${b.nail!!.page + 1}" else if (b.started) "أكمل القراءة" else "ابدأ القراءة", Modifier.weight(1f).testTag("read"), Icons.BookOpen) { if (over) nav.goTo(b, 0) else nav.carryOn(b) }
+                    MainButton(if (over) "اقراه من جديد" else if (b.nailApart) "أكمل من المسمار، ${b.nail!!.page + 1}" else if (b.started) "أكمل القراءة" else "ابدأ القراءة", Modifier.weight(1f).testTag("read"), Icons.BookOpen) { if (over) nav.goTo(b, 0) else nav.carryOn(b) }
                     QuietButton("الفصول", Modifier.testTag("chapters")) { list = true }
                 }
                 if (b.nailApart && !over) TextButton({ nav.open(b) }, Modifier.fillMaxWidth().testTag("read_last")) { Text("أو من آخر صفحة وصلتها، ${b.page}", style = t.titleSmall, color = c.secondary) }
