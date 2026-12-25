@@ -60,7 +60,7 @@ class ScreensTest {
         type("w_name", "مجيد"); tap("w_next"); see("w_wake"); shot("02_times"); tap("w_wake"); see("time_ok"); shot("03_clock"); tap("time_ok")
         tap("w_next"); tap("w_habit_قراءة"); tap("w_habit_مشي"); shot("04_habits"); tapDown("w_own"); type("w_own", "وتر"); tap("w_next")
         tap("w_field_إكسل"); shot("05_learn"); tap("w_next"); type("w_salary", "٧٬٥٠٠"); shot("06_money"); tap("w_next")
-        see("today"); until("saved") { it.prefs == Prefs(true, "مجيد", 420, 0, 25, emptyList(), 7500, 0, ver = 5, medals = emptySet()) && it.learning.map { x -> x.name } == listOf("إكسل") && it.habits.map { h -> h.name } == listOf("قراءة", "مشي", "وتر") }
+        see("today"); until("saved") { it.prefs == Prefs(true, "مجيد", 420, 0, 25, emptyList(), 7500, 0, ver = 6, medals = emptySet()) && it.learning.map { x -> x.name } == listOf("إكسل") && it.habits.map { h -> h.name } == listOf("قراءة", "مشي", "وتر") }
         shot("07_first_day")
     }
 
@@ -151,7 +151,7 @@ class ScreensTest {
 
     /** The village above flowers with the habits, and the cards can be drawn down to see all of it. */
     @Test fun theVillageIsHisDay() {
-        day("24T19:50:00", "70_night"); val d = Days.of(now, 900); fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top
+        day("24T19:50:00", "70_night"); val d = Days.of(now, 900); fun top(tag: String) = rule.onNodeWithTag(tag, true).fetchSemanticsNode().boundsInRoot.top
         val shut = top("streak"); rule.onNodeWithTag("today").performTouchInput { swipeDown(startY = height * .45f, endY = height * .75f) }; rule.waitForIdle(); val open = top("streak")
         assertTrue("the cards went down: $shut to $open", open > shut + 150); shot("71_open_night")
         (1..5L).forEach { h -> if (Done(h, d) !in app.all.value.done) tapDown("habit_$h") }; until("all") { it.doneOn(d) == 5 }; rule.onNodeWithTag("today").performTouchInput { swipeDown(startY = height * .4f, endY = height * .9f) }; rule.waitForIdle(); shot("72_open_all")

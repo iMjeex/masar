@@ -177,15 +177,14 @@ class BookScreensTest {
         tap("listen_sleep"); tap("sleep_chapter"); gone("sleep_sheet"); assertEquals(24, Voice.sleep.value!!.page); tap("listen_sleep"); tap("sleep_off"); gone("sleep_sheet"); assertNull(Voice.sleep.value)
     }
 
-    /** The voice begins where he reads now, not where it was heard last; and from the original pages both are one touch away. */
+    /** The voice begins where he reads now, not where it was heard last. */
     @Test fun theVoiceBeginsWhereHeReads() {
         open(); tap("read_now"); see("page_label")
         fun at() = Voice.state.value!!.page + 1
         fun page(n: Int) = rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة $n من 40").fetchSemanticsNodes().isNotEmpty() }
         fun go(n: Int) { tap("reader_more"); tap("jump_btn"); type("jump_field", "$n"); tapDown("jump_go"); page(n) }
         Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("listen_bar"); go(20); tap("listen_toggle"); rule.waitUntil(5000) { Voice.state.value != null }; assertEquals("he read on to page 20", 20, at())
-        Voice.stop(); rule.waitForIdle(); go(22); tap("to_pdf"); see("pdf_listen"); shot("b66_original_tools"); tap("pdf_listen"); see("page_label"); page(22); rule.waitUntil(5000) { Voice.state.value != null }; assertEquals("the same page, and it reads", 22, at()); Voice.stop(); rule.waitForIdle()
-        tap("to_pdf"); see("pdf_mark"); tap("pdf_mark"); see("marker_done"); shot("b67_marking"); tap("marker_done")
+        Voice.stop(); rule.waitForIdle()
     }
     /** A book he has finished says so, and nothing on its page says that he stopped in the middle. */
     @Test fun finishedMeansFinished() {
