@@ -51,12 +51,12 @@ class PhoneTest {
     @Test fun b_sessionEndsWhileAway() {
         runBlocking { app.prefs { Prefs(true, "مجيد", fields = listOf("إكسل")) } }
         ui.executeShellCommand("pm grant ${ctx.packageName} android.permission.POST_NOTIFICATIONS")
-        open(); find("التعلّم").click(); find("ابدأ"); runBlocking { app.startSession("إكسل", 62).join() }; find("وقفة"); Thread.sleep(1500); shot("04_going"); ui.pressHome(); Thread.sleep(3000)
+        open(); find("التعلّم").click(); find("ابدأ جلسة"); runBlocking { app.startSession("إكسل", 62).join() }; find("وقفة"); Thread.sleep(1500); shot("04_going"); ui.pressHome(); Thread.sleep(3000)
         val until = Clock.now() + 90_000; val nm = ctx.getSystemService(NotificationManager::class.java)
         while (nm.activeNotifications.isEmpty() && Clock.now() < until) Thread.sleep(500)
         assertEquals("told once", 1, nm.activeNotifications.size)
         val s = runBlocking { app.dao.sessionList() }; assertEquals(1, s.size); assertTrue(s[0].candle && s[0].seconds == 62)
-        ui.openNotification(); find("ضوّيت شمعة جديدة"); shot("05_notice"); find("ضوّيت شمعة جديدة").click(); find("كل جلسة تخلصها تضوي شمعة"); Thread.sleep(1500); shot("06_lit")
+        ui.openNotification(); find("ضوّيت شمعة جديدة"); shot("05_notice"); find("ضوّيت شمعة جديدة").click(); find("مبروك"); Thread.sleep(700); shot("06a_prize"); Thread.sleep(2500); shot("06b_prize"); find("كمّل").click(); find("خلصتها كلها"); Thread.sleep(1500); shot("06_lit")
     }
 
     /** The new pages, and an appointment that is really announced while the app is away. */
@@ -66,7 +66,7 @@ class PhoneTest {
         open(); find("أنا").click(); find("الأسبوع"); Thread.sleep(1500); shot("12_me"); find("الأسبوع").click(); find("مراجعة الأسبوع"); runBlocking { app.saveEvent(com.imjeex.masar.data.Event(1, "تجربة موعد", z.toLocalDate().toEpochDay(), com.imjeex.masar.data.partOf(z.hour * 60 + z.minute), z.hour * 60 + z.minute)).join() }; assertNotNull("the appointment in its place", wait("تجربة موعد") ?: ui.findObject(By.textContains("تجربة موعد")) ?: ui.findObject(By.descContains("تجربة موعد"))); shot("13_week"); ui.pressHome()
         val until = Clock.now() + 200_000; while (nm.activeNotifications.none { it.tag == "event" } && Clock.now() < until) Thread.sleep(500)
         val n = nm.activeNotifications.first { it.tag == "event" }.notification.extras; assertEquals("تجربة موعد", n.getString("android.title")); assertTrue("${n.getCharSequence("android.text")}", n.getCharSequence("android.text").toString().startsWith("بعد دقيقة"))
-        ui.openNotification(); find("تجربة موعد"); Thread.sleep(1000); shot("14_reminder"); find("تجربة موعد").click(); find("مراجعة الأسبوع"); ui.pressBack(); find("الكتب").click(); find("أضف كتاب"); shot("15_books"); ui.pressBack(); find("النوم والتنفس").click(); find("بنام الحين"); ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("ابدأ").click(); Thread.sleep(3500); shot("16_breath"); assertNotNull(find("شهيق")); ui.pressBack()
+        ui.openNotification(); find("تجربة موعد"); Thread.sleep(1000); shot("14_reminder"); val act = nm.activeNotifications.first { it.tag == "event" }.notification.actions; assertEquals(2, act.size); find("تجربة موعد").click(); find("مراجعة الأسبوع"); ui.pressBack(); act[0].actionIntent.send(); val went = Clock.now() + 15_000; while (runBlocking { app.dao.eventDoneList() }.isEmpty() && Clock.now() < went) Thread.sleep(300); assertEquals("done from the notice", 1, runBlocking { app.dao.eventDoneList() }.size); find("الكتب").click(); find("أضف كتاب"); shot("15_books"); ui.pressBack(); find("النوم والتنفس").click(); find("بنام الحين"); ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("ابدأ").click(); Thread.sleep(3500); shot("16_breath"); assertNotNull(find("شهيق")); ui.pressBack()
         runBlocking { app.prefs { it.copy(scene = 5) } }; find("اليوم").click(); find("مطر خفيف على الجبل"); Thread.sleep(2500); shot("17_rain"); runBlocking { app.prefs { it.copy(scene = 0) } }
     }
 

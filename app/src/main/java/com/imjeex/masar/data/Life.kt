@@ -1,5 +1,6 @@
 package com.imjeex.masar.data
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
@@ -7,12 +8,22 @@ import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
 import java.time.LocalDate
 
-/** Something in his week. [day]: the calendar's day. [minute]: when it begins, or -1 when it only belongs to a [part] of the day. [weekly]: comes back every week, until [until] when that is not 0. */
+/** Something in his week. [day]: the calendar's day. [minute]: when it begins, or -1 when it only belongs to a [part] of the day.
+ *  [again]: it comes back, until [until] when that is not 0; how, says [every]. [sound]: the address of its tone, "" for the phone's own. [loud]: it is heard in the quiet hours too. */
 @Entity(tableName = "event")
-data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val part: Int, val minute: Int = -1, val weekly: Boolean = false, val color: Int = 0, val until: Long = 0) {
-    fun on(d: Long) = if (weekly) d >= day && (d - day) % 7 == 0L && (until == 0L || d <= until) else d == day
+data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val part: Int, val minute: Int = -1, @ColumnInfo(name = "weekly") val again: Boolean = false, val color: Int = 0, val until: Long = 0,
+    @ColumnInfo(defaultValue = "0") val every: Int = WEEK, @ColumnInfo(defaultValue = "") val sound: String = "", @ColumnInfo(defaultValue = "0") val loud: Boolean = false) {
+    fun on(d: Long): Boolean = if (!again) d == day else d >= day && (until == 0L || d <= until) && when (every) {
+        DAY -> true
+        // the 31st falls on the last day of a shorter month
+        MONTH -> LocalDate.ofEpochDay(d).let { it.dayOfMonth == minOf(LocalDate.ofEpochDay(day).dayOfMonth, it.lengthOfMonth()) }
+        else -> (d - day) % 7 == 0L
+    }
+    /** The first time it comes after [d]. */
+    fun after(d: Long): Long? = maxOf(d + 1, day).let { from -> (from..from + 31).firstOrNull { on(it) } }
     /** For putting a day in order: what has no time stands at the head of its part. */
     val order get() = if (minute >= 0) minute * 2 + 1 else partStart(part) * 2
+    companion object { const val WEEK = 0; const val DAY = 1; const val MONTH = 2 }
 }
 val partNames = listOf("صباح", "ظهر", "مساء")
 /** The hour a part stands for when none is given. */
@@ -90,33 +101,11 @@ fun nights(l: List<Sleep>): Nights? {
     return Nights(last.sumOf { it.minutes } / last.size, mean(last.map { it.start }), mean(last.map { it.stop }))
 }
 
-/** What the year holds up to a day. After today it is a guess at the pace so far; [guess] says which. */
-data class YearSoFar(val active: Int, val books: Int, val pages: Int, val learned: Int, val lines: Int, val habits: Int, val guess: Boolean)
-/** Days on which something was done bring the tree up; a missed one takes nothing away. */
-val treeSteps = listOf(0, 3, 21, 60, 140, 250)
-fun treeStage(active: Int) = treeSteps.indexOfLast { active >= it }
-fun yearAt(all: All, day: Long, today: Long): YearSoFar {
-    val first = LocalDate.ofEpochDay(day).withDayOfYear(1).toEpochDay(); val until = minOf(day, today); val span = first..until; val l = all.life
-    val days = all.everyActiveDay.filter { it in span }
-    fun real() = YearSoFar(days.size, l.books.count { it.state == Book.DONE && it.doneDay in span }, l.readings.filter { it.day in span }.sumOf { it.pages }, all.sessions.filter { it.day in span }.sumOf { it.seconds }, l.journal.filter { it.day in span }.sumOf { it.lines }, all.done.count { it.day in span }, false)
-    val r = real(); if (day <= today) return r
-    val began = days.minOrNull() ?: return r.copy(guess = true); val gone = today - began + 1; val ahead = day - today
-    // a few days say little about a year: the pace is taken over a month at least
-    fun g(n: Int) = (n + n.toDouble() / maxOf(gone, 30) * ahead).toInt()
-    return YearSoFar(minOf((r.active + r.active.toDouble() / maxOf(gone, 7) * ahead).toInt(), r.active + ahead.toInt()), g(r.books), g(r.pages), g(r.learned), g(r.lines), g(r.habits), true)
-}
-
-data class Badge(val title: String, val pic: String, val now: Int, val need: Int) { val got get() = now >= need }
-fun badges(all: All): List<Badge> {
-    val l = all.life; val candles = all.sessions.count { it.candle }; val done = l.books.count { it.state == Book.DONE }; val hours = all.sessions.sumOf { it.seconds } / 3600; val good = l.journal.sumOf { it.goods.size }
-    return listOf(
-        Badge("أول شمعة", "candle", candles, 1), Badge("25 شمعة", "candle", candles, 25), Badge("100 شمعة", "candle", candles, 100),
-        Badge("10 ساعات تعلّم", "hours", hours, 10), Badge("50 ساعة تعلّم", "hours", hours, 50),
-        Badge("7 أيام إنجاز", "days", all.activeDays, 7), Badge("30 يوم إنجاز", "days", all.activeDays, 30), Badge("100 يوم إنجاز", "days", all.activeDays, 100), Badge("200 يوم إنجاز", "days", all.activeDays, 200),
-        Badge("أول كتاب", "book", done, 1), Badge("5 كتب", "book", done, 5), Badge("12 كتاب", "book", done, 12),
-        Badge("30 شي حلو", "good", good, 30), Badge("4 مراجعات أسبوع", "week", l.reviews.size, 4),
-        Badge("هدف تحقق", "goal", l.aims.count { it.doneDay > 0 }, 1), Badge("دين انتهى", "debt", all.money.plans.count { it.kind == Due.DEBT && !it.hidden && it.target > 0 && all.money.reached(it) >= it.target }, 1),
-    )
+/** What the year has held until today. */
+data class YearSoFar(val active: Int, val books: Int, val pages: Int, val learned: Int, val lines: Int, val habits: Int)
+fun yearSoFar(all: All, today: Long): YearSoFar {
+    val span = LocalDate.ofEpochDay(today).withDayOfYear(1).toEpochDay()..today; val l = all.life
+    return YearSoFar(all.everyActiveDay.count { it in span }, l.books.count { it.state == Book.DONE && it.doneDay in span }, l.readings.filter { it.day in span }.sumOf { it.pages }, all.sessions.filter { it.day in span }.sumOf { it.seconds }, l.journal.filter { it.day in span }.sumOf { it.lines }, all.done.count { it.day in span })
 }
 
 private fun n(n: Int, one: String, two: String, few: String, many: String) = when { n == 1 -> one; n == 2 -> two; n % 100 in 3..10 -> "$n $few"; else -> "$n $many" }

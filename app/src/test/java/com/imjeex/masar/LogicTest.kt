@@ -37,7 +37,7 @@ class LogicTest {
         val h = Habit(1, "قراءة", "book", 0, 0)
         val a = All(true, Prefs(), listOf(h), setOf(Done(1, 10), Done(1, 11), Done(1, 20)), listOf(Session(5, 20, "إكسل", 1500, true), Session(6, 21, "إكسل", 300, false)), listOf(Mood(20, 4)))
         assertEquals(4, a.activeDays); assertEquals(3, a.daysOf(h)); assertEquals(3 * 10 + 15 + 5, a.points); assertEquals(1, a.candles(20)); assertEquals(0, a.candles(21))
-        assertEquals(listOf("إكسل" to 1800), a.week(21)); assertEquals(Stage.SEED, a.stage)
+        assertEquals(listOf("إكسل" to 1800), a.week(21))
         assertEquals("a removed habit keeps its points", a.points, a.copy(everyHabit = listOf(h.copy(hidden = true))).points)
     }
     @Test fun backupComesBackTheSame() {

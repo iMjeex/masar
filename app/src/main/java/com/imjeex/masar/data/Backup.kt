@@ -3,11 +3,11 @@ package com.imjeex.masar.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class BackupData(val habits: List<Habit>, val done: List<Done>, val sessions: List<Session>, val moods: List<Mood>, val settings: List<Setting>, val money: Money = Money(), val life: Life = Life())
+data class BackupData(val habits: List<Habit>, val done: List<Done>, val sessions: List<Session>, val moods: List<Mood>, val settings: List<Setting>, val money: Money = Money(), val life: Life = Life(), val courses: List<Course> = emptyList())
 
 /** The backup file: plain text, so it can be read again by any later version. */
 object Backup {
-    private const val VERSION = 3     // 2: money, 3: the week, books, journal, goals, sleep
+    private const val VERSION = 4     // 2: money, 3: the week, books, journal, goals, sleep, 4: courses
 
     fun write(b: BackupData): String = JSONObject().put("app", "masar").put("version", VERSION)
         .put("habits", JSONArray(b.habits.map { JSONObject().put("id", it.id).put("name", it.name).put("icon", it.icon).put("position", it.position).put("createdDay", it.createdDay).put("hidden", it.hidden) }))
@@ -24,7 +24,7 @@ object Backup {
             .put("items", rows(everyItem) { listOf(it.id, it.category, it.name, it.hidden) })
             .put("spends", rows(spends) { listOf(it.id, it.month, it.category, it.item, it.amount, it.at, it.note) }) })
         .put("life", b.life.run { JSONObject()
-            .put("events", rows(events) { listOf(it.id, it.title, it.day, it.part, it.minute, it.weekly, it.color, it.until) })
+            .put("events", rows(events) { listOf(it.id, it.title, it.day, it.part, it.minute, it.again, it.color, it.until, it.every, it.sound, it.loud) })
             .put("eventsDone", rows(eventsDone.toList()) { listOf(it.event, it.day) })
             .put("focus", rows(focus) { listOf(it.id, it.day, it.text, it.done) })
             .put("reviews", rows(reviews) { listOf(it.week, it.good, it.later, it.next) })
@@ -34,6 +34,7 @@ object Backup {
             .put("aims", rows(aims) { listOf(it.id, it.title, it.icon, it.pin, it.plan, it.doneDay, it.hidden) })
             .put("steps", rows(steps) { listOf(it.id, it.aim, it.text, it.done) })
             .put("sleeps", rows(sleeps) { listOf(it.start, it.stop) }) })
+        .put("courses", rows(b.courses) { listOf(it.id, it.name, it.icon, it.length, it.day, it.since, it.doneDay, it.goneDay) })
         .toString(1)
     private fun <T> rows(l: List<T>, f: (T) -> List<Any>) = JSONArray(l.map { JSONArray(f(it)) })
 
@@ -65,7 +66,7 @@ object Backup {
             o.optJSONObject("life")?.let { p ->
                 fun <T> all(k: String, f: (JSONArray) -> T): List<T> = p.getJSONArray(k).let { a -> List(a.length()) { f(a.getJSONArray(it)) } }
                 Life(
-                    all("events") { Event(it.getLong(0), it.getString(1), it.getLong(2), it.getInt(3).coerceIn(0, 2), it.getInt(4).coerceIn(-1, 1439), it.getBoolean(5), it.getInt(6), it.getLong(7)) },
+                    all("events") { Event(it.getLong(0), it.getString(1), it.getLong(2), it.getInt(3).coerceIn(0, 2), it.getInt(4).coerceIn(-1, 1439), it.getBoolean(5), it.getInt(6), it.getLong(7), it.optInt(8, 0), it.optString(9, ""), it.optBoolean(10, false)) },
                     all("eventsDone") { EventDone(it.getLong(0), it.getLong(1)) }.toSet(),
                     all("focus") { Focus(it.getLong(0), it.getLong(1), it.getString(2), it.getBoolean(3)) },
                     all("reviews") { Review(it.getLong(0), it.getString(1), it.getString(2), it.getString(3)) },
@@ -77,6 +78,7 @@ object Backup {
                     all("sleeps") { Sleep(it.getLong(0), it.getLong(1)) },
                 )
             } ?: Life(),
+            o.optJSONArray("courses")?.let { a -> List(a.length()) { i -> a.getJSONArray(i).let { Course(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getLong(4), it.getLong(5), it.getLong(6), it.getLong(7)) } } } ?: emptyList(),
         )
     }.getOrNull()
 }

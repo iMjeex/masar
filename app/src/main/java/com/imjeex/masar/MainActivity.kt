@@ -39,7 +39,6 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.imjeex.masar.data.All
-import com.imjeex.masar.data.candles
 import com.imjeex.masar.logic.Days
 import com.imjeex.masar.scene.Light
 import com.imjeex.masar.ui.*
@@ -99,8 +98,8 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(run, m.now) { if (run != null && run.pausedLeft == null) { val wait = run.endAt - com.imjeex.masar.logic.Clock.now(); if (wait > 0) kotlinx.coroutines.delay(wait); app.finishIfDue() } }
         val today by rememberUpdatedState(m.today)
         LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { app.candleLit.collect {
-            feel.performHapticFeedback(HapticFeedbackType.Confirm); val lit = app.all.first { it.prefs.run == null }.candles(today)
-            say(if (lit == app.all.value.prefs.candleGoal) "كملت شموع اليوم: ${candles(lit)}" else "ضوّيت شمعة جديدة", null) {}
+            feel.performHapticFeedback(HapticFeedbackType.Confirm); val a = app.all.first { it.prefs.run == null }; val lit = a.times(today)
+            say(if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت تعلّمك اليوم كله" else "ضوّيت شمعة ${a.sessions.lastOrNull()?.field.orEmpty()}", null) {}
         } } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { SnackbarHost(bar, Modifier.testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } },
             bottomBar = { Tabs(tab) { if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; tab = it } }) { p ->
@@ -108,12 +107,13 @@ class MainActivity : ComponentActivity() {
                 when (it) {
                     Tab.TODAY -> Today(all, m, app, say, { tab = Tab.HABITS }, { tab = Tab.LEARN }, { p -> mine.value = p; tab = Tab.ME }) { covered = it }
                     Tab.HABITS -> HabitsScreen(all, m, app, say)
-                    Tab.LEARN -> LearnScreen(all, m, app, wish, length)
+                    Tab.LEARN -> LearnScreen(all, m, app, wish, length, say)
                     Tab.MONEY -> MoneyScreen(all, m, app, page, say)
                     Tab.ME -> MeScreen(all, m, app, mine, say)
                 }
             }
         }
+        Celebration(all, app)
     }
 
     @Composable

@@ -42,7 +42,7 @@ class ScreensTest {
         app.dao.putHabits(listOf("أذكار" to "sparkles", "قراءة" to "book", "مراجعة الدبلوم" to "study", "مشي" to "walk", "تدريب إكسل" to "chart").mapIndexed { i, (n, k) -> Habit(i + 1L, n, k, i, d - 20) })
         app.dao.putDone((1..18L).flatMap { b -> (1..5L).filter { (it * b) % 3 != 0L }.map { Done(it, d - b) } } + listOf(Done(1, d), Done(2, d), Done(4, d)))
         app.dao.putSessions((0..5L).flatMap { b -> listOf(Session(b * 10 + 1, d - b, "إكسل", 1500, true), Session(b * 10 + 2, d - b, if (b % 2 == 0L) "الدبلوم" else "إنجليزي", 1500, true)) })
-        app.dao.putSettings(Prefs(true, "مجيد", 900, 900, 25, 4, listOf("إكسل", "الدبلوم", "إنجليزي"), 0, 0, look).rows())
+        app.dao.putSettings(Prefs(true, "مجيد", 900, 900, 25, listOf("إكسل", "الدبلوم", "إنجليزي"), 0, 0, look, ver = 4).rows())
         app.all.first { it.ready && it.prefs.onboarded && it.habits.size == 5 && it.sessions.size == 12 }
     }
     private fun open() { scene = ActivityScenario.launch(MainActivity::class.java) }
@@ -60,7 +60,7 @@ class ScreensTest {
         type("w_name", "مجيد"); tap("w_next"); see("w_wake"); shot("02_times"); tap("w_wake"); see("time_ok"); shot("03_clock"); tap("time_ok")
         tap("w_next"); tap("w_habit_قراءة"); tap("w_habit_مشي"); shot("04_habits"); tapDown("w_own"); type("w_own", "وتر"); tap("w_next")
         tap("w_field_إكسل"); shot("05_learn"); tap("w_next"); type("w_salary", "٧٬٥٠٠"); shot("06_money"); tap("w_next")
-        see("today"); until("saved") { it.prefs == Prefs(true, "مجيد", 420, 900, 25, 4, listOf("إكسل"), 7500, 0) && it.habits.map { h -> h.name } == listOf("قراءة", "مشي", "وتر") }
+        see("today"); until("saved") { it.prefs == Prefs(true, "مجيد", 420, 0, 25, emptyList(), 7500, 0, ver = 4, medals = emptySet()) && it.learning.map { x -> x.name } == listOf("إكسل") && it.habits.map { h -> h.name } == listOf("قراءة", "مشي", "وتر") }
         shot("07_first_day")
     }
 
@@ -91,8 +91,7 @@ class ScreensTest {
 
     @Test fun aSession() {
         day("24T16:20:00", "30_today"); val d = Days.of(now, 900); val was = app.all.value.candles(d)
-        tap("tab_LEARN"); see("start"); shot("31_learn"); tap("new_field"); type("field_name", "محاسبة"); tap("field_save"); until("field") { "محاسبة" in it.prefs.fields }; gone("field_sheet")
-        tapDown("minutes_more"); tapDown("start"); until("runs") { it.prefs.run?.let { r -> r.field == "محاسبة" && r.total == 1800 } == true }; see("going"); shot("32_going")
+        tap("tab_LEARN"); see("start"); shot("31_learn"); tap("new_field"); type("field_name", "محاسبة"); tap("field_save"); until("field") { it.learning.any { x -> x.name == "محاسبة" } }; gone("field_sheet"); tapDown("minutes_more"); tapDown("start"); until("runs") { it.prefs.run?.let { r -> r.field == "محاسبة" && r.total == 1800 } == true }; see("going"); shot("32_going")
         now += 600_000; tapDown("pause"); until("paused") { it.prefs.run?.pausedLeft == 1200 }; shot("33_paused")
         now += 3_600_000; tapDown("resume"); until("goes on") { it.prefs.run?.let { r -> r.pausedLeft == null && r.left(now) == 1200 } == true }
         // the app is closed; the time runs out; the phone wakes the receiver
@@ -107,7 +106,7 @@ class ScreensTest {
     @Test fun mine() {
         day("24T16:20:00", "40_today"); tap("tab_ME"); see("me"); shot("41_me"); down("me", .6f); shot("42_me_down")
         tapDown("set_name"); type("name_field", "عبد المجيد"); shot("43_name"); tap("name_save"); until("name") { it.prefs.name == "عبد المجيد" }; gone("name_sheet")
-        tapDown("set_learn"); see("learn_sheet"); shot("44_learn"); tap("goal_candles_more"); until("goal") { it.prefs.candleGoal == 5 }; back("learn_sheet")
+        tapDown("set_learn"); see("learn_sheet"); shot("44_learn"); tap("goal_minutes_more"); until("goal") { it.prefs.sessionMinutes == 30 }; back("learn_sheet")
         tapDown("set_money"); type("salary", "7500"); tap("money_save"); until("salary") { it.prefs.salary == 7500L }; gone("money_sheet")
         tapDown("set_look"); tap("look_2"); until("dark") { it.prefs.look == 2 }; back("look_sheet"); shot("45_dark")
         val text = runBlocking { app.backup() }; val old = app.all.value
@@ -132,9 +131,9 @@ class ScreensTest {
     @Test fun whatTheSecondTestersFound() {
         day("24T14:50:00", "52_before_three"); val d = Days.of(now, 900); rule.onNodeWithTag("date").assertTextEquals("الخميس 24 ديسمبر، ويومك للحين الأربعاء")
         tapDown("mood_2"); until("mood") { it.mood(d)?.level == 2 }; tapDown("mood_2"); until("taken back") { it.mood(d) == null }
-        tap("tab_ME"); shot("53_me"); tapDown("set_money"); type("budget", "4000"); tap("money_save"); gone("money_sheet"); tapDown("set_learn"); tap("goal_minutes_more"); until("30") { it.prefs.sessionMinutes == 30 }
-        listOf("إكسل", "الدبلوم", "إنجليزي").forEach { tapDown("drop_$it"); if (it == "إكسل") shot("54_drop"); tap("yes"); until("dropped") { a -> it !in a.prefs.fields } }; back("learn_sheet"); shot("55_budget")
-        tap("tab_LEARN"); see("first_field"); shot("56_no_fields"); tapDown("first_field"); type("field_name", "تحليل"); tap("field_save"); gone("field_sheet"); tapDown("start"); until("runs for the new length") { it.prefs.run?.let { r -> r.field == "تحليل" && r.total == 1800 } == true }; shot("57_going"); app.stopSession(); until("over") { it.prefs.run == null }
+        tap("tab_ME"); shot("53_me"); tapDown("set_money"); type("budget", "4000"); tap("money_save"); gone("money_sheet"); tapDown("set_learn"); tap("goal_minutes_more"); until("30") { it.prefs.sessionMinutes == 30 }; back("learn_sheet"); shot("55_budget"); tap("tab_LEARN")
+        listOf("إكسل", "الدبلوم", "إنجليزي").forEach { tapDown("field_$it"); tapDown("edit_field"); see("field_sheet"); tapDown("field_remove"); if (it == "إكسل") shot("54_drop"); tap("yes"); until("dropped") { a -> a.learning.none { x -> x.name == it } }; gone("field_sheet"); rule.onNodeWithTag("message").performTouchInput { swipeLeft() } }
+        shot("56_no_fields"); tapDown("new_field"); type("field_name", "تحليل"); tap("field_save"); gone("field_sheet"); tapDown("start"); until("runs for the new length") { it.prefs.run?.let { r -> r.field == "تحليل" && r.total == 1800 } == true }; shot("57_going"); app.stopSession(); until("over") { it.prefs.run == null }
         tapDown("minutes_more"); tap("tab_ME"); tapDown("set_learn"); tap("goal_minutes_more"); until("35") { it.prefs.sessionMinutes == 35 }; tap("goal_minutes_more"); until("40") { it.prefs.sessionMinutes == 40 }; back("learn_sheet"); tap("tab_LEARN"); tapDown("start"); until("the setting counts again") { it.prefs.run?.total == 2400 }; app.stopSession()
         val n = app.all.value.done.count { it.habitId == 2L }; tap("tab_HABITS"); tap("edit_2"); tapDown("habit_remove"); until("gone") { it.habits.none { h -> h.id == 2L } }; gone("habit_sheet"); shot("58_removed")
         app.saveHabit(null, "قراءة", "book"); until("back with its days") { it.habits.any { h -> h.id == 2L } && it.habits.size == 5 }; assertEquals(n, app.all.value.daysOf(app.all.value.habits.first { it.id == 2L }))
@@ -143,7 +142,7 @@ class ScreensTest {
     /** Half an emoji at the end of a new field once emptied the whole list of fields. */
     @Test fun anEmojiAtTheEdge() {
         day("24T16:20:00", "59_day"); tap("tab_LEARN"); tapDown("new_field"); type("field_name", "ش".repeat(29) + "\uD83D\uDE00"); tap("field_save"); gone("field_sheet")
-        until("the emoji is left off, the rest stays") { it.prefs.fields == listOf("إكسل", "الدبلوم", "إنجليزي", "ش".repeat(29)) }
+        until("the emoji is left off, the rest stays") { it.learning.map { x -> x.name }.toSet() == setOf("إكسل", "الدبلوم", "إنجليزي", "ش".repeat(29)) }
     }
 
     /** The village above flowers with the habits, and the cards can be drawn down to see all of it. */

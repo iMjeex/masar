@@ -24,24 +24,24 @@ class LifeTest {
 
     @Test fun aWeekBeginsOnSunday() { (0L..6L).forEach { assertEquals(sun, weekOf(sun + it)) }; assertEquals(sun + 7, weekOf(sun + 7)); assertEquals(day("1969-12-28"), weekOf(day("1969-12-31"))) }
     @Test fun whatComesBackEveryWeek() {
-        val gym = Event(1, "نادي", sun + 1, 2, 20 * 60, weekly = true); val once = Event(2, "أسنان", sun + 1, 0, 9 * 60); val free = Event(3, "تنظيف", sun + 1, 2); val l = Life(listOf(gym, once, free))
+        val gym = Event(1, "نادي", sun + 1, 2, 20 * 60, again = true); val once = Event(2, "أسنان", sun + 1, 0, 9 * 60); val free = Event(3, "تنظيف", sun + 1, 2); val l = Life(listOf(gym, once, free))
         assertEquals("by the hour, what has none first in its part", listOf("أسنان", "تنظيف", "نادي"), l.on(sun + 1).map { it.title }); assertEquals(listOf("نادي"), l.on(sun + 8).map { it.title }); assertTrue(l.on(sun - 6).isEmpty()); assertTrue(l.on(sun + 2).isEmpty())
         assertTrue("it ended", gym.copy(until = sun + 7).let { !it.on(sun + 8) && it.on(sun + 1) })
     }
     @Test fun carriedToAnotherPlace() {
         val e = Event(1, "أسنان", sun, 0, 9 * 60); assertEquals("the hour stays in the same part", listOf(e.copy(day = sun + 2)), moved(e, sun, sun + 2, 0)); assertEquals("and moves with the part", 20 * 60, moved(e, sun, sun, 2).single().minute); assertEquals(-1, moved(e.copy(minute = -1), sun, sun, 2).single().minute)
-        val gym = e.copy(weekly = true); val l = moved(gym, sun + 14, sun + 16, 0); assertEquals("the weeks before keep their day", 2, l.size); assertTrue(l[0].on(sun + 7) && !l[0].on(sun + 14)); assertTrue(l[1].on(sun + 16) && l[1].on(sun + 23) && !l[1].on(sun + 14)); assertEquals(1, moved(gym, sun, sun + 1, 0).size)
+        val gym = e.copy(again = true); val l = moved(gym, sun + 14, sun + 16, 0); assertEquals("the weeks before keep their day", 2, l.size); assertTrue(l[0].on(sun + 7) && !l[0].on(sun + 14)); assertTrue(l[1].on(sun + 16) && l[1].on(sun + 23) && !l[1].on(sun + 14)); assertEquals(1, moved(gym, sun, sun + 1, 0).size)
     }
     @Test fun fourReminders() {
         val e = Event(1, "أسنان", sun, 2, 19 * 60); fun r(now: String, l: Life = Life(listOf(e))) = reminders(l, at(now)).map { ((it.third - it.first) / 60_000).toInt() }
         assertEquals(listOf(30, 20, 10, 1), r("2027-01-03T15:00:00")); assertEquals(listOf(10, 1), r("2027-01-03T18:45:00")); assertEquals(emptyList<Int>(), r("2027-01-03T19:00:00")); assertEquals("done, so nothing more", emptyList<Int>(), r("2027-01-03T15:00:00", Life(listOf(e), setOf(EventDone(1, sun)))))
-        assertEquals("without an hour there is none", emptyList<Int>(), r("2027-01-03T10:00:00", Life(listOf(e.copy(minute = -1))))); assertEquals(8, r("2027-01-03T15:00:00", Life(listOf(e.copy(weekly = true)))).size); assertEquals("just after midnight, from the evening before", at("2027-01-02T23:35:00"), reminders(Life(listOf(e.copy(minute = 5))), at("2027-01-02T23:00:00")).first().first)
+        assertEquals("without an hour there is none", emptyList<Int>(), r("2027-01-03T10:00:00", Life(listOf(e.copy(minute = -1))))); assertEquals(8, r("2027-01-03T15:00:00", Life(listOf(e.copy(again = true)))).size); assertEquals("just after midnight, from the evening before", at("2027-01-02T23:35:00"), reminders(Life(listOf(e.copy(minute = 5))), at("2027-01-02T23:00:00")).first().first)
     }
     @Test fun farAwayIsNotForgotten() { val e = Event(1, "أسنان", sun + 40, 1, 16 * 60); assertEquals(at("2027-02-12T15:30:00"), reminders(Life(listOf(e)), at("2027-01-03T10:00:00")).first().first); assertEquals(4, reminders(Life(listOf(e)), at("2027-01-03T10:00:00")).size) }
     @Test fun changedFromAWeekOn() {
-        val gym = Event(1, "نادي", sun + 3, 2, 20 * 60, weekly = true); val seen = sun + 17
+        val gym = Event(1, "نادي", sun + 3, 2, 20 * 60, again = true); val seen = sun + 17
         val l = changed(gym, seen, gym.copy(day = seen + 1)); assertEquals(2, l.size); assertTrue("the weeks that were stay", l[0].on(sun + 3) && l[0].on(sun + 10) && !l[0].on(seen)); assertTrue(l[1].on(seen + 1) && l[1].on(seen + 8) && l[1].id != 1L)
-        assertEquals("a name is one for all weeks", listOf(gym.copy(title = "سباحة")), changed(gym, seen, gym.copy(title = "سباحة", day = seen))); assertEquals("once from here", listOf(true, false), changed(gym, seen, gym.copy(day = seen, weekly = false)).map { it.weekly })
+        assertEquals("a name is one for all weeks", listOf(gym.copy(title = "سباحة")), changed(gym, seen, gym.copy(title = "سباحة", day = seen))); assertEquals("once from here", listOf(true, false), changed(gym, seen, gym.copy(day = seen, again = false)).map { it.again })
         val end = stopped(gym, seen); assertTrue(end.on(sun + 10) && !end.on(seen)); assertFalse("carried back inside its last week it does not come again", moved(end, sun + 10, sun + 9, 2).last().on(sun + 16)); assertTrue("given a day after its end it goes on", changed(end, sun + 10, end.copy(day = sun + 20)).last().on(sun + 20))
     }
     @Test fun aNightIsOneDay() {
@@ -53,16 +53,52 @@ class LifeTest {
         assertNull("too few to say", nights(l)); assertEquals(Nights(420, 480, 900), nights(l + s(5, "08:00:00", "15:00:00")))
         val over = listOf("23:30" to 1, "00:30" to 3, "23:30" to 3, "00:30" to 5, "00:00" to 6).map { (h, d) -> val a = at("2027-01-0${d}T$h:00"); Sleep(a, a + 28_800_000) }; assertTrue("around midnight", nights(over)!!.from.let { it == 0 || it == 1439 })
     }
-    @Test fun theTreeOfTheYear() {
-        val first = day("2027-01-01"); val l = Life(books = listOf(Book(1, "أ", "", 100, 100, 0, Book.DONE, first, first + 9)), readings = listOf(Reading(1, 1, first + 9, 100))); val all = All(done = (0L..19L).map { Done(1, first + it) }.toSet(), sessions = listOf(Session(1, first - 5, "x", 3600, true)), life = l)
-        val now = yearAt(all, first + 19, first + 19); assertEquals(20, now.active); assertEquals(1, now.books); assertEquals("last year is not this year", 0, now.learned); assertFalse(now.guess); assertEquals("before the book", 0, yearAt(all, first + 8, first + 19).books); assertEquals(9, yearAt(all, first + 8, first + 19).active)
-        val end = yearAt(all, first + 364, first + 19); assertTrue(end.guess); assertEquals(365, end.active); assertEquals("a month at least", 12, end.books); assertEquals(5, treeStage(end.active)); assertEquals(0, treeStage(2)); assertEquals(1, treeStage(3))
-        assertEquals("nothing yet, nothing guessed", 0, yearAt(All(), first + 100, first).active); assertEquals("reading is a day too", 1, All(life = Life(readings = listOf(Reading(1, 1, first, 5)))).activeDays); assertEquals(0, All(life = Life(focus = listOf(Focus(1, first, "x")))).activeDays)
+    private fun learn(d: Long, vararg f: String) = f.mapIndexed { i, n -> Session(d * 100 + i + n.hashCode() % 50 * 1000, d, n, 3600, true) }
+    private fun course(id: Long, name: String, day: Long = sun, length: Int = 0) = Course(id, name, "study", length, day, day)
+    @Test fun aWholeDayIsAllOfIt() {
+        val two = listOf(course(1, "إكسل"), course(2, "إنجليزي")); fun g(vararg s: List<Session>) = grove(two, s.toList().flatten()).grown
+        assertEquals(1.0, g(learn(sun, "إكسل", "إنجليزي")), 1e-9); assertEquals("half of it is half a day", .5, g(learn(sun, "إكسل")), 1e-9); assertEquals("twice the same is once", .5, g(learn(sun, "إكسل") + learn(sun, "إكسل").map { it.copy(id = 9) }), 1e-9)
+        assertEquals("one ended early does not count", 0.0, g(learn(sun, "إكسل").map { it.copy(candle = false) }), 1e-9); assertEquals("a day away takes nothing", 2.0, g(learn(sun, "إكسل", "إنجليزي"), learn(sun + 30, "إكسل", "إنجليزي")), 1e-9)
+        assertEquals("a new course leaves the days before it whole", 1.0, grove(two + course(3, "محاسبة", sun + 1), learn(sun, "إكسل", "إنجليزي")).grown, 1e-9); assertEquals("one taken off too", 1.0, grove(listOf(two[0], two[1].copy(goneDay = sun + 1)), learn(sun, "إكسل", "إنجليزي")).grown, 1e-9)
+        assertEquals(0, Grove(2.9, emptyList()).shape); assertEquals(1, Grove(2.0 + 1 / 3.0 + 1 / 3.0 + 1 / 3.0, emptyList()).shape); assertEquals(2, Grove(4.4, emptyList()).left(2) - 1); assertEquals(12, shapeNames.size); assertEquals(12, com.imjeex.masar.ui.trees.size)
+    }
+    @Test fun aCourseIsFinished() {
+        val s = (0L until 60L).flatMap { learn(sun + it, "إكسل") }; val x = course(1, "إكسل", length = 60); val end = x.copy(doneDay = sun + 59)
+        assertEquals(60, learnedDays(x, s)); assertEquals("a day for every ten", 6, reward(end, s)); assertEquals(1, reward(x, s.take(3))); assertEquals("one never begun gives nothing", 0, reward(x, emptyList())); assertEquals(66.0, grove(listOf(end), s).grown, 1e-9)
+        val both = listOf(end, course(2, "إنجليزي")); assertEquals("after its end it is no longer asked for", grove(both, s).grown + 1.0, grove(both, s + learn(sun + 70, "إنجليزي")).grown, 1e-9)
+        val a = All(sessions = s, courses = listOf(end)); assertTrue("of:1" in earned(a)); assertTrue("course:1" in earned(a)); assertTrue("of:1" !in earned(a.copy(courses = listOf(x))))
+    }
+    @Test fun aNewSeedBesideTheGrownOne() {
+        val s = (0L until 250L).flatMap { learn(sun + it, "إكسل") }; val g = grove(listOf(course(1, "إكسل")), s); assertEquals(listOf(sun + 239), g.done); assertEquals(10.0, g.grown, 1e-9); assertEquals(2, g.shape); assertTrue("tree:0" in earned(All(sessions = s, courses = listOf(course(1, "إكسل")))))
+        assertEquals(11, Grove(239.9, emptyList()).next); assertEquals(1, Grove(239.9, emptyList()).left(11)); assertEquals(listOf<Long>(), grove(listOf(course(1, "إكسل")), s.take(239)).done)
+    }
+    @Test fun theYearSoFar() {
+        val first = day("2027-01-01"); val l = Life(books = listOf(Book(1, "أ", "", 100, 100, 0, Book.DONE, first, first + 9)), readings = listOf(Reading(1, 1, first + 9, 100))); val y = yearSoFar(All(done = (0L..19L).map { Done(1, first + it) }.toSet(), sessions = listOf(Session(1, first - 5, "x", 3600, true)), life = l), first + 19)
+        assertEquals(20, y.active); assertEquals(1, y.books); assertEquals(100, y.pages); assertEquals("last year is not this year", 0, y.learned); assertEquals("reading is a day too", 1, All(life = Life(readings = listOf(Reading(1, 1, first, 5)))).activeDays); assertEquals(0, All(life = Life(focus = listOf(Focus(1, first, "x")))).activeDays)
+    }
+    @Test fun everyDayAndEveryMonth() {
+        val d = Event(1, "دواء", sun, 0, 540, true, every = Event.DAY); assertTrue((0L..40L).all { d.on(sun + it) } && !d.on(sun - 1)); assertFalse(d.copy(until = sun + 3).on(sun + 4))
+        val m = Event(2, "فواتير", day("2027-01-27"), 1, 960, true, every = Event.MONTH); assertTrue(m.on(day("2027-02-27")) && m.on(day("2027-12-27")) && !m.on(day("2027-02-26")) && !m.on(day("2026-12-27")))
+        val z = m.copy(day = day("2027-01-31")); assertTrue("the last day of a shorter month", z.on(day("2027-02-28")) && z.on(day("2027-04-30")) && z.on(day("2027-03-31")) && !z.on(day("2027-03-30")) && z.on(day("2028-02-29")))
+        assertEquals(day("2027-02-27"), m.after(day("2027-01-27"))); assertEquals(day("2027-01-27"), m.after(sun)); assertEquals(sun + 40, Event(3, "x", sun + 40, 0).after(sun)); assertNull(Event(3, "x", sun, 0).after(sun))
+        assertEquals("the reminder of next month is already known", at("2027-02-27T15:30:00"), reminders(Life(listOf(m)), at("2027-01-28T10:00:00")).first().first); assertEquals("every day, four each", 4, reminders(Life(listOf(d)), at("2027-01-03T10:00:00")).count { it.third == eventMs(sun + 1, 540) })
+        // carried and changed: what was stays
+        val c = moved(d, sun + 5, sun + 5, 2); assertEquals(2, c.size); assertTrue(c[0].on(sun + 4) && !c[0].on(sun + 5) && c[1].on(sun + 5) && c[1].minute == 1200); val e = moved(m, day("2027-03-27"), day("2027-03-28"), 1); assertTrue(e[0].on(day("2027-02-27")) && !e[0].on(day("2027-03-27")) && e[1].on(day("2027-04-28")))
+        assertEquals(listOf(true, true), changed(d, sun + 5, d.copy(day = sun + 5, every = Event.WEEK)).map { it.again }); assertFalse(stopped(d, sun + 5).on(sun + 5)); assertTrue(stopped(d, sun + 5).on(sun + 4))
+    }
+    @Test fun theQuietHours() {
+        val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int, m: Int = 0, loud: Boolean = false) = Event(h * 100L + m, "م$h", sun, 1, h * 60 + m, loud = loud); fun r(e: Event) = reminders(Life(listOf(e)), at("2027-01-03T06:00:00"), q).map { ((it.third - it.first) / 60_000).toInt() }; fun miss(e: Event) = missed(Life(listOf(e)), at("2027-01-03T06:00:00"), q)
+        assertEquals("asleep", emptyList<Int>(), r(ev(13))); assertEquals("unless he marked it", 4, r(ev(13, loud = true)).size); assertEquals(listOf(10, 1), r(ev(15, 10))); assertEquals("half an hour before they begin it still rings", listOf(30, 20, 10), r(ev(8)))
+        assertEquals(mapOf(at("2027-01-03T15:00:00") to listOf(ev(13))), miss(ev(13))); assertTrue("he was told", miss(ev(8, 15)).isEmpty() && miss(ev(13, loud = true)).isEmpty() && miss(ev(16)).isEmpty()); assertTrue(missed(Life(listOf(ev(13)), setOf(EventDone(1300, sun))), at("2027-01-03T06:00:00"), q).isEmpty())
+        val n = Quiet(true, 23 * 60, 7 * 60); assertTrue(n.has(at("2027-01-03T23:30:00")) && n.has(at("2027-01-03T02:00:00")) && !n.has(at("2027-01-03T07:00:00"))); assertEquals(at("2027-01-04T07:00:00"), n.end(at("2027-01-03T23:30:00"))); assertEquals(at("2027-01-03T07:00:00"), n.end(at("2027-01-03T02:00:00"))); assertFalse(Quiet(true, 60, 60).has(at("2027-01-03T01:00:00")) || Quiet(false, 0, 600).has(at("2027-01-03T01:00:00")))
+    }
+    @Test fun whatWaitsAfterThisWeek() {
+        val t = day("2027-01-05"); fun a(vararg e: Event) = com.imjeex.masar.ui.ahead(Life(e.toList()), t); assertEquals(0, a(Event(1, "x", t + 2, 0), Event(2, "نادي", t, 0, again = true), Event(3, "دواء", t, 0, again = true, every = Event.DAY))); assertEquals(2, a(Event(1, "x", t + 20, 0), Event(2, "y", day("2027-03-01"), 0))); assertEquals("this month's bills", 1, a(Event(1, "فواتير", day("2026-12-27"), 0, again = true, every = Event.MONTH))); assertEquals("these have gone by", 0, a(Event(1, "فواتير", day("2027-01-04"), 0, again = true, every = Event.MONTH)))
     }
     @Test fun badgesAreEarned() { assertTrue(badges(All()).none { it.got }); val a = All(sessions = listOf(Session(1, 1, "x", 60, true))); assertEquals(listOf("أول شمعة"), badges(a).filter { it.got }.map { it.title }) }
     @Test fun theBackupHoldsIt() {
-        val l = Life(listOf(Event(1, "نادي \"أ\"", sun, 2, 1200, true, 3, sun + 70)), setOf(EventDone(1, sun)), listOf(Focus(2, sun, "x", true)), listOf(Review(sun, "أ", "ب", "ج")), listOf(Book(3, "ك", "م", 300, 20, 4, 1, sun)), listOf(Reading(4, 3, sun, 20)), listOf(Journal(sun, "سطر\nسطر", "١", "", "٣")), listOf(Aim(5, "هدف", "book", 2, 9, 0)), listOf(Step(6, 5, "خطوة", true)), listOf(Sleep(7, 9)))
-        val text = Backup.write(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), Prefs(true, scene = 5).rows(), Money(), l)); val r = Backup.read(text)!!; assertEquals(l, r.life); assertEquals(5, Prefs.of(r.settings).scene); assertEquals("a file of the second stage", Life(), Backup.read(JSONObject(text).apply { remove("life"); put("version", 2) }.toString())!!.life)
+        val l = Life(listOf(Event(1, "نادي \"أ\"", sun, 2, 1200, true, 3, sun + 70, Event.MONTH, "content://settings/7", true)), setOf(EventDone(1, sun)), listOf(Focus(2, sun, "x", true)), listOf(Review(sun, "أ", "ب", "ج")), listOf(Book(3, "ك", "م", 300, 20, 4, 1, sun)), listOf(Reading(4, 3, sun, 20)), listOf(Journal(sun, "سطر\nسطر", "١", "", "٣")), listOf(Aim(5, "هدف", "book", 2, 9, 0)), listOf(Step(6, 5, "خطوة", true)), listOf(Sleep(7, 9)))
+        val text = Backup.write(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), Prefs(true, scene = 5, medals = setOf("candle:1"), quiet = true).rows(), Money(), l, listOf(Course(5, "كورس \"أ\"", "book", 30, sun, sun, sun + 9, 0)))); val r = Backup.read(text)!!; assertEquals(l, r.life); assertEquals(listOf(Course(5, "كورس \"أ\"", "book", 30, sun, sun, sun + 9, 0)), r.courses); assertEquals(setOf("candle:1"), Prefs.of(r.settings).medals); assertTrue(Prefs.of(r.settings).quiet); assertEquals(5, Prefs.of(r.settings).scene); assertEquals("a file of the second stage", Life(), Backup.read(JSONObject(text).apply { remove("life"); remove("courses"); put("version", 2) }.toString())!!.life)
         assertEquals(4, l.journal[0].lines)
     }
     @Test fun fiveViews() { val n = at("2027-01-05T12:00:00"); assertTrue(Light.view(4, n).night > .95f); assertEquals(1f, Light.view(5, n).rain); assertTrue(Light.view(2, n).night == 0f && Light.view(3, n).glow > .3f); assertTrue("a passing rain comes now and then", (0..59).count { d -> (0..23).any { Light.passing(at("2027-01-01T00:30:00") + d * 86_400_000L + it * 3_600_000L) } } in 4..20) }

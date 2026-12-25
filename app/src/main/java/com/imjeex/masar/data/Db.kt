@@ -100,6 +100,12 @@ interface MasarDao {
     @Query("DELETE FROM money_due WHERE id = :id") suspend fun dropDue(id: Long)
     @Query("DELETE FROM money_spend WHERE id = :id") suspend fun dropSpend(id: Long)
 
+    @Query("SELECT * FROM course ORDER BY id") fun courses(): Flow<List<Course>>
+    @Query("SELECT * FROM course ORDER BY id") suspend fun courseList(): List<Course>
+    @Upsert suspend fun putCourses(l: List<Course>)
+    @Query("DELETE FROM course") suspend fun wipeCourses()
+    @Query("UPDATE session SET field = :new WHERE field = :old") suspend fun renameField(old: String, new: String)
+
     // ---- the third stage
     @Query("SELECT * FROM event ORDER BY id") fun events(): Flow<List<Event>>
     @Query("SELECT * FROM event ORDER BY id") suspend fun eventList(): List<Event>
@@ -152,9 +158,9 @@ interface MasarDao {
     @Query("DELETE FROM sleep WHERE start = :start") suspend fun dropSleep(start: Long)
 }
 
-/** 2: money came. 3: the week, books, journal, goals and sleep. Each version is written down in app/schemas, so an update keeps what is there. */
+/** 2: money came. 3: the week, books, journal, goals and sleep. 4: courses, and how an activity comes back and sounds. Each version is written down in app/schemas, so an update keeps what is there. */
 @Database(entities = [Habit::class, Done::class, Session::class, Mood::class, Setting::class, Month::class, Income::class, Due::class, Plan::class, Category::class, Item::class, Spend::class,
-    Event::class, EventDone::class, Focus::class, Review::class, Book::class, Reading::class, Journal::class, Aim::class, Step::class, Sleep::class], version = 3, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)])
+    Event::class, EventDone::class, Focus::class, Review::class, Book::class, Reading::class, Journal::class, Aim::class, Step::class, Sleep::class, Course::class], version = 4, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4)])
 abstract class MasarDb : RoomDatabase() {
     abstract fun dao(): MasarDao
 
@@ -162,7 +168,7 @@ abstract class MasarDb : RoomDatabase() {
     suspend fun replaceAll(b: BackupData) = withWriteTransaction {
         dao().run {
             wipeHabits(); wipeDone(); wipeSessions(); wipeMoods(); wipeSettings()
-            putHabits(b.habits); putDone(b.done); putSessions(b.sessions); putMoods(b.moods); putSettings(b.settings)
+            putHabits(b.habits); putDone(b.done); putSessions(b.sessions); putMoods(b.moods); putSettings(b.settings); wipeCourses(); putCourses(b.courses)
             wipeMonths(); wipeIncomes(); wipeDues(); wipePlans(); wipeCategories(); wipeItems(); wipeSpends()
             b.money.run { putMonths(months); putIncomes(incomes); putDues(dues); putPlans(plans); putCategories(everyCategory); putItems(everyItem); putSpends(spends) }
             wipeEvents(); wipeEventsDone(); wipeFocus(); wipeReviews(); wipeBooks(); wipeReadings(); wipeJournal(); wipeAims(); wipeSteps(); wipeSleeps()

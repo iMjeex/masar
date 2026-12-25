@@ -101,7 +101,7 @@ suspend fun App.remind() {
     val am = getSystemService(AlarmManager::class.java); if (unpaid(moneyNow()).isEmpty()) { am.cancel(wait()); getSystemService(NotificationManager::class.java).cancel(2); return }
     val now = Clock.now(); val wake = prefsNow().wake; var at = Instant.ofEpochMilli(now).atZone(Clock.zone).toLocalDate().atStartOfDay(Clock.zone).plusMinutes(wake.toLong())
     if (at.toInstant().toEpochMilli() <= now) at = at.plusDays(1)
-    val ms = at.toInstant().toEpochMilli()
+    val ms = at.toInstant().toEpochMilli().let { val q = prefsNow().hush; if (q.has(it)) q.end(it) else it }     // not in his quiet hours
     try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, wait()) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, wait()) }
 }
 /** The names only: an amount is nobody's business on a locked screen. */

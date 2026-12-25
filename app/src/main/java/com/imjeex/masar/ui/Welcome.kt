@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.imjeex.masar.App
+import com.imjeex.masar.settle
 import com.imjeex.masar.data.*
 import com.imjeex.masar.scene.Light
 
@@ -33,16 +34,16 @@ private val listState = listSaver<androidx.compose.runtime.snapshots.SnapshotSta
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Welcome(app: App, light: Light) {
-    var step by rememberSaveable { mutableIntStateOf(0) }; var name by rememberSaveable { mutableStateOf("") }; var wake by rememberSaveable { mutableIntStateOf(7 * 60) }; var start by rememberSaveable { mutableIntStateOf(15 * 60) }
+    var step by rememberSaveable { mutableIntStateOf(0) }; var name by rememberSaveable { mutableStateOf("") }; var wake by rememberSaveable { mutableIntStateOf(7 * 60) }; var start by rememberSaveable { mutableIntStateOf(0) }
     val picked = rememberSaveable(saver = listState) { mutableStateListOf() }; val fields = rememberSaveable(saver = listState) { mutableStateListOf() }; var own by rememberSaveable { mutableStateOf("") }; var ownField by rememberSaveable { mutableStateOf("") }
-    var length by rememberSaveable { mutableIntStateOf(25) }; var goal by rememberSaveable { mutableIntStateOf(4) }; var salary by rememberSaveable { mutableStateOf("") }; var budget by rememberSaveable { mutableStateOf("") }; var saving by remember { mutableStateOf(false) }
+    var length by rememberSaveable { mutableIntStateOf(25) }; var salary by rememberSaveable { mutableStateOf("") }; var budget by rememberSaveable { mutableStateOf("") }; var saving by remember { mutableStateOf(false) }
     BackHandler(step > 0) { step-- }; val turn = updateTransition(step, "step")
     fun finish() {
         if (saving) return; saving = true
         app.write {
             val day = today(); val names = (picked + own.trim()).filter { it.isNotEmpty() }.distinct()
             if (dao.habitList().isEmpty()) dao.putHabits(names.mapIndexed { i, n -> Habit(i + 1L, n, suggestions.toMap()[n] ?: "target", i, day) })
-            prefs { Prefs(true, name.trim(), wake, start, length, goal, (fields + ownField.trim()).filter { it.isNotEmpty() }.distinct(), salary.toLongOrNull() ?: 0, budget.toLongOrNull() ?: 0) }
+            prefs { Prefs(true, name.trim(), wake, start, length, (fields + ownField.trim()).filter { it.isNotEmpty() }.distinct(), salary.toLongOrNull() ?: 0, budget.toLongOrNull() ?: 0, ver = 4, medals = emptySet()) }; settle()
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.background).testTag("welcome")) {
@@ -61,10 +62,10 @@ fun Welcome(app: App, light: Light) {
                             2 -> { head("وش العادات اللي تهمك؟", "اختر اللي تقدر عليه كل يوم. تقدر تغيّرها بعدين.")
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { suggestions.forEach { (n, i) -> Chip(n, n in picked, Modifier.testTag("w_habit_$n"), habitIcon(i)) { if (!picked.remove(n)) picked.add(n) } } }
                                 Field(own, { own = it.cut(40) }, "أو اكتب عادتك", "w_own") }
-                            3 -> { head("وش تبي تتعلم؟", "كل جلسة تخلصها تضوي شمعة في يومك.")
+                            3 -> { head("وش تبي تتعلم؟", "كل مجال له شمعته، وتضوي لما تخلص جلستك فيه. وتقدر تضيف كورساتك بمدتها بعدين.")
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { learnIdeas.forEach { n -> Chip(n, n in fields, Modifier.testTag("w_field_$n"), Icons.BookOpen) { if (!fields.remove(n)) fields.add(n) } } }
                                 Field(ownField, { ownField = it.cut(30) }, "أو اكتب مجالك", "w_own_field")
-                                Card(Modifier.fillMaxWidth()) { LearnGoals(Prefs(sessionMinutes = length, candleGoal = goal)) { f -> f(Prefs(sessionMinutes = length, candleGoal = goal)).let { length = it.sessionMinutes; goal = it.candleGoal } } } }
+                                Card(Modifier.fillMaxWidth()) { LearnGoals(Prefs(sessionMinutes = length)) { f -> length = f(Prefs(sessionMinutes = length)).sessionMinutes } } }
                             else -> { head("الراتب والميزانية", "اختياري. تلقاها جاهزة في شاشة الفلوس، وتبقى على جوالك بس."); Field(salary, { salary = digits(it) }, "راتبك الشهري بالريال", "w_salary", number = true); Field(budget, { budget = digits(it) }, "ميزانية مصاريفك بالشهر", "w_budget", number = true) }
                         }
                     }

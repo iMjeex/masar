@@ -51,8 +51,10 @@ class LifeScreensTest {
     private fun type(tag: String, s: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performTextReplacement(s); rule.waitForIdle() }
     private fun aside() { rule.onNodeWithTag("message").performTouchInput { swipeLeft() }; rule.waitForIdle() }
     private fun until(what: String, f: (Life) -> Boolean) { try { rule.waitUntil(10_000) { f(app.all.value.life) } } catch (e: Throwable) { shot("fail_until"); throw AssertionError("$what: ${app.all.value.life}", e) }; rule.waitForIdle() }
+    /** What he earned comes before him, and goes when he has seen it. */
+    private fun prize(title: String, name: String) { see("prize"); text("prize_title", title); shot(name); tap("prize_ok"); gone("prize") }
     private fun text(tag: String, s: String) = rule.onAllNodesWithTag(tag, true).onFirst().assertTextEquals(s)
-    private fun open(at: String, page: String? = null, p: Prefs = Prefs(true, "مجيد", 900, 900, kinds = 2)) { now = ms(at); runBlocking { app.dao.putSettings(p.rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); if (page != null) { tap("tab_ME"); tapDown("go_$page") } }
+    private fun open(at: String, page: String? = null, p: Prefs = Prefs(true, "مجيد", 900, 900, kinds = 2, ver = 4)) { now = ms(at); runBlocking { app.dao.putSettings(p.rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); if (page != null) { tap("tab_ME"); tapDown("go_$page") } }
 
     /** Some weeks of a life, on Tuesday 5 January 2027 at six in the evening. */
     private fun lived() = runBlocking {
@@ -64,7 +66,7 @@ class LifeScreensTest {
         app.dao.putBooks(listOf(Book(1, "العادات الذرية", "جيمس كلير", 320, 118, 1, Book.READING, t - 9), Book(2, "الخيميائي", "باولو كويلو", 190, 190, 0, Book.DONE, t - 40, t - 3), Book(3, "الأب الغني والأب الفقير", "روبرت كيوساكي", 260, 260, 2, Book.DONE, t - 80, t - 20), Book(4, "فن اللامبالاة", "مارك مانسون", 210, 210, 3, Book.DONE, t - 90, t - 30), Book(5, "نظرية الفستق", "فهد الأحمدي", 420, 420, 6, Book.DONE, t - 99, t - 60), Book(6, "قوة الآن", "إيكهارت تول", 230, 0, 5, Book.WANT)))
         app.dao.putReadings((0L..8L).map { Reading(50 + it, 1, t - it, 13) }); app.dao.putJournal(listOf(Journal(t, "بديت اليوم بدري وخلصت الدرس.\nالجو بارد.", "قهوة الصباح", "كلمت أمي", ""), Journal(t - 3, "يوم عادي", "", "", "")))
         app.dao.putPlans(listOf(Plan(60, Due.GOAL, "لابتوب", 5_000_00, 1_500_00, 500_00))); app.dao.putAims(listOf(Aim(1, "أحترف الإكسل", "chart", 0), Aim(2, "لابتوب جديد", "target", 1, 60), Aim(3, "أمشي 5 كيلو", "walk", 2, 0, t - 5))); app.dao.putSteps(listOf(Step(1, 1, "أخلص الكورس", true), Step(2, 1, "أسوي ملف ميزانية", true), Step(3, 1, "أتعلم الجداول المحورية")))
-        app.dao.putSleeps((1L..8L).map { val a = ms("2027-01-05T08:10:00") - (it - 1) * 86_400_000L + (it % 3) * 900_000L; Sleep(a, a + 23_000_000L + (it % 4) * 1_500_000L) })
+        app.dao.putCourses(listOf(Course(1, "إكسل", "chart", 60, t - 9, t - 9), Course(2, "إنجليزي", "language", 0, t - 9, t - 9), Course(3, "الدبلوم", "study", 0, t - 9, t - 9))); app.dao.putSleeps((1L..8L).map { val a = ms("2027-01-05T08:10:00") - (it - 1) * 86_400_000L + (it % 3) * 900_000L; Sleep(a, a + 23_000_000L + (it % 4) * 1_500_000L) })
         kotlinx.coroutines.withTimeout(20_000) { app.all.first { it.life.events.size == 7 && it.life.sleeps.size == 8 && it.life.steps.size == 3 && it.life.readings.size == 9 && it.moods.size == 17 } }
     }
 
@@ -93,7 +95,7 @@ class LifeScreensTest {
     }
     @Test fun books() {
         lived(); open("2027-01-05T18:00:00", "books"); see("books"); shot("g0_books"); tap("log_العادات الذرية"); see("log_sheet"); tap("log_20"); shot("g1_log"); tapDown("log_save"); gone("log_sheet"); until("read on") { l -> l.books.first { it.id == 1L }.page == 138 && l.readings.sumOf { it.pages } == 137 }; aside()
-        tap("log_العادات الذرية"); type("log_page", "130"); tapDown("log_save"); gone("log_sheet"); until("corrected") { l -> l.books.first { it.id == 1L }.page == 130 && l.readings.sumOf { it.pages } == 129 }; aside(); tap("log_العادات الذرية"); tap("log_all"); tapDown("log_save"); gone("log_sheet"); until("finished") { l -> l.books.first { it.id == 1L }.let { it.state == Book.DONE && it.doneDay == day("2027-01-05") } }; see("spine_العادات الذرية"); shot("g2_finished"); aside()
+        tap("log_العادات الذرية"); type("log_page", "130"); tapDown("log_save"); gone("log_sheet"); until("corrected") { l -> l.books.first { it.id == 1L }.page == 130 && l.readings.sumOf { it.pages } == 129 }; aside(); tap("log_العادات الذرية"); tap("log_all"); tapDown("log_save"); gone("log_sheet"); until("finished") { l -> l.books.first { it.id == 1L }.let { it.state == Book.DONE && it.doneDay == day("2027-01-05") } }; prize("5 كتب", "g2a_prize"); see("spine_العادات الذرية"); shot("g2_finished"); aside()
         tap("spine_العادات الذرية"); tapDown("book_again"); type("book_at", "125"); shot("g4_again"); tapDown("book_save"); gone("book_sheet"); until("read again") { l -> l.books.first { it.id == 1L }.let { it.page == 125 && it.state == Book.READING && it.doneDay == 0L } && l.readings.sumOf { it.pages } == 124 }
         rule.onNodeWithTag("books").performScrollToNode(hasTestTag("add_book")); tap("add_book"); type("book_title", "ساق البامبو"); type("book_pages", "٣٩٦"); shot("g3_new"); tapDown("book_save"); gone("book_sheet"); until("new") { l -> l.books.last().let { it.pages == 396 && it.state == Book.READING } }
     }
@@ -109,25 +111,70 @@ class LifeScreensTest {
         lived(); open("2027-01-05T18:00:00", "care"); see("care"); shot("j0_care"); rule.onNodeWithTag("sleep_week").performScrollTo(); shot("j1_sleep"); tapDown("sleep_now"); rule.waitUntil(5000) { app.all.value.prefs.asleepAt == now }; see("woke"); shot("j2_asleep"); now += 7 * 3_600_000L; tapDown("woke"); until("slept") { l -> l.sleeps.last().minutes == 420 }; assertEquals(0L, app.all.value.prefs.asleepAt)
         tapDown("sleep_add"); see("sleep_sheet"); shot("j3_add"); tapDown("sleep_save"); gone("sleep_sheet"); until("added") { it.sleeps.size >= 9 }
     }
-    @Test fun year() { lived(); open("2027-01-05T18:00:00", "year"); see("year"); shot("k0_year"); rule.onNodeWithTag("year_slider").performTouchInput { click(Offset(width * .06f, centerY)) }; rule.waitForIdle(); shot("k1_end"); text("year_says", "لو كملت على نفس مشيك"); rule.onNodeWithTag("badges").performScrollTo(); shot("k2_badges"); tapDown("year_today") }
+    @Test fun hisTree() {
+        lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); see("me"); tap("go_tree"); see("tree"); text("shape_name", "نبتة"); shot("k0_tree"); rule.onNodeWithTag("tree_slider").performTouchInput { click(Offset(width * .06f, centerY)) }; rule.waitForIdle(); text("shape_name", "عرعرة معمّرة"); text("tree_says", "تصير كذا بعد 237 يوم كامل"); shot("k1_end"); tapDown("tree_now"); text("shape_name", "نبتة")
+        // a whole tree, and a seed beside it
+        runBlocking { app.dao.putSessions((10L..259L).flatMap { b -> val d = day("2027-01-05") - b; listOf(Session(5000 + b * 3, d, "إكسل", 1500, true)) }); app.dao.putCourses(listOf(Course(1, "إكسل", "chart", 60, day("2027-01-05") - 300, day("2027-01-05") - 300))) }; prizes(); see("grove"); rule.onNodeWithTag("tree").performTouchInput { swipeDown(startY = height * .2f, endY = height * .9f) }; shot("k2_two_trees"); rule.onNodeWithTag("grove").performScrollTo(); shot("k3_grove")
+    }
+    private fun prizes() { see("prize"); var i = 0; while (app.all.value.let { a -> earned(a).any { it !in a.prefs.medals.orEmpty() } } && i++ < 12) { see("prize_ok"); if (i == 1) shot("k2_prize"); val was = app.all.value.prefs.medals!!.size; tap("prize_ok"); rule.waitUntil(5000) { app.all.value.prefs.medals!!.size > was } }; gone("prize") }
+    @Test fun medals() {
+        lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); tapDown("go_medals"); see("medals"); shot("k4_medals"); tapDown("medal_good:30"); see("medal_open"); shot("k5_good"); tap("medal_close"); gone("medal_open"); tapDown("medal_إكسل"); see("medal_open"); text("medal_state", "10 من 60 يوم"); shot("k6_course"); tap("medal_close"); gone("medal_open"); rule.onNodeWithTag("badges").performScrollTo(); shot("k7_badges")
+    }
+    /** From a new course to its medal, and back. */
+    @Test fun aCourse() {
+        lived(); open("2027-01-05T18:00:00"); tap("tab_LEARN"); see("learn"); shot("q0_learn"); text("lit", "خلصت 1 من 3"); tapDown("new_field"); type("field_name", "إكسل"); rule.onNodeWithTag("field_save").assertIsNotEnabled(); type("field_name", "Power BI"); type("course_days", "2"); shot("q1_new"); tapDown("field_save"); gone("field_sheet")
+        fun a() = app.all.value; rule.waitUntil(5000) { a().learning.any { it.name == "Power BI" && it.length == 2 } }; text("chosen", "Power BI"); fun session() { tapDown("start"); rule.waitUntil(5000) { a().prefs.run != null }; see("going"); if (a().times(day("2027-01-05"))["Power BI"] == null) { now += 600_000; rule.waitForIdle(); shot("q2_going") }; now = a().prefs.run!!.endAt + 1; runBlocking { app.finishIfDue() }; rule.waitUntil(5000) { a().prefs.run == null } }
+        session(); see("start"); text("been", "1 من يومين"); shot("q3_done"); session(); see("again_Power BI"); shot("q4_twice"); assertEquals(2, a().times(day("2027-01-05"))["Power BI"]); val before = a().grove.grown
+        now += 24 * 3600_000L; scene.recreate(); tap("tab_LEARN"); tapDown("field_Power BI"); session(); see("course_full"); rule.onNodeWithTag("course_full").performScrollTo(); shot("q5_full"); tapDown("course_yes"); shot("q6_sure"); tap("yes"); prize("خلصت Power BI", "q7_prize"); prize("أول كورس", "q8_first"); rule.waitUntil(5000) { a().learning.none { it.name == "Power BI" } }; assertTrue("the tree has its day, and one for the course", a().grove.grown > before + 1.2)
+        see("finished_Power BI"); rule.onNodeWithTag("finished").performScrollTo(); shot("q9_finished"); tapDown("finished_Power BI"); tap("yes"); rule.waitUntil(5000) { a().learning.any { it.name == "Power BI" } }; assertEquals("its days are still there", 2, learnedDays(a().learning.first { it.name == "Power BI" }, a().sessions))
+        tapDown("field_Power BI"); tapDown("edit_field"); type("field_name", "باور بي آي"); tapDown("field_save"); gone("field_sheet"); rule.waitUntil(5000) { a().sessions.count { it.field == "باور بي آي" } == 3 }
+    }
+    @Test fun theMonth() {
+        lived(); runBlocking { app.dao.putEvents(listOf(Event(20, "تجديد الجواز", day("2027-01-20"), 0, 600, color = 3), Event(21, "فواتير", day("2027-01-27"), 1, 960, true, 4, every = Event.MONTH), Event(22, "سفر", day("2027-03-02"), 0, color = 5), Event(23, "دواء", day("2027-01-03"), 0, 540, true, 6, every = Event.DAY))) }
+        open("2027-01-05T18:00:00", "week"); see("month_calls"); shot("r0_week"); tap("to_month"); see("month_grid"); shot("r1_month"); tapDown("date_20"); see("picked_day"); see("event_تجديد الجواز"); shot("r2_picked"); tap("to_now"); gone("picked_day"); see("event_موعد أسنان"); tap("to_month"); tapDown("month_later"); see("date_2"); shot("r3_march"); tapDown("date_2"); see("event_سفر"); tap("to_now")
+        // every one of the four ways to come back
+        tap("cell_4_0"); type("event_title", "تمرين"); tapDown("event_time"); tap("time_ok"); tapDown("event_daily"); see("event_when"); shot("r4_sheet"); tapDown("event_monthly"); text("event_when", "كل شهر يوم 7."); tapDown("event_daily"); tapDown("event_save"); gone("event_sheet"); until("daily") { l -> l.events.any { it.title == "تمرين" && it.again && it.every == Event.DAY } }; shot("r5_daily")
+    }
+    @Test fun quietHours() {
+        lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); tapDown("set_quiet"); see("quiet_sheet"); tap("quiet_on"); rule.waitUntil(5000) { app.all.value.prefs.quiet }; shot("s0_quiet"); val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); val alarm = shadowOf(app.getSystemService(AlarmManager::class.java))
+        runBlocking { app.saveEvent(Event(30, "مكالمة البنك", day("2027-01-06"), 1, 13 * 60)).join() }; assertTrue("woken at the end of them", runBlocking { missed(app.lifeNow(), now, app.prefsNow().hush) }.keys == setOf(ms("2027-01-06T15:00:00")))
+        now = ms("2027-01-06T12:30:01"); runBlocking { app.sayEvents(ms("2027-01-06T12:30:00")) }; assertEquals("nothing rings", 0, nm.size()); runBlocking { app.ringEvents() }; assertTrue(alarm.scheduledAlarms.any { it.triggerAtMs == ms("2027-01-06T15:00:00") })
+        now = ms("2027-01-06T15:00:01"); runBlocking { app.sayEvents(ms("2027-01-06T15:00:00")) }; assertEquals(1, nm.size()); assertEquals("فاتك في وقت الهدوء", shadowOf(nm.allNotifications.last()).contentTitle.toString()); assertEquals("مكالمة البنك، 1:00 م", shadowOf(nm.allNotifications.last()).contentText.toString())
+    }
+    /** The buttons under a notice, and a tone of its own. */
+    @Test fun anAnswerToTheNotice() {
+        lived(); open("2027-01-05T18:00:00"); val nm = app.getSystemService(NotificationManager::class.java); val s = shadowOf(nm); val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); val at = ms("2027-01-05T19:00:00"); runBlocking { app.saveEvent(app.dao.eventList().first { it.id == 3L }.copy(sound = "content://settings/system/alarm_alert")).join() }
+        now = ms("2027-01-05T18:30:01"); runBlocking { app.sayEvents(ms("2027-01-05T18:30:00")) }; val n = s.allNotifications.last(); assertEquals(listOf("تم", "ذكرني بعد 10 دقايق"), n.actions.map { it.title.toString() }); assertEquals("content://settings/system/alarm_alert", nm.getNotificationChannel(n.channelId).sound.toString())
+        runBlocking { app.answer("later", 3, at) }; assertEquals("put away", 0, s.size()); assertTrue(alarm.scheduledAlarms.any { it.triggerAtMs == now + 600_000 }); now += 600_000; runBlocking { app.answer("again", 3, at) }; assertEquals("بعد 20 دقيقة، الساعة 7:00 م", shadowOf(s.allNotifications.last()).contentText.toString())
+        runBlocking { app.answer("done", 3, at) }; until("done from the notice") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone }; assertEquals(0, s.size()); runBlocking { app.answer("again", 3, at) }; assertEquals("done, so no more", 0, s.size())
+    }
+    /** What an older version left: the day began at three, and the fields were names in a list. */
+    @Test fun theSettingsOfTheVersionBefore() {
+        lived(); runBlocking { app.dao.wipeCourses() }; open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 900, fields = listOf("إكسل", "محاسبة"), kinds = 2)); rule.waitUntil(8000) { app.all.value.prefs.medals != null }
+        val a = app.all.value; assertEquals(0, a.prefs.dayStart); assertEquals(listOf("إكسل" to day("2027-01-05") - 9, "محاسبة" to day("2027-01-05")), a.learning.map { it.name to it.day }); assertTrue(a.prefs.fields.isEmpty()); assertEquals("nothing old is announced", earned(a).toSet(), a.prefs.medals); Thread.sleep(300); rule.waitForIdle(); assertTrue(rule.onAllNodesWithTag("prize").fetchSemanticsNodes().isEmpty())
+    }
     @Test fun views() {
         lived(); open("2027-01-05T12:00:00"); tap("tab_ME"); tapDown("set_view"); see("view"); shot("l0_views"); rule.onNodeWithTag("view").performScrollToNode(hasTestTag("view_5"))
         for (i in listOf(5, 1, 3, 2, 4)) { rule.onNodeWithTag("view").performScrollToNode(hasTestTag("view_$i")); tap("view_$i"); rule.waitUntil(5000) { app.all.value.prefs.scene == i }; tap("tab_TODAY"); see("view_line"); shot("l$i"); tap("tab_ME"); see("view") }
     }
-    @Test fun nothingYet() { open("2027-01-05T18:00:00"); rule.onNodeWithTag("events").performScrollTo(); shot("m0_today"); tap("tab_ME"); listOf("week", "books", "aims", "care", "year", "diary").forEach { see("me"); tapDown("go_$it"); see(it); shot("m_$it"); tap("money_back") } }
-    @Test fun atNight() { lived(); open("2027-01-05T22:00:00"); tap("tab_ME"); shot("n0_me"); listOf("week", "books", "aims", "year", "diary").forEach { see("me"); tapDown("go_$it"); see(it); shot("n_$it"); tap("money_back") } }
-    @Test @Config(fontScale = 1.5f) fun bigLetters() { lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); shot("o0_me"); listOf("week", "books", "aims", "care", "year").forEach { see("me"); tapDown("go_$it"); see(it); shot("o_$it"); tap("money_back") } }
-    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); listOf("week", "books", "diary", "aims").forEach { see("me"); tapDown("go_$it"); see(it); shot("p_$it"); tap("money_back") } }
+    @Test fun nothingYet() { open("2027-01-05T18:00:00"); rule.onNodeWithTag("events").performScrollTo(); shot("m0_today"); tap("tab_LEARN"); shot("m0_learn"); tap("tab_ME"); listOf("week", "books", "aims", "care", "tree", "medals", "diary").forEach { see("me"); tapDown("go_$it"); see(it); shot("m_$it"); tap("money_back") } }
+    @Test fun atNight() { lived(); open("2027-01-05T22:00:00"); tap("tab_ME"); shot("n0_me"); tap("tab_LEARN"); shot("n0_learn"); tap("tab_ME"); listOf("week", "books", "aims", "tree", "medals", "diary").forEach { see("me"); tapDown("go_$it"); see(it); shot("n_$it"); tap("money_back") } }
+    @Test @Config(fontScale = 1.5f) fun bigLetters() { lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); shot("o0_me"); tap("tab_LEARN"); shot("o0_learn"); tap("tab_ME"); listOf("week", "books", "aims", "care", "tree", "medals").forEach { see("me"); tapDown("go_$it"); see(it); shot("o_$it"); tap("money_back") } }
+    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { lived(); open("2027-01-05T18:00:00"); tap("tab_LEARN"); shot("p0_learn"); tap("tab_ME"); listOf("week", "books", "diary", "aims", "tree", "medals").forEach { see("me"); tapDown("go_$it"); see(it); shot("p_$it"); tap("money_back") } }
 
     /** From the second stage, as it is on his phone now. */
-    @Test fun theUpdateKeepsHisMoney() {
-        val f = app.getDatabasePath("masar.db").apply { parentFile!!.mkdirs(); delete() }; val o = JSONObject(File("schemas/com.imjeex.masar.data.MasarDb/2.json").readText()).getJSONObject("database")
+    @Test fun theUpdateKeepsHisMoney() = update(2)
+    /** And from the third, with its week. */
+    @Test fun theUpdateKeepsHisWeek() = update(3)
+    private fun update(from: Int) {
+        val f = app.getDatabasePath("masar.db").apply { parentFile!!.mkdirs(); delete() }; val o = JSONObject(File("schemas/com.imjeex.masar.data.MasarDb/$from.json").readText()).getJSONObject("database")
         SQLiteDatabase.openOrCreateDatabase(f, null).use { d ->
             o.getJSONArray("entities").let { a -> repeat(a.length()) { i -> val e = a.getJSONObject(i); val t = e.getString("tableName"); d.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", t)); e.optJSONArray("indices")?.let { x -> repeat(x.length()) { j -> d.execSQL(x.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", t)) } } } }
-            o.getJSONArray("setupQueries").let { a -> repeat(a.length()) { d.execSQL(a.getString(it)) } }; d.version = 2
+            o.getJSONArray("setupQueries").let { a -> repeat(a.length()) { d.execSQL(a.getString(it)) } }; d.version = from
             d.execSQL("INSERT INTO money_month VALUES (1,5,25000,20814,NULL)"); d.execSQL("INSERT INTO money_category VALUES (3,'قهوة وشاهي','coffee',2,2,0,0)"); d.execSQL("INSERT INTO money_spend VALUES (9,1,3,0,1500,6,'قهوة')"); d.execSQL("INSERT INTO mood VALUES (20810,4,'زين')")
+            if (from >= 3) { d.execSQL("INSERT INTO event VALUES (1,'نادي',20820,2,1200,1,3,0)"); d.execSQL("INSERT INTO event_done VALUES (1,20820)"); d.execSQL("INSERT INTO session VALUES (7,20810,'إكسل',1500,1)") }
         }
-        runBlocking { val m = app.moneyNow(); assertEquals(listOf(Month(1, 5, 250_00, 20814)), m.months); assertEquals(listOf(Spend(9, 1, 3, 0, 15_00, 6, "قهوة")), m.spends); assertEquals(1, m.everyCategory.size); assertEquals(listOf(Mood(20810, 4, "زين")), app.dao.moodList()); assertEquals(Life(), app.lifeNow())
+        runBlocking { val m = app.moneyNow(); assertEquals(listOf(Month(1, 5, 250_00, 20814)), m.months); assertEquals(listOf(Spend(9, 1, 3, 0, 15_00, 6, "قهوة")), m.spends); assertEquals(1, m.everyCategory.size); assertEquals(listOf(Mood(20810, 4, "زين")), app.dao.moodList()); if (from >= 3) { assertEquals(listOf(Event(1, "نادي", 20820, 2, 1200, true, 3)), app.lifeNow().events); assertTrue(app.lifeNow().events[0].on(20827)); assertEquals(1, app.dao.sessionList().size); assertEquals(1, app.dao.eventDoneList().size) } else assertEquals(Life(), app.lifeNow())
             app.saveBook(Book(1, "ك", "", 10, 0, 0, 1)).join(); val text = app.backup(); val l = app.lifeNow(); app.dropBook(l.books[0]).join(); app.restore(Backup.read(text)!!); assertEquals(l, app.lifeNow()); assertEquals(m.spends, app.moneyNow().spends) }
     }
 }

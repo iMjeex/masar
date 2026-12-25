@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,6 @@ import com.imjeex.masar.scene.Light
 
 val faces = listOf(R.drawable.mood_1, R.drawable.mood_2, R.drawable.mood_3, R.drawable.mood_4, R.drawable.mood_5)
 val moodNames = listOf("سيئ", "مو زين", "عادي", "زين", "ممتاز")
-val stages = listOf(R.drawable.stage_0, R.drawable.stage_1, R.drawable.stage_2, R.drawable.stage_3, R.drawable.stage_4)
 
 /** Everything a screen needs to know about the moment. */
 class Moment(val now: Long, val today: Long, val light: Light)
@@ -111,8 +111,8 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
             val handle = c.outline.copy(alpha = .6f)
             Column(Modifier.offset(y = (-26).dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.background).drawBehind { val w = 36.dp.toPx(); val h = 4.dp.toPx(); drawRoundRect(handle, Offset((size.width - w) / 2, 6.dp.toPx()), Size(w, h), CornerRadius(h / 2)) }.padding(EDGE), Arrangement.spacedBy(GAP)) {
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
-                    Card(Modifier.weight(1f).fillMaxHeight(), { onMe("home") }, 12) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Image(painterResource(stages[all.stage.ordinal]), null, Modifier.size(44.dp)); Column { Text(all.stage.title, style = t.titleMedium); Text(points(all.points), style = t.bodySmall, color = c.onSurfaceVariant) }
+                    Card(Modifier.weight(1f).fillMaxHeight().testTag("today_tree"), { onMe("tree") }, 12) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val g = all.grove; Image(painterResource(trees[g.shape]), null, Modifier.size(48.dp)); Column { Text(shapeNames[g.shape], style = t.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("للشكل الجاي ${days(g.left(g.next))}", style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                     Card(Modifier.weight(1f).fillMaxHeight(), null, 12) { Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text(days(all.activeDays), style = t.titleMedium); Text("سلسلتك", style = t.bodySmall, color = c.onSurfaceVariant) }
@@ -171,14 +171,13 @@ fun Tick(on: Boolean, size: Int = 26) {
 
 @Composable
 private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.fillMaxWidth().testTag("learn_card"), onLearn) {
-    val lit = all.candles(m.today); val goal = all.prefs.candleGoal; val week = all.week(m.today).sumOf { it.second }
-    Row(verticalAlignment = Alignment.CenterVertically) { CardTitle("جلسات التعلّم", Modifier.weight(1f)); if (all.prefs.run == null) Text(if (lit >= goal) "كملت هدفك" else "$lit من $goal", style = t.titleSmall, color = c.tertiary) }
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).semantics(true) { contentDescription = "ضوّيت ${candles(lit)} من $goal" }, Arrangement.spacedBy(4.dp)) {
-        val shown = maxOf(goal, lit).coerceAtMost(12); val size = if (shown > 8) 44 else 58
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(shown) { Candle(it < lit, Modifier.size(size.dp, (size * .93f).dp), it * 2.3f) } }
+    val l = all.learning; val times = all.times(m.today); val lit = l.count { it.name in times }; val week = all.week(m.today).sumOf { it.second }
+    Row(verticalAlignment = Alignment.CenterVertically) { CardTitle("تعلّمك اليوم", Modifier.weight(1f)); if (l.isNotEmpty()) Text(if (lit == l.size) "خلصته كله" else "$lit من ${l.size}", Modifier.testTag("learn_count"), style = t.titleSmall, color = c.tertiary) }
+    if (l.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp).semantics(true) { contentDescription = "خلصت $lit من ${l.size}: " + l.filter { it.name in times }.joinToString("، ") { it.name } }, Arrangement.spacedBy(10.dp), Arrangement.spacedBy(6.dp)) {
+        l.forEach { x -> val done = x.name in times; Column(Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally) { Candle(done, Modifier.size(56.dp, 52.dp), (x.id % 7) * 1.3f); Text(x.name, Modifier.padding(top = 2.dp), style = t.labelSmall, color = if (done) c.tertiary else c.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
     }
     val run = all.prefs.run
-    Text(when { run?.pausedLeft != null -> "جلسة ${run.field} موقفة"; run != null -> "جلسة ${run.field} شغالة"; week == 0 -> "كل جلسة تخلصها تضوي شمعة"; else -> "تعلمت آخر 7 أيام ${time(week)}" }, style = t.bodyMedium, color = c.onSurfaceVariant)
+    Text(when { run?.pausedLeft != null -> "جلسة ${run.field} موقفة"; run != null -> "جلسة ${run.field} شغالة"; l.isEmpty() -> "أضف كورس أو مجال، وكل جلسة تخلصها تضوي شمعته"; week == 0 -> "كل جلسة تخلصها تضوي شمعتها"; else -> "تعلمت آخر 7 أيام ${time(week)}" }, style = t.bodyMedium, color = c.onSurfaceVariant)
     MainButton(if (run != null) "ارجع للجلسة" else "ابدأ جلسة", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("learn_go"), Icons.Flame, onClick = onLearn)
 }
 

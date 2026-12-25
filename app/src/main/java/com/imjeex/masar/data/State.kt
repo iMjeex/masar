@@ -15,9 +15,9 @@ data class Prefs(
     val name: String = "",
     /** Minutes after midnight. */
     val wake: Int = 7 * 60,
-    val dayStart: Int = 15 * 60,
+    val dayStart: Int = 0,
     val sessionMinutes: Int = 25,
-    val candleGoal: Int = 4,
+    /** What he learns, as an older version kept it, and as the first opening hands it over; it is made into courses at once. */
     val fields: List<String> = emptyList(),
     /** Whole riyals; 0 = not given. */
     val salary: Long = 0,
@@ -33,11 +33,20 @@ data class Prefs(
     val scene: Int = 0,
     /** When he said he goes to sleep; 0 = awake. */
     val asleepAt: Long = 0,
+    /** The version whose changes his settings have had. */
+    val ver: Int = 0,
+    /** The medals he has been shown; null before they were counted for the first time. */
+    val medals: Set<String>? = null,
+    /** Hours in which no appointment rings. */
+    val quiet: Boolean = false,
+    val quietFrom: Int = 8 * 60,
+    val quietTo: Int = 15 * 60,
 ) {
     fun rows(): List<Setting> = listOf(
         Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
-        Setting("sessionMinutes", "$sessionMinutes"), Setting("candleGoal", "$candleGoal"), Setting("fields", JSONArray(fields).toString()),
+        Setting("sessionMinutes", "$sessionMinutes"), Setting("fields", JSONArray(fields).toString()),
         Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"), Setting("kinds", "$kinds"), Setting("scene", "$scene"), Setting("asleepAt", "$asleepAt"),
+        Setting("ver", "$ver"), Setting("medals", medals?.let { JSONArray(it.sorted()).toString() } ?: ""), Setting("quiet", "$quiet"), Setting("quietFrom", "$quietFrom"), Setting("quietTo", "$quietTo"),
         Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
     )
 
@@ -47,10 +56,12 @@ data class Prefs(
             fun int(k: String, or: Int, range: IntRange) = m[k]?.toIntOrNull()?.takeIf { it in range } ?: or
             return Prefs(
                 m["onboarded"] == "true", m["name"].orEmpty(), int("wake", d.wake, 0..1439), int("dayStart", d.dayStart, 0..1439),
-                int("sessionMinutes", d.sessionMinutes, 5..180), int("candleGoal", d.candleGoal, 1..12),
+                int("sessionMinutes", d.sessionMinutes, 5..180),
                 runCatching { JSONArray(m["fields"]).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList()),
                 m["salary"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, m["budget"]?.toLongOrNull()?.coerceAtLeast(0) ?: 0, int("look", 0, 0..2),
                 runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(), int("payday", d.payday, 1..31), int("kinds", 1, 1..9), int("scene", 0, 0..5), m["asleepAt"]?.toLongOrNull() ?: 0,
+                int("ver", 0, 0..99), m["medals"]?.takeIf { it.isNotEmpty() }?.let { runCatching { JSONArray(it).let { a -> List(a.length()) { i -> a.getString(i) }.toSet() } }.getOrNull() },
+                m["quiet"] == "true", int("quietFrom", d.quietFrom, 0..1439), int("quietTo", d.quietTo, 0..1439),
             )
         }
     }
@@ -59,9 +70,6 @@ data class Prefs(
 const val HABIT_POINTS = 10
 const val CANDLE_POINTS = 15
 const val MOOD_POINTS = 5
-
-/** How far his tree has grown. */
-enum class Stage(val title: String, val from: Int) { SEED("بذرة", 0), SPROUT("نبتة", 100), SAPLING("شتلة", 350), YOUNG("شجرة صغيرة", 900), TREE("عرعرة كبيرة", 2000) }
 
 /** Everything the screens show, read together so they never disagree. */
 data class All(
@@ -73,6 +81,7 @@ data class All(
     val moods: List<Mood> = emptyList(),
     val money: Money = Money(),
     val life: Life = Life(),
+    val courses: List<Course> = emptyList(),
 ) {
     val habits: List<Habit> = everyHabit.filter { !it.hidden }
 
@@ -80,8 +89,11 @@ data class All(
     val everyActiveDay: Set<Long> = (done.map { it.day } + sessions.map { it.day }).toSet() + life.activeDays(prefs.dayStart)
     val activeDays: Int = everyActiveDay.size
     val points: Int = done.size * HABIT_POINTS + sessions.count { it.candle } * CANDLE_POINTS + moods.size * MOOD_POINTS
-    val stage: Stage = Stage.entries.last { points >= it.from }
-    val next: Stage? = Stage.entries.getOrNull(stage.ordinal + 1)
+    /** What he is learning now. */
+    val learning: List<Course> = courses.filter { it.open }
+    val grove: Grove by lazy { grove(courses, sessions) }
+    /** How many times each was finished on a day. */
+    fun times(day: Long): Map<String, Int> = sessions.filter { it.day == day && it.candle }.groupingBy { it.field }.eachCount()
 
     fun isDone(h: Habit, day: Long) = Done(h.id, day) in done
     fun doneOn(day: Long): Int = habits.count { isDone(it, day) }

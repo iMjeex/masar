@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.imjeex.masar.App
 import com.imjeex.masar.R
 import com.imjeex.masar.remind
+import com.imjeex.masar.ringEvents
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
@@ -46,7 +47,8 @@ fun MeScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say
         "books" -> BooksPage(all, m, app, home, say)
         "aims" -> AimsPage(all, m, app, home, say)
         "care" -> CarePage(all, m, app, home, say)
-        "year" -> YearPage(all, m, home)
+        "tree" -> TreePage(all, m, home)
+        "medals" -> MedalsPage(all, home)
         "view" -> ViewPage(all, m, app, home)
         else -> MeHome(all, m, app, scroll, say) { page.value = it }
     }
@@ -85,12 +87,13 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("me"), Arrangement.spacedBy(GAP)) {
         ScreenTitle(p.name.ifBlank { "أنا" })
-        Card(Modifier.fillMaxWidth()) {
+        val g = all.grove
+        Card(Modifier.fillMaxWidth().testTag("go_tree"), { go("tree") }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Image(painterResource(stages[all.stage.ordinal]), null, Modifier.size(92.dp))
+                Image(painterResource(trees[g.shape]), null, Modifier.size(96.dp))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
-                    Text("شجرة نقاطك", style = t.labelMedium, color = c.onSurfaceVariant); CardTitle(all.stage.title); Text(all.next?.let { "باقي ${points(it.from - all.points)} وتصير ${it.title}" } ?: "وصلت أكبر شجرة", style = t.bodyMedium, color = c.onSurfaceVariant)
-                    Bar(all.next?.let { (all.points - all.stage.from) / (it.from - all.stage.from).toFloat() } ?: 1f)
+                    Text("شجرتك" + if (g.done.isEmpty()) "" else "، واكتملت لك ${treesCount(g.done.size)}", style = t.labelMedium, color = c.onSurfaceVariant); CardTitle(shapeNames[g.shape]); Text(treeSays(g), Modifier.testTag("tree_line"), style = t.bodyMedium, color = c.onSurfaceVariant)
+                    Bar(g.way); Text("نقاطك ${all.points}", style = t.labelMedium, color = c.onSurfaceVariant)
                 }
             }
         }
@@ -105,7 +108,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("النوم والتنفس", if (all.prefs.asleepAt > 0) "نايم الحين" else l.sleeps.maxByOrNull { it.start }?.let { "نمت ${hours(it.minutes)}" } ?: "خذ لك نفس", R.drawable.thing_sleep, "go_care", Modifier.weight(1f)) { go("care") }
-            Door("شجرة السنة", badges(all).let { b -> "الشارات: ${b.count { it.got }} من ${b.size}" }, trees[treeStage(yearAt(all, m.today, m.today).active)], "go_year", Modifier.weight(1f)) { go("year") }
+            Door("الميداليات", "أخذت ${badges(all).count { it.got } + all.courses.count { it.doneDay > 0 }} للحين", R.drawable.medal, "go_medals", Modifier.weight(1f)) { go("medals") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact(days(all.activeDays), "سلسلتك", Modifier.weight(1f)); Fact(time(all.sessions.sumOf { it.seconds }), "وقت التعلّم", Modifier.weight(1f)) }
@@ -118,7 +121,8 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
                 val now = Clock.now(); if (Days.of(now, v) != Days.of(now, p.dayStart)) say("يومك الحين صار ${Days.weekday(Days.of(now, v))}، واللي سجلته باقي على تاريخه", null) {}
                 set { it.copy(dayStart = v) }
             }
-            SettingRow(Icons.Flame, "جلسات التعلّم", null, "${candles(p.candleGoal)}، ${p.sessionMinutes} د", Modifier.testTag("set_learn")) { open = "learn" }
+            SettingRow(Icons.Flame, "مدة جلسة التعلّم", null, minutes(p.sessionMinutes), Modifier.testTag("set_learn")) { open = "learn" }
+            SettingRow(Icons.Moon, "ساعات الهدوء", "وقت ما يرن فيه أي موعد", if (p.quiet) "${Days.clock(p.quietFrom)} إلى ${Days.clock(p.quietTo)}" else "مقفلة", Modifier.testTag("set_quiet")) { open = "quiet" }
             SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) + "، يوم ${p.payday}" else if (p.budget > 0) "الميزانية ${riyals(p.budget)}" else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
             SettingRow(Icons.House, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
@@ -134,12 +138,13 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
     val close = { open = "" }
     when (open) {
         "name" -> Sheet(close, "name_sheet", "اسمك") { var n by rememberSaveable { mutableStateOf(p.name) }; Field(n, { n = it.cut(24) }, "وش نناديك؟", "name_field"); MainButton("احفظ", Modifier.fillMaxWidth().testTag("name_save")) { set { it.copy(name = n.trim()) }; close() } }
-        "learn" -> Sheet(close, "learn_sheet", "جلسات التعلّم") {
-            var drop by rememberSaveable { mutableStateOf("") }
-            Card(Modifier.fillMaxWidth()) { LearnGoals(p) { set(it) } }
-            if (p.fields.isNotEmpty()) Text("المجالات", style = t.titleSmall, color = c.onSurfaceVariant)
-            p.fields.forEach { f -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f), style = t.bodyLarge); IconButton({ drop = f }, Modifier.testTag("drop_$f")) { Icon(Icons.Trash2, "شيل $f", Modifier.size(19.dp), tint = c.onSurfaceVariant) } } }
-            drop.takeIf { it.isNotEmpty() }?.let { f -> Ask("تشيل مجال $f؟", "الوقت اللي تعلمته فيه يبقى محسوب لك.", "شيله", { drop = "" }) { set { it.copy(fields = it.fields - f) } } }
+        "learn" -> Sheet(close, "learn_sheet", "مدة جلسة التعلّم") { Card(Modifier.fillMaxWidth()) { LearnGoals(p) { set(it) } }; Text("تطلع لك جاهزة مع كل جلسة، وتقدر تغيّرها وقتها. ومجالاتك وكورساتك تعدلها من شاشة التعلّم.", style = t.bodyMedium, color = c.onSurfaceVariant) }
+        "quiet" -> Sheet(close, "quiet_sheet", "ساعات الهدوء") {
+            fun put(f: (Prefs) -> Prefs) { app.write { prefs(f); remind(); ringEvents() } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("مقفلة", !p.quiet, Modifier.testTag("quiet_off")) { put { it.copy(quiet = false) } }; Chip("شغالة", p.quiet, Modifier.testTag("quiet_on")) { put { it.copy(quiet = true) } } }
+            if (p.quiet) Card(Modifier.fillMaxWidth()) { TimeRow("من", null, p.quietFrom, "quiet_from", Icons.Moon) { v -> put { it.copy(quietFrom = v) } }; TimeRow("إلى", null, p.quietTo, "quiet_to", Icons.Sunrise) { v -> put { it.copy(quietTo = v) } } }
+            if (p.quiet && p.quietFrom == p.quietTo) Text("البداية والنهاية نفس الوقت، فما فيه هدوء.", style = t.bodyMedium, color = c.error)
+            Text("مواعيدك ما ترن في هالوقت، ولما يخلص يجيك إشعار واحد باللي فاتك. والموعد المهم تقدر تخليه يرن حتى في الهدوء، من صفحته. نهاية جلسة التعلّم ترن دايم، لأنك أنت اللي بديتها.", style = t.bodyMedium, color = c.onSurfaceVariant)
         }
         "money" -> Sheet(close, "money_sheet", "الراتب والميزانية") {
             var s by rememberSaveable { mutableStateOf(if (p.salary > 0) "${p.salary}" else "") }; var b by rememberSaveable { mutableStateOf(if (p.budget > 0) "${p.budget}" else "") }
@@ -158,7 +163,6 @@ val looks = listOf("مع الشمس", "فاتح", "داكن")
 @Composable
 fun LearnGoals(p: Prefs, onChange: ((Prefs) -> Prefs) -> Unit) {
     Stepper("مدة الجلسة", p.sessionMinutes, minutes(p.sessionMinutes), 5..180, 5, "goal_minutes") { v -> onChange { it.copy(sessionMinutes = v) } }
-    Stepper("شموع كل يوم", p.candleGoal, candles(p.candleGoal), 1..12, 1, "goal_candles") { v -> onChange { it.copy(candleGoal = v) } }
 }
 
 @Composable

@@ -1,0 +1,66 @@
+package com.imjeex.masar.data
+
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
+import kotlin.math.ceil
+
+/** Something he learns: a course with an end, or a field without one. Its sessions are known by its [name].
+ *  [length]: the days of learning it should take, 0 when he gave none. [day]: it counts for the day's learning from here on. [since]: its own days are counted from here. [doneDay]: finished; [goneDay]: taken off the list. */
+@Entity(tableName = "course")
+data class Course(@PrimaryKey val id: Long, val name: String, val icon: String, val length: Int, val day: Long, val since: Long, val doneDay: Long = 0, val goneDay: Long = 0) {
+    val open get() = doneDay == 0L && goneDay == 0L
+    fun on(d: Long) = d >= day && (doneDay == 0L || d <= doneDay) && (goneDay == 0L || d < goneDay)
+    fun has(s: Session) = s.field == name && s.day >= since && (doneDay == 0L || s.day <= doneDay)
+}
+
+/** Whole days of learning at which the tree takes its next shape. With the last one it is grown, and a new seed is planted beside it. */
+val shapeDays = listOf(0, 3, 7, 14, 25, 40, 60, 85, 115, 150, 190, 240)
+val shapeNames = listOf("بذرة نابتة", "نبتة", "شتلة", "شتلة مورقة", "شجيرة", "شجيرة كثيفة", "شجرة صغيرة", "شجرة", "شجرة كبيرة", "شجرة ممتدة", "عرعرة", "عرعرة معمّرة")
+
+/** His trees. [grown]: what the one growing now has had, in whole days. [done]: the days on which the ones before it were grown. */
+data class Grove(val grown: Double, val done: List<Long>) {
+    val shape = shapeDays.indexOfLast { grown + EPS >= it }.coerceIn(0, shapeDays.size - 1)
+    /** Whole days still to go until shape [i]. */
+    fun left(i: Int): Int = ceil(shapeDays[i] - grown - EPS).toInt().coerceAtLeast(0)
+    val next = (shape + 1).coerceAtMost(shapeDays.size - 1)
+    /** The way from this shape to the next, 0..1. */
+    val way: Float = ((grown - shapeDays[shape]) / (shapeDays[next] - shapeDays[shape]).coerceAtLeast(1)).toFloat().coerceIn(0f, 1f)
+    companion object { const val EPS = 1e-6 }
+}
+
+/** The days on which a course was learned to the end of a session. */
+fun learnedDays(x: Course, sessions: List<Session>): Int = sessions.filter { it.candle && x.has(it) }.map { it.day }.distinct().size
+/** What finishing a course gives the tree: a day for every ten it took, and one at least; nothing for a course never begun. */
+fun reward(x: Course, sessions: List<Session>): Int = learnedDays(x, sessions).let { if (it == 0) 0 else maxOf(1, it / 10) }
+
+/** Every day gives the share of its courses that was finished; the whole of them is a whole day. */
+fun grove(courses: List<Course>, sessions: List<Session>): Grove {
+    val lit = sessions.filter { it.candle }.groupBy({ it.day }, { it.field }).mapValues { it.value.toSet() }; val ends = courses.filter { it.doneDay > 0 }.groupBy { it.doneDay }
+    var sum = 0.0; val done = mutableListOf<Long>()
+    (lit.keys + ends.keys).distinct().sorted().forEach { d ->
+        val on = courses.filter { it.on(d) }; if (on.isNotEmpty()) sum += on.count { it.name in lit[d].orEmpty() || it.doneDay == d }.toDouble() / on.size
+        ends[d]?.forEach { sum += reward(it, sessions) }
+        while (sum - shapeDays.last() * done.size + Grove.EPS >= shapeDays.last()) done += d
+    }
+    return Grove((sum - shapeDays.last() * done.size).coerceAtLeast(0.0), done)
+}
+
+fun fullDays(n: Int) = if (n == 1) "يوم كامل واحد" else if (n == 2) "يومين كاملة" else if (n % 100 in 3..10) "$n أيام كاملة" else "$n يوم كامل"
+
+/** A medal: earned for something the app counts, or made for a course he wrote himself. [how]: what it is for. */
+data class Badge(val key: String, val title: String, val pic: String, val now: Int, val need: Int, val how: String) { val got get() = now >= need }
+fun badges(all: All): List<Badge> {
+    val l = all.life; val candles = all.sessions.count { it.candle }; val done = l.books.count { it.state == Book.DONE }; val hours = all.sessions.sumOf { it.seconds } / 3600; val good = l.journal.sumOf { it.goods.size }; val courses = all.courses.count { it.doneDay > 0 }
+    fun set(pic: String, now: Int, how: String, vararg l: Pair<Int, String>) = l.map { (n, title) -> Badge("$pic:$n", title, pic, now, n, how) }
+    return set("candle", candles, "كل جلسة تعلّم تكملها لآخرها تضوي شمعة، وكل شمعة تنحسب هنا.", 1 to "أول شمعة", 25 to "25 شمعة", 100 to "100 شمعة") +
+        set("course", courses, "لما تنهي كورس وتضغط «خلصت الكورس» في التعلّم.", 1 to "أول كورس", 3 to "3 كورسات", 5 to "5 كورسات", 10 to "10 كورسات") +
+        set("hours", hours, "مجموع وقتك في جلسات التعلّم، بكل مجالاتك.", 10 to "10 ساعات تعلّم", 50 to "50 ساعة تعلّم") +
+        set("days", all.activeDays, "يوم الإنجاز هو أي يوم سويت فيه شي واحد على الأقل: عادة، أو جلسة تعلّم، أو قراءة، أو يوميات، أو مهمة من تركيزك، أو نشاط من أسبوعك.", 7 to "7 أيام إنجاز", 30 to "30 يوم إنجاز", 100 to "100 يوم إنجاز", 200 to "200 يوم إنجاز") +
+        set("book", done, "كل كتاب تخلصه ويوقف على رفّك.", 1 to "أول كتاب", 5 to "5 كتب", 12 to "12 كتاب") +
+        set("good", good, "من خانة «ثلاثة أشياء حلوة» في اليوميات. كل شي حلو تكتبه عن يومك ينحسب واحد.", 30 to "30 شي حلو") +
+        set("week", l.reviews.size, "زر «راجع أسبوعك» تحت جدول الأسبوع. كل أسبوع تكتب مراجعته ينحسب.", 4 to "4 مراجعات أسبوع") +
+        set("goal", l.aims.count { it.doneDay > 0 }, "لما تحقق هدف من لوحة أهدافك.", 1 to "هدف تحقق") +
+        set("debt", all.money.plans.count { it.kind == Due.DEBT && !it.hidden && it.target > 0 && all.money.reached(it) >= it.target }, "لما تسدد دين كامل من شاشة الفلوس.", 1 to "دين انتهى")
+}
+/** Everything he has earned until now, by its key: medals, finished courses and grown trees. */
+fun earned(all: All): List<String> = badges(all).filter { it.got }.map { it.key } + all.courses.filter { it.doneDay > 0 }.map { "of:${it.id}" } + all.grove.done.indices.map { "tree:$it" }
