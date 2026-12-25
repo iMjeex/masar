@@ -127,16 +127,22 @@ class Library(private val db: MasarDb, val filesDir: File) {
         val file = pdf(id); if (!file.exists()) return
         // the reader of files is not ours, and could bring the app down with it: a file that did so twice is left as pictures. An app that he closed did not fall
         val tries = File(folder(id), "tries"); val before = runCatching { tries.readText().toInt() }.getOrDefault(0).let { if (it > 0 && !fell(ctx)) it - 1 else it }
+        // a book whose words he has already keeps them until the new ones are there, and when none come
+        val has = dao.book(id)?.text == Book.TEXT
+        if (before >= 2 && has) { tries.delete(); anew(id).delete(); return }
         if (before >= 2) { tries.delete(); gaveUp(id).createNewFile(); return updateBook(id) { it.copy(text = Book.PICTURES) } }
         tries.writeText("${before + 1}")
-        val texts = try { if (!TextLayer.bookHasText(ctx, file)) null else { updateBook(id) { it.copy(text = Book.TAKING) }; TextLayer(ctx, file).use { words(it) } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("masar", "no text", e); gaveUp(id).createNewFile(); null }
-        tries.delete()
+        val texts = try { if (!TextLayer.bookHasText(ctx, file)) null else { if (!has) updateBook(id) { it.copy(text = Book.TAKING) }; TextLayer(ctx, file).use { words(it) } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("masar", "no text", e); if (!has) gaveUp(id).createNewFile(); null }
+        tries.delete(); if (texts == null && has) { anew(id).delete(); return }
         db.withWriteTransaction {
             val b = dao.book(id) ?: return@withWriteTransaction          // deleted meanwhile
             val fixes = fixes(id); dao.dropPages(id); if (texts != null) dao.putPages(texts.mapIndexed { p, t -> PageText(id, p, fixes.fold(t) { x, (word, with) -> TextEdits.ofWord(x, word, with).apply(x) }) })
             dao.putBook(b.copy(text = if (texts == null) Book.PICTURES else Book.TEXT)); anchor(id)
         }
+        anew(id).delete()
     }
+    /** There when the words he has are to be taken out of the file once more. */
+    fun anew(id: Long) = File(folder(id), "anew")
     /** There when the words of a file were given up, though it may have some: he can ask for them again. */
     fun gaveUp(id: Long) = File(folder(id), "gave-up")
     suspend fun tryAgain(id: Long) { gaveUp(id).delete(); updateBook(id) { it.copy(text = Book.NOT_LOOKED) } }

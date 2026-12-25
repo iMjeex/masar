@@ -38,7 +38,7 @@ class PhoneTest {
 
     /** The line about the day is the lowest thing on the page: it has to come up over the keyboard. */
     @Test fun aa_theKeyboardDoesNotHideTheLine() {
-        open(); find("عادات اليوم"); ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("زين").click(); Thread.sleep(1200)
+        open(); find("عادات اليوم"); for (n in 0..5) if (ui.findObject(By.text("زين")) == null) { ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 1f); Thread.sleep(600); ins.uiAutomation.apply { serviceInfo = serviceInfo } }; find("زين").click(); Thread.sleep(1200)
         ui.wait(Until.findObject(By.scrollable(true)), 5000).scroll(androidx.test.uiautomator.Direction.DOWN, 3f); find("الثالثة").click()
         ins.uiAutomation.apply { serviceInfo = serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS } }
         val keys = android.graphics.Rect(); val until = Clock.now() + 40_000     // the first keyboard of a new phone is slow to come

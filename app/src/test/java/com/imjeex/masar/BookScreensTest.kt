@@ -186,6 +186,10 @@ class BookScreensTest {
         Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("listen_bar"); go(20); tap("listen_toggle"); rule.waitUntil(5000) { Voice.state.value != null }; assertEquals("he read on to page 20", 20, at())
         Voice.stop(); rule.waitForIdle(); Thread.sleep(400)     // what the voice had asked of the data is answered before the data closes
     }
+    /** The first minutes after the update: his books are open to be read as they were. */
+    @Test fun theUpdateDoesNotCloseHisBooks() {
+        open(); val was = runBlocking { app.library.dao.pages(1) }; runBlocking { app.prefs { it.copy(ver = 5) } }; app.back(); until("updated") { it.prefs.ver == 6 }; Thread.sleep(1500); assertEquals(Book.TEXT, book(1).text); assertEquals(was, runBlocking { app.library.dao.pages(1) }); tap("read_now"); see("page_label")
+    }
     /** A book he has finished says so, and nothing on its page says that he stopped in the middle. */
     @Test fun finishedMeansFinished() {
         open(); tap("now_ضوء على الرف"); see("book_page"); tapDown("set_${Book.DONE}"); until("done") { it.library.book(1)!!.state == Book.DONE }; rule.onNodeWithTag("book_where").assertTextEquals("قريته كامل"); listOf("book_stop", "book_nail", "read_last").forEach { assertTrue(it, rule.onAllNodesWithTag(it, true).fetchSemanticsNodes().isEmpty()) }

@@ -19,8 +19,8 @@ suspend fun App.settle() {
     if (p.medals == null) { val all = allNow(); prefs { it.copy(medals = earned(all).toSet()) } }
     // the stations of habits came later: those he had already reached are his without a word
     if (prefsNow().ver == 4) { val all = allNow(); prefs { it.copy(ver = 5, medals = it.medals.orEmpty() + earned(all).filter { k -> k.startsWith("habit:") }) } }
-    // the words of typeset books are read more truly now: they are taken out of their files once more, and his marks find their places again
-    if (prefsNow().ver == 5) { dao.bookList().filter { it.hasText }.forEach { b -> library.updateBook(b.id) { it.copy(text = Book.NOT_LOOKED) } }; prefs { it.copy(ver = 6) }; takeTexts() }
+    // the words of typeset books are read more truly now: they are taken out of their files once more, and his marks find their places again. Until then he reads the ones he has
+    if (prefsNow().ver == 5) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 6) }; takeTexts() }
 }
 private const val OLD_START = 15 * 60
 

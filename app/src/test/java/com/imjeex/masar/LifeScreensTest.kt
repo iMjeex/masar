@@ -62,7 +62,7 @@ class LifeScreensTest {
     private fun setClock(h: Int, m: Int) { see("time_ok"); typeClock(h, m); tap("time_ok") }
     /** The hour is typed on the left, the minutes on the right. */
     private fun typeClock(h: Int, m: Int) {
-        val f = rule.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        val f = rule.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()) and hasTestTag("event_title").not())
         fun at(right: Boolean): Int { val l = f.fetchSemanticsNodes().map { it.boundsInRoot.left }; return l.indexOf(if (right) l.max() else l.min()) }
         f[at(false)].performTextReplacement("$h"); rule.waitForIdle(); f[at(true)].performTextReplacement("%02d".format(m)); rule.waitForIdle()
     }
