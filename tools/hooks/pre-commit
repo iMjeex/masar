@@ -1,0 +1,14 @@
+#!/bin/bash
+# Quick look before every commit: no key or secret goes up, no broken Kotlin or JSON.
+files=$(git diff --cached --name-only --diff-filter=ACMR); [ -z "$files" ] && exit 0
+bad=$(echo "$files" | grep -iE '\.(p12|pfx|jks|keystore|pem|key)$|(^|/)(pass(word)?\.txt|\.env|local\.properties|google-services\.json)$')
+[ -n "$bad" ] && { echo "STOP, this must never go to a public repository: $bad"; exit 1; }
+git diff --cached -U0 | grep -E '^\+' | grep -qE 'BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{30,}' && { echo "STOP: a key or token is in the change"; exit 1; }
+for f in $(echo "$files" | grep '\.json$'); do git show ":$f" | python3 -m json.tool > /dev/null || { echo "broken JSON: $f"; exit 1; }; done
+kc=${KOTLINC:-/tmp/kc/kotlinc/bin/kotlinc}; kt=$(echo "$files" | grep '\.kt$')
+if [ -n "$kt" ] && [ -x "$kc" ]; then
+  # without the Android libraries only the grammar can be judged; the build on GitHub does the rest
+  out=$(env -u JAVA_TOOL_OPTIONS timeout 100 "$kc" -nowarn -d "$(mktemp -d)" $kt 2>&1 | grep -E "error: (syntax error|expecting|unexpected|unclosed|unresolved label)" | head -10)
+  [ -n "$out" ] && { echo "$out"; exit 1; }
+fi
+exit 0
