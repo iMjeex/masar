@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.imjeex.masar.*
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Days
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -44,7 +45,8 @@ fun DiaryPage(all: All, m: Moment, app: App, back: () -> Unit) {
     val month = YearMonth.of(ym / 12, ym % 12 + 1); val first = month.atDay(1).toEpochDay(); val now = LocalDate.ofEpochDay(m.today).let { it.year * 12 + it.monthValue - 1 }
     // another month shows a day of its own
     fun turn(by: Int) { ym += by; val f = YearMonth.of(ym / 12, ym % 12 + 1); day = minOf(f.atEndOfMonth().toEpochDay(), m.today) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("diary"), Arrangement.spacedBy(GAP)) {
+    val scroll = rememberScrollState(); val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("diary"), Arrangement.spacedBy(GAP)) {
         PageTitle("اليوميات", null, back)
         Card(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -66,6 +68,7 @@ fun DiaryPage(all: All, m: Moment, app: App, back: () -> Unit) {
             } }
             val moods = all.moods.filter { it.day in first until first + month.lengthOfMonth() }
             if (moods.isNotEmpty()) Text("أغلب مزاجك ${moods.groupBy { it.level }.maxBy { it.value.size }.key.let { "«${moodNames[it - 1]}»" }}، سجّلته ${days(moods.size)}", Modifier.padding(top = 10.dp).testTag("month_mood"), style = t.bodyMedium, color = c.onSurfaceVariant)
+            TextButton({ scope.launch { scroll.animateScrollTo(scroll.maxValue) } }, Modifier.offset(x = (-12).dp).lowFoot().testTag("to_good")) { Text("وش يجي مع أيامك الزينة؟", style = t.titleSmall, color = c.tertiary) }
             val sum = remember(all, first, m.today) { report(all, first, m.today) }; var open by remember(first) { mutableStateOf(false) }
             if (sum != null) { QuietButton("ملخص ${Days.month(first)}", Modifier.fillMaxWidth().padding(top = 12.dp).testTag("month_open"), Icons.ChartColumn) { open = true }; if (open) MonthSheet(sum, all) { open = false } }
         }
