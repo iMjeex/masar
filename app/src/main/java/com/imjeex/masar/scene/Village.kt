@@ -214,8 +214,8 @@ class Village(private val art: Art) {
     }
     /** [x], [y]: where the feet are. */
     private fun stand(c: Canvas, b: Bitmap, x: Float, y: Float, l: Light, turn: Float = 0f, tall: Float = 1f) {
-        halo.colorFilter = tints.getOrPut(0xFF14220C.toInt()) { PorterDuffColorFilter(0xFF14220C.toInt(), PorterDuff.Mode.SRC_IN) }; halo.alpha = 80; r.set(x - b.width * .2f, y - 5f, x + b.width * .2f, y + 5f); c.drawBitmap(art.spot, null, r, halo)
-        birdLight(l); m.setTranslate(-b.width / 2f, -b.height.toFloat()); m.postScale(.5f, .5f * tall); if (turn != 0f) m.postRotate(turn); m.postTranslate(x, y); c.drawBitmap(b, m, sprite); sprite.colorFilter = null
+        halo.colorFilter = tints.getOrPut(0xFF14220C.toInt()) { PorterDuffColorFilter(0xFF14220C.toInt(), PorterDuff.Mode.SRC_IN) }; halo.alpha = 80; r.set(x - b.width * .25f, y - 6f, x + b.width * .25f, y + 6f); c.drawBitmap(art.spot, null, r, halo)
+        birdLight(l); m.setTranslate(-b.width / 2f, -b.height.toFloat()); m.postScale(.62f, .62f * tall); if (turn != 0f) m.postRotate(turn); m.postTranslate(x, y); c.drawBitmap(b, m, sprite); sprite.colorFilter = null
     }
     private fun cats(c: Canvas, t: Float, l: Light) {
         fun cat(i: Int, x: Float, y: Float, dir: Int, turn: Float = 0f, tall: Float = 1f) = stand(c, (if (dir < 0) art.catsLeft else art.cats)[i], x, y, l, turn, tall)
@@ -242,7 +242,7 @@ class Village(private val art: Art) {
         }
         walker(1028f, 770f, 0f); walker(1096f, 796f, 4.3f); walker(232f, 838f, 8.1f)
         // a fourth comes down among them, stays, and goes
-        fun fly(x: Float, y: Float, left: Boolean) { val pose = intArrayOf(3, 4, 5, 4)[(t * 11f).toInt() % 4]; birdLight(l); put(c, (if (left) art.dovesLeft else art.doves)[pose], x, y, .5f, 1f); sprite.colorFilter = null }
+        fun fly(x: Float, y: Float, left: Boolean) { val pose = intArrayOf(3, 4, 5, 4)[(t * 11f).toInt() % 4]; birdLight(l); put(c, (if (left) art.dovesLeft else art.doves)[pose], x, y, .62f, 1f); sprite.colorFilter = null }
         fun mix(a: Float, b: Float, k: Float) = a + (b - a) * k
         when {
             u in 9f..12.5f -> { val k = (u - 9f) / 3.5f; val e = 1 - (1 - k) * (1 - k); fly(mix(1340f, 985f, e), mix(420f, 736f, e) - 90f * sin(PI.toFloat() * e), true) }
