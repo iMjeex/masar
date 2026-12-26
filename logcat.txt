@@ -1,0 +1,23 @@
+--------- beginning of main
+12-26 05:40:06.883  4152  4455 I TestRunner: run started: 5 tests
+12-26 05:40:06.884  4152  4455 I TestRunner: started: a_firstDay(com.imjeex.masar.PhoneTest)
+12-26 05:41:10.703  4152  4455 I TestRunner: finished: a_firstDay(com.imjeex.masar.PhoneTest)
+12-26 05:41:12.484  4152  4455 I TestRunner: started: aa_theKeyboardDoesNotHideTheLine(com.imjeex.masar.PhoneTest)
+12-26 05:41:37.977  4152  4455 I TestRunner: finished: aa_theKeyboardDoesNotHideTheLine(com.imjeex.masar.PhoneTest)
+12-26 05:41:39.554  4152  4455 I TestRunner: started: b_sessionEndsWhileAway(com.imjeex.masar.PhoneTest)
+12-26 05:43:04.866  4152  4455 I TestRunner: finished: b_sessionEndsWhileAway(com.imjeex.masar.PhoneTest)
+12-26 05:43:05.921  4152  4455 I TestRunner: started: c_money(com.imjeex.masar.PhoneTest)
+12-26 05:43:28.686  4152  4455 I TestRunner: finished: c_money(com.imjeex.masar.PhoneTest)
+12-26 05:43:29.998  4152  4455 I TestRunner: started: d_week(com.imjeex.masar.PhoneTest)
+12-26 05:45:29.523  4152  4455 I TestRunner: finished: d_week(com.imjeex.masar.PhoneTest)
+12-26 05:45:31.146  4152  4455 I TestRunner: run finished: 5 tests, 0 failed, 0 ignored
+12-26 05:45:33.652  6520  6539 I TestRunner: run started: 4 tests
+12-26 05:45:33.652  6520  6539 I TestRunner: started: a_aBookFromAFile(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:46:36.255  6520  6539 I TestRunner: finished: a_aBookFromAFile(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:46:36.257  6520  6539 I TestRunner: started: b_aBookOfPictures(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:47:03.850  6520  6539 I TestRunner: finished: b_aBookOfPictures(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:47:03.851  6520  6539 I TestRunner: started: c_theVoice(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:47:35.427  6520  6539 I TestRunner: finished: c_theVoice(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:47:35.429  6520  6539 I TestRunner: started: d_onThePageItself(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:48:06.162  6520  6539 I TestRunner: finished: d_onThePageItself(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:48:06.192  6520  6539 I TestRunner: run finished: 4 tests, 0 failed, 0 ignored
