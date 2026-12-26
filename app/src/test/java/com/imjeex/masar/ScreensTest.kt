@@ -60,7 +60,7 @@ class ScreensTest {
         type("w_name", "مجيد"); tap("w_next"); see("w_wake"); shot("02_times"); tap("w_wake"); see("time_ok"); shot("03_clock"); tap("time_ok")
         tap("w_next"); tap("w_habit_قراءة"); tap("w_habit_مشي"); shot("04_habits"); tapDown("w_own"); type("w_own", "وتر"); tap("w_next")
         tap("w_field_إكسل"); shot("05_learn"); tap("w_next"); type("w_salary", "٧٬٥٠٠"); shot("06_money"); tap("w_next")
-        see("today"); until("saved") { it.prefs == Prefs(true, "مجيد", 420, 0, 25, emptyList(), 7500, 0, ver = 6, medals = emptySet()) && it.learning.map { x -> x.name } == listOf("إكسل") && it.habits.map { h -> h.name } == listOf("قراءة", "مشي", "وتر") }
+        see("today"); until("saved") { it.prefs == Prefs(true, "مجيد", 420, 0, 25, emptyList(), 7500, 0, ver = 7, medals = emptySet()) && it.learning.map { x -> x.name } == listOf("إكسل") && it.habits.map { h -> h.name } == listOf("قراءة", "مشي", "وتر") }
         shot("07_first_day")
     }
 

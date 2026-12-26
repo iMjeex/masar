@@ -83,8 +83,8 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
                 // reading it once more: the way back to where that has come
                 if (over && b.page in 2 until b.pages && all.life.readings.any { it.book == id && it.day > b.doneDay }) TextButton({ nav.open(b) }, Modifier.fillMaxWidth().testTag("read_again_on")) { Text("أو كمّل قراءتك الجديدة، صفحة ${b.page}", style = t.titleSmall, color = c.secondary) }
                 if (b.text == Book.TAKING || b.text == Book.NOT_LOOKED) Text("أطلّع نص الكتاب من ملفه، ثواني ويجهز للتظليل وتكبير الخط.", Modifier.padding(top = 10.dp), style = t.bodySmall, color = c.onSurfaceVariant)
-                if (b.text == Book.PICTURES) Text("هالكتاب صفحاته صور، فتقراه مثل ما هو، ومعه المسمار ولون الصفحة. الصوت والتظليل وحجم الخط تحتاج كتاب نصّي.", Modifier.padding(top = 10.dp).testTag("pictures"), style = t.bodySmall, color = c.onSurfaceVariant)
-                if (b.text == Book.PICTURES && remember(b.id) { app.library.gaveUp(id).exists() }) TextButton({ app.shelve { tryAgain(id) }.invokeOnCompletion { app.takeTexts() } }, Modifier.testTag("text_again")) { Text("جرّب تطلّع نصه مرة ثانية", style = t.titleSmall, color = c.secondary) }
+                if (b.text == Book.PICTURES) Text((if (remember(b.id, b.text) { app.library.gaveUp(id).exists() }) "ما قدرت أقرا نص الملف، فتقرا صفحاته مثل ما هي" else "ما لقيت نص في ملف الكتاب، فتقرا صفحاته مثل ما هي") + "، ومعها المسمار ولون الصفحة. الصوت والتظليل وحجم الخط تحتاج كتاب نصّي.", Modifier.padding(top = 10.dp).testTag("pictures"), style = t.bodySmall, color = c.onSurfaceVariant)
+                if (b.text == Book.PICTURES) TextButton({ app.shelve { tryAgain(id) }.invokeOnCompletion { app.takeTexts() } }, Modifier.testTag("text_again")) { Text("كتابك نصّي؟ افحصه مرة ثانية", style = t.titleSmall, color = c.secondary) }
             }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) { stateNames.forEach { (k, name) -> Chip(name, b.state == k, Modifier.testTag("set_$k")) { app.shelve { setState(id, k, m.today) } } } }
             val nail = b.nail
