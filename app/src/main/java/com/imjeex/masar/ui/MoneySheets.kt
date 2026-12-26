@@ -79,10 +79,11 @@ fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
         QuietButton("مصدر دخل إضافي", Modifier.fillMaxWidth().testTag("extra_add"), Icons.Plus) { sums.add(""); names.add("") }
         if (sums.any { amount(it) > 0 }) Text("المجموع ${money(amount(salary) + sums.sumOf { amount(it) })} ريال", Modifier.testTag("month_sum"), style = t.titleMedium)
         fun begin() { if (!saved) { saved = true; val extra = sums.indices.map { amount(sums[it]) to names[it].trim() }.filter { it.first > 0 }; if (trying) app.beginReal(amount(salary), extra, next) else app.startMonth(amount(salary), extra, next, first && trial); onDone() } }
-        MainButton("ابدأ الشهر", Modifier.fillMaxWidth().testTag("month_start"), enabled = amount(salary) > 0) { if (trying || early) ask = true else begin() }
+        MainButton("ابدأ الشهر", Modifier.fillMaxWidth().testTag("month_start"), enabled = amount(salary) > 0) { if (open != null) ask = true else begin() }
         if (ask && open != null) {
             if (trying) { val n = all.money.tried(open, calendar, all.prefs.dayStart).size; Ask("تبدأ الحساب الحقيقي؟", (if (n == 0) "ما فيه مصاريف تجربة تنمسح." else "ينمسح اللي جربته: ${spendsCount(n)}.") + " وفواتيرك وديونك وأهدافك تبقى.", "ابدأ", { ask = false }, loses = n > 0) { begin() } }
-            else Ask("نزل بدري؟", "موعد راتبك ${Days.dayDate(open.nextPay)}، باقي عليه ${days((open.nextPay - calendar).toInt())}. لو ما نزل للحين، لا تسجّله.", "إيه، نزل", { ask = false }, "لا، ما نزل", loses = false) { begin() }
+            // one press too many would close his month: nothing is counted until he says so
+            else Ask("متأكد نزل الراتب؟", "يبدأ شهر جديد من الحين براتب ${money(amount(salary))} ريال، وراتبك الجاي ${Days.dayDate(next)}.", "إيه، ابدأ", { ask = false }, loses = false) { begin() }
         }
     }
 }
