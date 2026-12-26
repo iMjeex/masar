@@ -279,10 +279,13 @@ fun Places(b: Money, now: Pair<Long, Long>?, onPick: (Pair<Long, Long>) -> Unit)
 @Composable
 fun Round(icon: String, color: Int, size: Int = 40, pale: Boolean = false) = Box(Modifier.size(size.dp).alpha(if (pale) .55f else 1f).clip(CircleShape).background(moneyColor(color).copy(alpha = if (dark) .26f else .17f)), Alignment.Center) { Icon(moneyIcon(icon), null, Modifier.size((size / 2).dp), tint = moneyInk(color)) }
 
+/** The colour of the day's limit: green with nothing spent, amber at the half, red once it is reached, and every shade between. */
+fun heat(share: Float, green: Color, amber: Color, red: Color): Color { val s = share.coerceIn(0f, 1f); return if (s < .5f) lerp(green, amber, s * 2) else lerp(amber, red, s * 2 - 1) }
+
 @Composable
 private fun DailyCard(d: Money.Daily, modifier: Modifier) = Card(modifier.testTag("daily"), pad = 14) {
-    // calm, half gone, nearly gone, over; in words as well as in colour
-    val step = when { d.share < .5f -> 0; d.share < .75f -> 1; d.share < 1f -> 2; else -> 3 }; val color by animateColorAsState(when (step) { 0 -> c.tertiary; 1 -> moneyColor(4); 2 -> moneyColor(0); else -> c.error }, label = "daily")
+    // in words as well as in colour
+    val step = when { d.share < .5f -> 0; d.share < .75f -> 1; d.share < 1f -> 2; else -> 3 }; val color by animateColorAsState(heat(d.share, c.tertiary, moneyColor(4), if (dark) Color(0xFFE8614C) else c.error), label = "daily")
     Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(money(d.left), Modifier.testTag("daily_left"), style = number, color = if (d.left < 0) c.error else c.secondary, maxLines = 1)
     Bar(d.share, Modifier.padding(vertical = 6.dp), color)
     Text(when { d.limit <= 0 -> "ما بقي شي مفتوح للصرف"; d.spent <= 0 -> "حدك ${money(d.limit)}، وما صرفت شي"; step == 0 -> "من ${money(d.limit)}، ماشي تمام"; step == 1 -> "من ${money(d.limit)}، راح نصه"; step == 2 -> "من ${money(d.limit)}، قربت توصله"; d.share == 1f -> "وصلت حدك ${money(d.limit)}"; else -> "عدّيت ${money(d.limit)}، وبكرة نوزّع الباقي" }, style = t.bodySmall, color = c.onSurfaceVariant)

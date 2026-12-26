@@ -100,12 +100,19 @@ class MoneyScreensTest {
         fun lists(m: Money) = m.plans == was.plans && m.everyCategory == was.everyCategory && m.everyItem == was.everyItem && m.duesOf(m.month!!).let { l -> l.none { it.paid || it.late } && l.filter { it.kind == Due.BILL }.map { it.name }.sorted() == listOf("إيجار", "تمارا", "فاتورة زين") && l.any { it.kind == Due.DEBT } && l.any { it.kind == Due.GOAL } }
         until("numbers gone, lists stay") { m -> m.months.size == 1 && m.month!!.salary == 0L && m.spends.isEmpty() && m.incomes.isEmpty() && lists(m) && m.plans.all { m.reached(it) == it.start } }
         tap("tab_MONEY"); see("money"); see("go_bills"); see("go_goals"); see("go_debts"); shot("w1_after"); aside(); tapDown("go_bills"); see("bills"); shot("w2_bills"); tap("money_back")
-        now = ms("2027-01-27T17:00:00"); runBlocking { app.prefs { it } }; see("money"); tapDown("salary_late"); see("salary_sheet"); type("salary_amount", "7500"); tapDown("month_start"); see("yes"); shot("w3_begin"); tap("yes")
+        now = ms("2027-01-27T17:00:00"); scene.recreate(); tap("tab_MONEY"); see("money"); tapDown("salary_late"); see("salary_sheet"); type("salary_amount", "7500"); tapDown("month_start"); see("yes"); shot("w3_begin"); tap("yes")
         until("counts from the salary") { m -> m.months.size == 1 && m.month!!.salary == 7_500_00L && m.carried(m.month!!) == 0L && m.month!!.nextPay == java.time.LocalDate.of(2027, 2, 27).toEpochDay() && lists(m) }
     }
     /** As the version before left it: no month at all. A first month brings every page back. */
     @Test fun emptiedByTheVersionBefore() {
         runBlocking { app.dao.putCategories(Money.starterCategories()) }; open("2026-12-26T05:00:00"); see("money_start"); type("salary_amount", "900"); tapDown("trial_on"); tapDown("month_start"); see("money"); see("go_bills"); see("go_goals"); see("go_debts")
+    }
+    @Test fun theDayWarmsAndTheNextIsGreen() {
+        runBlocking { app.dao.putCategories(Money.starterCategories()); app.dao.putMonths(listOf(Month(1, ms("2026-12-27T16:00:00"), 3_000_00, java.time.LocalDate.of(2027, 1, 27).toEpochDay()))) }
+        open("2026-12-28T16:00:00", 2); val food = runBlocking { app.dao.categoryList().first().id }; val limit = runBlocking { app.moneyNow() }.let { it.daily(it.month!!, java.time.LocalDate.of(2026, 12, 28).toEpochDay(), 900, 0).limit }
+        listOf(.2, .5, .8, 1.0, 1.4).forEachIndexed { i, s -> runBlocking { app.dao.wipeSpends(); app.dao.putSpends(listOf(Spend(1, 1, food, 0, (limit * s).toLong(), now))) }; until("spent") { it.spends.singleOrNull()?.amount == (limit * s).toLong() }; rule.onNodeWithTag("daily").performScrollTo(); rule.waitForIdle(); shot("d$i") }
+        assertTrue(rule.onNodeWithTag("daily_left", true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("").contains(Regex("[-−]")))
+        now = ms("2026-12-29T16:00:00"); scene.recreate(); tap("tab_MONEY"); see("daily"); rule.onNodeWithTag("daily").performScrollTo(); rule.waitForIdle(); shot("d9")
     }
     @Test fun billsGoalsDebts() {
         open("2026-12-27T16:30:00"); tapDown("month_start"); see("money"); until("next month's salary") { it.month?.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() }
