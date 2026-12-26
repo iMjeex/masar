@@ -131,7 +131,7 @@ fun SpendsPage(b: Money, mo: Month, m: Moment, dayStart: Int, app: App, back: ()
                         .semantics { contentDescription = "رتّب ${x.name}"; customActions = listOf(CustomAccessibilityAction("انقلها لفوق") { move(x.id, -1); true }, CustomAccessibilityAction("انقلها لتحت") { move(x.id, 1); true }) }.testTag("drag_${x.name}"), Alignment.Center) { Icon(Icons.GripVertical, null, Modifier.size(20.dp), tint = c.outline) }
                     Row(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { if (items.isEmpty()) open(MoneySheet.Put(x.id, 0)) else opened = if (isOpen) 0 else x.id }.padding(4.dp).testTag("open_${x.name}"), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Round(x.icon, x.color)
-                        Column(Modifier.weight(1f)) { Text(x.name, style = t.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); val n = mine.count { it.amount > 0 }; Text(when { n > 0 -> times(n) + if (items.isNotEmpty()) "، ${itemsCount(items.size)}" else ""; items.isNotEmpty() -> itemsCount(items.size); else -> "ما صرفت عليه" }, style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Column(Modifier.weight(1f)) { Text(x.name, style = t.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis); val n = mine.count { it.amount > 0 }; Text(when { mine.sumOf { it.amount } < 0 -> "رجع لك أكثر من اللي صرفت"; n > 0 -> times(n) + if (items.isNotEmpty()) "، ${itemsCount(items.size)}" else ""; items.isNotEmpty() -> itemsCount(items.size); else -> "ما صرفت عليه" }, style = t.bodySmall, color = c.onSurfaceVariant) }
                         Text(money(mine.sumOf { it.amount }), style = t.titleMedium)
                     }
                     IconButton({ open(MoneySheet.Put(x.id, 0)) }, Modifier.testTag("plus_${x.name}")) { Icon(Icons.Plus, "سجّل على ${x.name}", Modifier.size(22.dp), tint = c.tertiary) }
@@ -140,7 +140,7 @@ fun SpendsPage(b: Money, mo: Month, m: Moment, dayStart: Int, app: App, back: ()
                 if (isOpen) items.forEach { i ->
                     val s = mine.filter { it.item == i.id }; val sum = s.sumOf { it.amount }; val whole = mine.sumOf { it.amount }
                     Row(Modifier.fillMaxWidth().padding(start = 94.dp).heightIn(min = 54.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Button) { open(MoneySheet.Put(x.id, i.id)) }.testTag("item_${i.name}"), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { Text(i.name, style = t.bodyLarge); Text(if (s.none { it.amount > 0 }) "ما صرفت عليه" else times(s.count { it.amount > 0 }) + "، ${if (s.count { it.amount > 0 } > 1) "آخرها " else ""}${ago(s.maxOf { it.at }, m.today, dayStart)}" + if (whole > 0 && sum > 0) "، ${percent(sum, whole)}" else "", style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Column(Modifier.weight(1f)) { Text(i.name, style = t.bodyLarge); Text(if (sum < 0) "رجع لك أكثر من اللي صرفت" else if (s.none { it.amount > 0 }) "ما صرفت عليه" else times(s.count { it.amount > 0 }) + "، ${if (s.count { it.amount > 0 } > 1) "آخرها " else ""}${ago(s.maxOf { it.at }, m.today, dayStart)}" + if (whole > 0 && sum > 0) "، ${percent(sum, whole)}" else "", style = t.bodySmall, color = c.onSurfaceVariant) }
                         Text(money(sum), Modifier.padding(horizontal = 8.dp), style = t.titleSmall); Icon(Icons.Plus, null, Modifier.padding(end = 62.dp).size(20.dp), tint = c.tertiary)
                     }
                 }
