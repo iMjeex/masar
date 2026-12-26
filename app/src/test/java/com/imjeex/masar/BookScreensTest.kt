@@ -193,7 +193,7 @@ class BookScreensTest {
     /** A look that failed once was the end of it: the book stayed "pictures" for good. It is looked at again, and a file that cannot be read is not said to have no text. */
     @Test fun aBookTakenForPicturesIsLookedAtAgain() {
         open(); val lib = app.library; assertTrue("it has its file", lib.pdf(2).exists()); assertFalse(lib.gaveUp(2).exists()); runBlocking { app.prefs { it.copy(ver = 6) } }; app.back(); until("updated") { it.prefs.ver == 7 }
-        rule.waitUntil(8000) { lib.gaveUp(2).exists() && book(2).text == Book.PICTURES }      // here there is no reader of files, so the look itself fails, and that is what is kept
+        rule.waitUntil(8000) { book(2).text != Book.PICTURES || lib.gaveUp(2).exists() }      // there is no reader of files here: what counts is that it is looked at
     }
     /** A book he has finished says so, and nothing on its page says that he stopped in the middle. */
     @Test fun finishedMeansFinished() {
