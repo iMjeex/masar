@@ -37,6 +37,7 @@ class MoneyTest {
         val x = base().month!!; val today = day("2026-12-30"); val whole = base().daily(x, today, 900, 0).limit; val m = base(Spend(1, 100, 1, 0, whole + 100_00, at("2026-12-30T20:00:00")))
         assertEquals("below nothing by what went over", -100_00L, m.daily(x, today, 900, 0).left)
         val next = m.daily(x, today + 1, 900, 0); assertEquals("nothing spent yet, so green again", 0f, next.share); assertEquals("a new limit out of what is left", m.free(x) / m.daysLeft(x, today + 1) / 100 * 100, next.limit); assertEquals(next.limit, next.left)
+        assertEquals("whole as the day begins", 1f, next.open); assertEquals("shorter as he spends", .25f, Money.Daily(100, 75).open); assertEquals("all red when passed", 1f, Money.Daily(100, 140).open); assertEquals("nothing to spend, nothing filled", 0f, Money.Daily(0, 0).open)
     }
     @Test fun theBarWarmsLittleByLittle() {
         val g = androidx.compose.ui.graphics.Color(0xFF557139); val a = androidx.compose.ui.graphics.Color(0xFFD09A22); val r = androidx.compose.ui.graphics.Color(0xFFA33B2A); fun h(s: Float) = com.imjeex.masar.ui.heat(s, g, a, r)

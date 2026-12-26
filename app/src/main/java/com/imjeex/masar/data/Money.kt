@@ -95,7 +95,9 @@ data class Money(
     fun daysLeft(m: Month, today: Long): Int = (m.nextPay - today).toInt().coerceAtLeast(1)
 
     /** The day's limit: what was free as the day began, over the days left. It stays still while he spends. A [budget] of his own can only make it smaller. */
-    data class Daily(val limit: Long, val spent: Long) { val left get() = limit - spent; val share get() = if (limit <= 0) (if (spent > 0) 1f else 0f) else spent.toFloat() / limit }
+    data class Daily(val limit: Long, val spent: Long) { val left get() = limit - spent; val share get() = if (limit <= 0) (if (spent > 0) 1f else 0f) else spent.toFloat() / limit
+        /** How much of the bar is filled. */
+        val open get() = if (share >= 1f) 1f else if (limit <= 0) 0f else 1f - share }
     fun daily(m: Month, today: Long, dayStart: Int, budget: Long): Daily {
         val now = spendsOf(m).filter { Days.of(it.at, dayStart) == today }.sumOf { it.amount }.coerceAtLeast(0)     // what comes back is for all the days left, not for today
         val morning = (if (budget > 0) minOf(free(m), budget - spent(m)) else free(m)) + now

@@ -287,7 +287,8 @@ private fun DailyCard(d: Money.Daily, modifier: Modifier) = Card(modifier.testTa
     // in words as well as in colour
     val step = when { d.share < .5f -> 0; d.share < .75f -> 1; d.share < 1f -> 2; else -> 3 }; val color by animateColorAsState(heat(d.share, c.tertiary, moneyColor(4), if (dark) Color(0xFFE8614C) else c.error), label = "daily")
     Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(money(d.left), Modifier.testTag("daily_left"), style = number, color = if (d.left < 0) c.error else c.secondary, maxLines = 1)
-    Bar(d.share, Modifier.padding(vertical = 6.dp), color)
+    // what is left of the day: whole and green as it begins, shorter and warmer as he spends, all red once it is gone
+    Bar(d.open, Modifier.padding(vertical = 6.dp).testTag("daily_bar"), color)
     Text(when { d.limit <= 0 -> "ما بقي شي مفتوح للصرف"; d.spent <= 0 -> "حدك ${money(d.limit)}، وما صرفت شي"; step == 0 -> "من ${money(d.limit)}، ماشي تمام"; step == 1 -> "من ${money(d.limit)}، راح نصه"; step == 2 -> "من ${money(d.limit)}، قربت توصله"; d.share == 1f -> "وصلت حدك ${money(d.limit)}"; else -> "عدّيت ${money(d.limit)}، وبكرة نوزّع الباقي" }, style = t.bodySmall, color = c.onSurfaceVariant)
 }
 
