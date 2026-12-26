@@ -41,7 +41,7 @@ fun HabitsScreen(all: All, m: Moment, app: App, back: () -> Unit, say: (String, 
                 }
                 val on = all.isDone(h, m.today)
                 Row(Modifier.fillMaxWidth().padding(8.dp).heightIn(min = 52.dp).clip(MaterialTheme.shapes.medium).background(if (on) c.tertiaryContainer else c.surfaceContainerHigh).toggleable(on, role = Role.Checkbox) { if (it) feel.performHapticFeedback(HapticFeedbackType.Confirm); app.toggle(h, m.today) }.padding(horizontal = 14.dp).testTag("done_${h.id}").semantics { contentDescription = h.name }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Tick(on); Text(if (on) "سويتها اليوم" else "سويتها اليوم؟ اضغط هنا", style = t.titleSmall, color = if (on) c.onTertiaryContainer else c.onSurface)
+                    Tick(on); Text(if (on) "سويتها اليوم" else "اضغط هنا لما تسويها", style = t.titleSmall, color = if (on) c.onTertiaryContainer else c.onSurface)
                 }
             }
         }
@@ -57,7 +57,7 @@ fun HabitsScreen(all: All, m: Moment, app: App, back: () -> Unit, say: (String, 
 private fun HabitSheet(h: Habit?, all: All, onDismiss: () -> Unit, onRemove: (Habit) -> Unit, onSave: (String, String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(h?.name.orEmpty()) }; var icon by rememberSaveable { mutableStateOf(h?.icon ?: "target") }; var saved by remember { mutableStateOf(false) }
     Sheet(onDismiss, "habit_sheet", if (h == null) "عادة جديدة" else "عدّل العادة") {
-        Field(name, { n -> name = n.cut(40); if (icon == "target") suggestions.toMap()[name.trim()]?.let { icon = it } }, "وش العادة؟", "habit_name")
+        Field(name, { n -> name = n.cut(40); if (icon == "target") suggestions.toMap()[name.trim()]?.let { icon = it } }, "اسم العادة", "habit_name")
         if (h == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             suggestions.filter { s -> all.habits.none { it.name == s.first } }.take(6).forEach { (n, i) -> Chip(n, name == n, icon = habitIcon(i)) { name = n; icon = i } }
         }

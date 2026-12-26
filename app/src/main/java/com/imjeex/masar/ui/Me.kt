@@ -103,7 +103,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         val l = all.life; val today = Days.of(m.now, 0); val coming = l.on(today).count { !l.isDone(it, today) }; val aims = l.aims.filter { !it.hidden }
         Group("كل يوم")
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
-            Door("اليوميات", if (l.journalOn(m.today) != null) "كتبت اليوم" else "وش صار اليوم؟", R.drawable.thing_journal, "go_diary", Modifier.weight(1f)) { go("diary") }
+            Door("اليوميات", if (l.journalOn(m.today) != null) "كتبت اليوم" else "اكتب يومك", R.drawable.thing_journal, "go_diary", Modifier.weight(1f)) { go("diary") }
             Door("العادات", if (all.habits.isEmpty()) "أضف أول عادة" else "${all.doneOn(m.today)} من ${all.habits.size} اليوم", R.drawable.plant_daisy, "go_habits", Modifier.weight(1f)) { go("habits") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
@@ -129,15 +129,14 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             SettingRow(Icons.Clock, "شكل الساعة", null, if (p.h24) "24 ساعة" else "12 ساعة", Modifier.testTag("set_clock")) { open = "clock" }
             SettingRow(Icons.Flame, "مدة جلسة التعلّم", null, length(p.sessionMinutes), Modifier.testTag("set_learn")) { open = "learn" }
             SettingRow(Icons.Moon, "ساعات الهدوء", "ما يرن فيها إلا اللي تختاره", if (p.quiet) "${Days.clock(p.quietFrom)} إلى ${Days.clock(p.quietTo)}" else "مقفلة", Modifier.testTag("set_quiet")) { open = "quiet" }
-            SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) + "، يوم ${p.payday}" else if (p.budget > 0) "الميزانية ${riyals(p.budget)}" else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
             SettingRow(Icons.House, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
         }
-        if (all.money.months.isNotEmpty()) Card(Modifier.fillMaxWidth()) {
+        if (all.money.months.any { it.salary > 0 } || all.money.spends.isNotEmpty()) Card(Modifier.fillMaxWidth()) {
             var sure by remember { mutableStateOf(false) }
             CardTitle("تصفير الميزانية"); Text("يمسح الأرقام المسجلة: الرواتب والمصاريف وكل دفعة سجلتها. وتبقى قوائمك مثل ما جهزتها: الفواتير والديون والادخار والتصنيفات.", style = t.bodyMedium, color = c.onSurfaceVariant)
             QuietButton("صفّر الميزانية", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("money_wipe")) { sure = true }
-            if (sure) Ask("تمسح أرقام الميزانية؟", "تنمسح الرواتب والمصاريف والدفعات، وتبقى قوائم الفواتير والديون والادخار. الممسوح ما يرجع إلا من نسخة احتياطية. لو تبغى ترجع لها بعدين، احفظ نسخة أول.", "إيه، امسح", { sure = false }) { app.wipeMoney(); say("تصفّرت الأرقام، وقوائمك باقية", null) {} }
+            if (sure) Ask("مسح أرقام الميزانية", "تنمسح الرواتب والمصاريف والدفعات، وتبقى قوائم الفواتير والديون والادخار. الممسوح ما يرجع إلا من نسخة احتياطية. لو تبغى ترجع لها بعدين، احفظ نسخة أول.", "إيه، امسح", { sure = false }) { app.wipeMoney(); say("تصفّرت الأرقام، وقوائمك باقية", null) {} }
         }
         Card(Modifier.fillMaxWidth()) {
             CardTitle("النسخة الاحتياطية"); Text("بياناتك على جوالك بس. احفظ نسخة في مكان ثاني عشان ما تضيع لو تغيّر الجوال. ملفات الكتب نفسها ما تدخل في النسخة، بس تظليلاتك ومكانك فيها.", style = t.bodyMedium, color = c.onSurfaceVariant)
@@ -149,7 +148,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
     }
     val close = { open = "" }
     when (open) {
-        "name" -> Sheet(close, "name_sheet", "اسمك") { var n by rememberSaveable { mutableStateOf(p.name) }; Field(n, { n = it.cut(24) }, "وش نناديك؟", "name_field"); MainButton("احفظ", Modifier.fillMaxWidth().testTag("name_save")) { set { it.copy(name = n.trim()) }; close() } }
+        "name" -> Sheet(close, "name_sheet", "اسمك") { var n by rememberSaveable { mutableStateOf(p.name) }; Field(n, { n = it.cut(24) }, "الاسم", "name_field"); MainButton("احفظ", Modifier.fillMaxWidth().testTag("name_save")) { set { it.copy(name = n.trim()) }; close() } }
         "clock" -> Sheet(close, "clock_sheet", "شكل الساعة") { Text("يمشي على كل الأوقات في التطبيق.", style = t.bodyMedium, color = c.onSurfaceVariant); ClockChoice(app) }
         "learn" -> Sheet(close, "learn_sheet", "مدة جلسة التعلّم") { Card(Modifier.fillMaxWidth()) { LearnGoals(p) { set(it) } }; Text("تطلع لك جاهزة مع كل جلسة، وتقدر تغيّرها وقتها. ومجالاتك وكورساتك تعدلها من شاشة التعلّم.", style = t.bodyMedium, color = c.onSurfaceVariant) }
         "quiet" -> Sheet(close, "quiet_sheet", "ساعات الهدوء") {
@@ -160,17 +159,9 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             if (p.quiet && all.life.events.any { it.minute >= 0 }) Unheard("الإشعارات مقفلة، فما راح يوصلك التذكير. اضغط وافتحها.")
             Text("مواعيدك ما ترن في هالوقت، ولما يخلص يجيك إشعار واحد باللي مرّ فيه. والموعد المهم تقدر تخليه يرن حتى في الهدوء، من صفحته. نهاية جلسة التعلّم ترن دايم، لأنك أنت اللي بديتها.", style = t.bodyMedium, color = c.onSurfaceVariant)
         }
-        "money" -> Sheet(close, "money_sheet", "الراتب والميزانية") {
-            var s by rememberSaveable { mutableStateOf(if (p.salary > 0) "${p.salary}" else "") }; var b by rememberSaveable { mutableStateOf(if (p.budget > 0) "${p.budget}" else "") }
-            Text("الراتب يتعبى لك جاهز لما ينزل. والميزانية تخلي حد اليوم ما يعدّيها.", style = t.bodyMedium, color = c.onSurfaceVariant)
-            Field(s, { s = digits(it) }, "راتبك الشهري بالريال", "salary", number = true); Field(b, { b = digits(it) }, "ميزانية مصاريفك بالشهر", "budget", number = true)
-            var day by rememberSaveable { mutableIntStateOf(p.payday) }; Stepper("يوم الراتب", day, "يوم $day", 1..31, 1, "payday") { day = it }
-            if (day != p.payday && all.money.month != null) Text("يمشي من راتبك الجاي. موعد هالشهر تغيّره من الميزانية، ثم «دخلك»، ثم «الراتب».", style = t.bodySmall, color = c.onSurfaceVariant)
-            MainButton("احفظ", Modifier.fillMaxWidth().testTag("money_save")) { set { it.copy(salary = s.toLongOrNull() ?: 0, budget = b.toLongOrNull() ?: 0, payday = day) }; close() }
-        }
         "look" -> Sheet(close, "look_sheet", "الألوان") { looks.forEachIndexed { i, l -> Chip(l, p.look == i, Modifier.fillMaxWidth().testTag("look_$i"), listOf(Icons.Sunrise, Icons.Sun, Icons.Moon)[i]) { set { it.copy(look = i) } } } }
     }
-    found?.let { b -> Ask("تسترجع هالنسخة؟", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}، ${b.courses.count { it.goneDay == 0L }.let { if (it == 0) "بدون كورسات" else if (it == 1) "كورس واحد" else if (it == 2) "كورسين" else if (it % 100 in 3..10) "$it كورسات" else "$it كورس" }}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها بيانات الميزانية، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + (if (b.life == Life() && all.life != Life()) " وما فيها أسبوعك وكتبك ويومياتك وأهدافك ونومك، فبتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
+    found?.let { b -> Ask("استرجاع النسخة", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}، ${b.courses.count { it.goneDay == 0L }.let { if (it == 0) "بدون كورسات" else if (it == 1) "كورس واحد" else if (it == 2) "كورسين" else if (it % 100 in 3..10) "$it كورسات" else "$it كورس" }}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها بيانات الميزانية، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + (if (b.life == Life() && all.life != Life()) " وما فيها أسبوعك وكتبك ويومياتك وأهدافك ونومك، فبتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
 }
 val looks = listOf("مع الشمس", "فاتح", "داكن")
 

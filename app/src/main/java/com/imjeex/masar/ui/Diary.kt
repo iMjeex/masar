@@ -125,7 +125,7 @@ private fun TodayCard(all: All, day: Long, m: Moment, app: App) {
         CardTitle("اكتب اللي تبي"); Spacer(Modifier.height(4.dp)); Field(w.now.text, { w.set(w.now.copy(text = it.cutText(6000))) }, "عن يومك، لك بس", "diary_text", lines = 6)
         if (w.now.text.isBlank()) Text("ينحفظ لحاله وأنت تكتب، ويبقى على جوالك.", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant) else KeptLine(w.kept, "انحفظ", "text_kept")
     }
-    Record(all, day, "وش سويت اليوم", "أول ما تنجز شي يطلع لك هنا.")
+    Record(all, day, "إنجازك اليوم", "أول ما تنجز شي يطلع لك هنا.")
 }
 
 /** A day that has passed is there to be read: what was good in it first. */
@@ -139,7 +139,7 @@ private fun PastCard(all: All, day: Long, m: Moment) {
         if (!mood?.note.isNullOrBlank()) Text("«${mood?.note}»", Modifier.padding(top = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
         if (j == null && mood == null) Text("ما كتبت شي في هاليوم.", Modifier.padding(top = 6.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
     }
-    Record(all, day, "وش سويت فيه", if (j == null || j.empty) "ما فيه شي مسجّل." else "كتبت يومياتك بس، وما علّمت على شي ثاني.")
+    Record(all, day, "إنجازك في هاليوم", if (j == null || j.empty) "ما فيه شي مسجّل." else "كتبت يومياتك بس، وما علّمت على شي ثاني.")
 }
 
 private val lineIcons = mapOf(DayLine.Kind.REACHED to Icons.Trophy, DayLine.Kind.FOCUS to Icons.Target, DayLine.Kind.EVENT to Icons.CalendarDays, DayLine.Kind.HABIT to Icons.CircleCheck, DayLine.Kind.LEARN to Icons.Flame, DayLine.Kind.READ to Icons.BookOpen, DayLine.Kind.SPENT to Icons.Wallet, DayLine.Kind.PAID to Icons.Banknote)

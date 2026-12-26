@@ -53,7 +53,7 @@ class MoneyScreensTest {
     private fun until(what: String, f: (Money) -> Boolean) { try { rule.waitUntil(10_000) { f(app.all.value.money) } } catch (e: Throwable) { throw AssertionError("$what: ${app.all.value.money}", e) }; rule.waitForIdle() }
     private fun down(tag: String, by: Float) { rule.onNodeWithTag(tag).performTouchInput { swipeUp(startY = height * .8f, endY = height * (.8f - by)) }; rule.waitForIdle() }
     private fun text(tag: String, s: String) = rule.onAllNodesWithTag(tag, true).onFirst().assertTextEquals(s)
-    private fun open(at: String, look: Int = 0) { now = ms(at); runBlocking { app.dao.putSettings(Prefs(true, "مجيد", 900, 900, salary = 7500, look = look, kinds = 2).rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); tap("tab_MONEY") }
+    private fun open(at: String, look: Int = 0, salary: Long = 7500) { now = ms(at); runBlocking { app.dao.putSettings(Prefs(true, "مجيد", 900, 900, salary = salary, look = look, kinds = 2).rows()); app.all.first { it.ready && it.prefs.onboarded } }; scene = ActivityScenario.launch(MainActivity::class.java); tap("tab_MONEY") }
     private fun back(tag: String) { scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone(tag) }
 
     /** A month with a bit of everything, ten days old, and the one before it. */
@@ -70,25 +70,28 @@ class MoneyScreensTest {
     }
 
     @Test fun theFirstSalary() {
-        open("2026-12-24T20:00:00"); see("money_start"); rule.onNodeWithTag("month_start").assertIsNotEnabled(); shot("80_start"); type("salary_amount", "7500"); tapDown("extra_add"); type("extra_0", "٥٠٠"); type("extra_name_0", "بيع جوال"); shot("80b_extra"); tapDown("month_start"); see("money")
-        until("begun") { m -> m.month?.let { it.salary == 7_500_00L && it.nextPay == java.time.LocalDate.of(2026, 12, 27).toEpochDay() && m.income(it) == 8_000_00L } == true && m.categories.size == 21 && m.everyItem.size == 5 }; shot("81_empty"); text("free", "8,000")
+        // before any salary: every list is there and can be filled, and nothing is asked first
+        open("2026-12-24T20:00:00", salary = 0); see("money"); listOf("go_bills", "go_goals", "go_debts", "go_incomes", "add_salary").forEach { see(it) }; shot("80_start"); tapDown("add_salary"); see("month_sheet"); rule.onNodeWithTag("month_save").assertIsNotEnabled(); type("salary_edit", "7500"); shot("80b_salary"); tapDown("month_save"); gone("month_sheet"); text("salary_sum", "7,500"); shot("80c_added")
+        until("not counted yet") { m -> m.months.single().salary == 0L }; tapDown("salary_late"); see("yes"); shot("80d_sure"); tap("yes"); until("begun") { m -> m.month?.let { it.salary == 7_500_00L && it.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() } == true && m.categories.size == 21 && m.everyItem.size == 5 }; app.addIncome(500_00, "بيع جوال"); until("and more") { m -> m.income(m.month!!) == 8_000_00L }; shot("81_empty"); text("free", "8,000")
         down("money", .6f); shot("81b_empty_down")
         type("quick", "قهوة 15 وبنزين 50"); see("read_1"); text("place_0", "قهوة وشاهي"); text("place_1", "السيارة: بنزين"); rule.onNodeWithTag("quick").performScrollTo(); shot("82_quick"); tapDown("quick_save"); until("two spends") { m -> m.spends.map { it.amount to it.note } == listOf(15_00L to "قهوة", 50_00L to "بنزين") && m.categories.count { !it.example } == 2 }; text("free", "7,935")
         type("quick", "قهوة 15"); tap("read_0"); see("place_sheet"); shot("83_place"); tapDown("place_مطاعم"); type("place_amount", "18"); tapDown("place_done"); gone("place_sheet"); text("place_0", "مطاعم"); text("sum_0", "18"); tapDown("quick_save"); until("moved") { it.spends.last().category == it.categories.first { c -> c.name == "مطاعم" }.id && it.spends.last().amount == 18_00L }
         type("quick", "قهوة 20"); text("place_0", "مطاعم")     // as he put it the last time
         type("quick", "قهوة"); see("quick_ask"); type("quick", ""); see("last_18"); rule.onNodeWithTag("quick").performScrollTo(); shot("83b_last"); tapDown("last_50"); see("mend_sheet"); type("mend_amount", "55"); tapDown("mend_save"); gone("mend_sheet"); until("mended") { m -> m.spends.any { it.amount == 55_00L } }
-        // three days before the salary, the rent begins with the next one
+        // the rent may begin with the next salary
         aside(); type("quick", "شي غريب 9"); text("place_0", "اختر تصنيفها"); rule.onNodeWithTag("quick").performScrollTo(); shot("83c_ask"); tapDown("quick_save"); see("place_sheet"); shot("83d_choose"); tapDown("place_الأهل"); gone("place_sheet"); text("place_0", "الأهل"); tapDown("quick_save"); until("kept there") { m -> m.spends.last().let { it.amount == 9_00L && m.nameOf(it.category, 0) == "الأهل" } }; type("quick", "شي غريب 12"); text("place_0", "الأهل"); type("quick", ""); aside()
-        tapDown("go_spends"); see("ready"); shot("83e_ready"); tap("ready"); see("open_ملابس"); shot("83f_ready_open"); tap("money_back"); val was = app.all.value.money.let { it.free(it.month!!) }; tapDown("go_bills"); tap("add_bill"); type("bill_name", "إيجار"); type("bill_amount", "1800"); shot("84b_since"); tapDown("bill_save"); gone("bill_sheet"); see("wait_إيجار"); shot("84c_waiting"); until("nothing held") { it.free(it.month!!) == was }
+        tapDown("go_spends"); see("ready"); shot("83e_ready"); tap("ready"); see("open_ملابس"); shot("83f_ready_open"); tap("money_back"); val was = app.all.value.money.let { it.free(it.month!!) }; tapDown("go_bills"); tap("add_bill"); type("bill_name", "إيجار"); type("bill_amount", "1800"); shot("84b_since"); tapDown("since_next"); tapDown("bill_save"); gone("bill_sheet"); see("wait_إيجار"); shot("84c_waiting"); until("nothing held") { it.free(it.month!!) == was }
         app.startMonth(7_500_00, emptyList(), 20900); until("held now") { m -> m.months.size == 2 && m.duesOf(m.month!!).map { it.name } == listOf("إيجار") }; app.undoMonth(); until("waiting again") { m -> m.months.size == 1 && m.waiting(m.month!!).size == 1 }
     }
-    @Test fun tryingUntilTheSalary() {
-        open("2026-12-20T20:00:00"); see("money_start"); type("salary_amount", "900"); tapDown("trial_on"); shot("t0_start"); tapDown("month_start"); see("money"); until("trying") { it.month != null }; see("trial")
-        type("quick", "قهوة 15"); tapDown("quick_save"); until("tried") { it.spends.size == 1 }; aside()
-        tapDown("go_bills"); tap("add_bill"); type("bill_name", "إيجار"); type("bill_amount", "1800"); tapDown("since_now"); tapDown("bill_save"); gone("bill_sheet"); tap("money_back")
-        tapDown("go_debts"); tap("add_plan"); type("plan_name", "قرض عقاري"); type("plan_target", "240000"); type("plan_monthly", "2000"); tapDown("paid_way_2"); type("plan_from_month", "12"); type("plan_from_year", "2022"); see("plan_preview"); shot("t1_debt_date"); tapDown("since_next"); tapDown("plan_save"); gone("plan_sheet"); until("48 months") { it.plans.single().start == 96_000_00L }; tap("money_back")
-        tapDown("go_bills"); see("later_قرض عقاري"); shot("t2_bills"); tap("money_back")
-        now = ms("2026-12-27T17:00:00"); runBlocking { app.prefs { it } }; tapDown("salary"); see("salary_sheet"); see("trial_ends"); type("salary_amount", "7500"); tapDown("month_start"); see("yes"); shot("t3_confirm"); tap("yes"); until("real") { m -> m.months.size == 1 && m.spends.isEmpty() && m.month!!.salary == 7_500_00L && m.carried(m.month!!) == 0L && m.duesOf(m.month!!).map { it.name }.toSet() == setOf("إيجار", "قرض عقاري") && m.duesOf(m.month!!).none { it.paid } }
+    @Test fun preparedBeforeTheSalary() {
+        open("2026-12-20T20:00:00"); see("money"); type("quick", "قهوة 15"); tapDown("quick_save"); until("written") { it.spends.size == 1 }; aside()
+        tapDown("go_bills"); tap("add_bill"); type("bill_name", "إيجار"); type("bill_amount", "1800"); tapDown("bill_save"); gone("bill_sheet"); see("pay_إيجار"); tap("money_back")
+        tapDown("go_debts"); tap("add_plan"); type("plan_name", "قرض عقاري"); type("plan_target", "240000"); type("plan_monthly", "2000"); tapDown("paid_way_2"); type("plan_from_month", "12"); type("plan_from_year", "2022"); see("plan_preview"); shot("t1_debt_date"); tapDown("plan_save"); gone("plan_sheet"); until("48 months") { it.plans.single().start == 96_000_00L }; tap("money_back"); shot("t2_ready")
+        now = ms("2026-12-27T17:00:00"); scene.recreate(); tap("tab_MONEY"); tapDown("salary_late"); see("yes"); shot("t3_confirm"); tap("yes"); until("real") { m -> m.months.size == 1 && m.spends.isEmpty() && m.month!!.salary == 7_500_00L && m.month!!.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() && m.carried(m.month!!) == 0L && m.duesOf(m.month!!).map { it.name }.toSet() == setOf("إيجار", "قرض عقاري") && m.duesOf(m.month!!).none { it.paid } }
+    }
+    /** As banks do: the salary and what is left of it are covered with one touch, here and on the first page. */
+    @Test fun theEyeCoversTheSalary() {
+        lived(); open("2027-01-05T17:00:00"); text("salary_sum", "7,500"); tap("eye"); listOf("salary_sum", "free", "daily_left").forEach { text(it, com.imjeex.masar.ui.COVERED) }; shot("e0_covered"); tap("tab_TODAY"); see("today_free"); text("today_free", com.imjeex.masar.ui.COVERED); assertTrue(runBlocking { app.prefsNow().hide }); tap("tab_MONEY"); tap("eye"); text("salary_sum", "7,500")
     }
     /** Recorded twice, or long before the open month's day: the next payday is still counted from today. */
     @Test fun aSecondPressDoesNotJumpAMonth() {
@@ -100,12 +103,12 @@ class MoneyScreensTest {
         fun lists(m: Money) = m.plans == was.plans && m.everyCategory == was.everyCategory && m.everyItem == was.everyItem && m.duesOf(m.month!!).let { l -> l.none { it.paid || it.late } && l.filter { it.kind == Due.BILL }.map { it.name }.sorted() == listOf("إيجار", "تمارا", "فاتورة زين") && l.any { it.kind == Due.DEBT } && l.any { it.kind == Due.GOAL } }
         until("numbers gone, lists stay") { m -> m.months.size == 1 && m.month!!.salary == 0L && m.spends.isEmpty() && m.incomes.isEmpty() && lists(m) && m.plans.all { m.reached(it) == it.start } }
         tap("tab_MONEY"); see("money"); see("go_bills"); see("go_goals"); see("go_debts"); shot("w1_after"); aside(); tapDown("go_bills"); see("bills"); shot("w2_bills"); tap("money_back")
-        now = ms("2027-01-27T17:00:00"); scene.recreate(); tap("tab_MONEY"); see("money"); tapDown("salary_late"); see("salary_sheet"); type("salary_amount", "7500"); tapDown("month_start"); see("yes"); shot("w3_begin"); tap("yes")
+        now = ms("2027-01-27T17:00:00"); scene.recreate(); tap("tab_MONEY"); see("money"); tapDown("salary_late"); see("yes"); shot("w3_begin"); tap("yes")
         until("counts from the salary") { m -> m.months.size == 1 && m.month!!.salary == 7_500_00L && m.carried(m.month!!) == 0L && m.month!!.nextPay == java.time.LocalDate.of(2027, 2, 27).toEpochDay() && lists(m) }
     }
-    /** As the version before left it: no month at all. A first month brings every page back. */
+    /** As the version before left it: no month at all. Every page is there all the same. */
     @Test fun emptiedByTheVersionBefore() {
-        runBlocking { app.dao.putCategories(Money.starterCategories()) }; open("2026-12-26T05:00:00"); see("money_start"); type("salary_amount", "900"); tapDown("trial_on"); tapDown("month_start"); see("money"); see("go_bills"); see("go_goals"); see("go_debts")
+        runBlocking { app.dao.putCategories(Money.starterCategories()) }; open("2026-12-26T05:00:00"); see("money"); listOf("go_bills", "go_goals", "go_debts").forEach { see(it) }; shot("w4_emptied"); until("one month, with zeros") { it.months.single().salary == 0L }
     }
     @Test fun theDayWarmsAndTheNextIsGreen() {
         runBlocking { app.dao.putCategories(Money.starterCategories()); app.dao.putMonths(listOf(Month(1, ms("2026-12-27T16:00:00"), 3_000_00, java.time.LocalDate.of(2027, 1, 27).toEpochDay()))) }
@@ -115,7 +118,7 @@ class MoneyScreensTest {
         now = ms("2026-12-29T16:00:00"); scene.recreate(); tap("tab_MONEY"); see("daily"); rule.onNodeWithTag("daily").performScrollTo(); rule.waitForIdle(); shot("d9")
     }
     @Test fun billsGoalsDebts() {
-        open("2026-12-27T16:30:00"); tapDown("month_start"); see("money"); until("next month's salary") { it.month?.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() }
+        open("2026-12-27T16:30:00"); tapDown("salary_late"); see("yes"); tap("yes"); see("money"); until("next month's salary") { it.month?.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() }
         val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); assertNull("nothing to remind of", alarm.peekNextScheduledAlarm())
         aside(); tapDown("go_bills"); see("bills"); tap("add_bill"); type("bill_name", "إيجار"); type("bill_amount", "1800"); shot("84_bill"); tapDown("bill_save"); gone("bill_sheet"); tap("add_bill"); type("bill_name", "زين"); type("bill_amount", "349.50"); tapDown("bill_once"); tapDown("bill_save"); gone("bill_sheet")
         until("held") { m -> m.free(m.month!!) == (7500 - 1800) * 100L - 349_50 }; rule.waitUntil(5000) { alarm.peekNextScheduledAlarm() != null }; assertEquals("at his waking time tomorrow", ms("2026-12-28T15:00:00"), alarm.peekNextScheduledAlarm()!!.triggerAtMs)

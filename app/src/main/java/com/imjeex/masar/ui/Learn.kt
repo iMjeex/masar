@@ -84,7 +84,7 @@ fun LearnScreen(all: All, m: Moment, app: App, wish: MutableState<String>, lengt
                 Medal(habitIcon(x.icon), 1f, ribbon(x, all), Modifier.height(56.dp)); Column(Modifier.weight(1f)) { Text(x.name, style = t.titleMedium); Text(record(x, all), style = t.bodySmall, color = c.onSurfaceVariant) }; Text("رجّعه", Modifier.padding(start = 8.dp), style = t.titleSmall, color = c.tertiary)
             } }
         }
-        back?.let { x -> if (all.learning.any { it.name == x.name }) { LaunchedEffect(x) { back = null; say("عندك مجال بهالاسم الحين. غيّر اسمه أول، وبعدها رجّع هذا.", null) {} } } else Ask("ترجّع «${x.name}» لمجالاتك؟", "يرجع ينحسب من تعلّمك كل يوم، وترجع ميداليته ${if (x.length > 0) "على التقدّم اللي وصلته" else "رمادية"} لين تخلصه مرة ثانية.", "رجّعه", { back = null }, loses = false) { app.reopenCourse(x); say("رجع «${x.name}» لمجالاتك", null) {} } }
+        back?.let { x -> if (all.learning.any { it.name == x.name }) { LaunchedEffect(x) { back = null; say("عندك مجال بهالاسم الحين. غيّر اسمه أول، وبعدها رجّع هذا.", null) {} } } else Ask("رجوع «${x.name}» لمجالاتك", "يرجع ينحسب من تعلّمك كل يوم، وترجع ميداليته ${if (x.length > 0) "على التقدّم اللي وصلته" else "رمادية"} لين تخلصه مرة ثانية.", "رجّعه", { back = null }, loses = false) { app.reopenCourse(x); say("رجع «${x.name}» لمجالاتك", null) {} } }
     }
     if (adding) CourseSheet(null, all, app, say, { adding = false }) { wish.value = it }
 }
@@ -131,7 +131,7 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, wish: 
         IconButton({ edit = x }, Modifier.offset(x = 14.dp).testTag("edit_field")) { Icon(Icons.Pencil, "عدّل ${x.name}", Modifier.size(20.dp), tint = c.onSurfaceVariant) }
     }
     if (full) {
-        Text("كملت المدة اللي حددتها (${days(x.length)}). خلصت الكورس؟", Modifier.padding(top = 10.dp).testTag("course_full"), style = t.titleSmall)
+        Text("كملت المدة اللي حددتها (${days(x.length)}). إذا خلصت الكورس علّمه.", Modifier.padding(top = 10.dp).testTag("course_full"), style = t.titleSmall)
         Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { MainButton("إيه، خلصته", Modifier.weight(1f).testTag("course_yes")) { app.finishCourse(x) }; QuietButton("مدّد المدة", Modifier.weight(1f).testTag("course_more")) { more = !more } }
         if (more) FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { listOf(7 to "أسبوع", 15 to "15 يوم", 30 to "30 يوم").forEach { (n, text) -> Chip("زد $text", false, Modifier.testTag("more_$n")) { app.saveCourse(x, x.name, x.icon, maxOf(x.length, been) + n) } } }
     }
@@ -143,7 +143,7 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, wish: 
     }
     if (!full && (been > 0 || x.length > 0)) TextButton({ ending = x }, Modifier.lowFoot().fillMaxWidth().testTag("course_done")) { Icon(Icons.Trophy, null, Modifier.size(18.dp), tint = c.tertiary); Spacer(Modifier.width(8.dp)); Text("خلصت الكورس", style = t.titleSmall, color = c.tertiary) }
     edit?.let { e -> CourseSheet(e, all, app, say, { edit = null }) { wish.value = it } }
-    ending?.let { x -> val gift = gift(x, all.courses, all.sessions); Ask("خلصت «${x.name}»؟", "تصير ميداليته ذهبية، ${if (gift > 0) "وينضاف لشجرتك ${fullDays(gift)}، " else ""}ويطلع من مجالاتك اليومية. وتقدر ترجّعه بعدين.", "إيه، خلصته", { ending = null }, "باقي لي", false) { app.finishCourse(x) } }
+    ending?.let { x -> val gift = gift(x, all.courses, all.sessions); Ask("إنهاء «${x.name}»", "تصير ميداليته ذهبية، ${if (gift > 0) "وينضاف لشجرتك ${fullDays(gift)}، " else ""}ويطلع من مجالاتك اليومية. وتقدر ترجّعه بعدين.", "إيه، خلصته", { ending = null }, "باقي لي", false) { app.finishCourse(x) } }
 }
 /** How much of a course's medal has its colour: all of it only when he has said that it is finished. */
 fun courseShare(x: Course, all: All): Float = if (x.doneDay > 0) 1f else if (x.length > 0) (learnedDays(x, all.sessions) / x.length.toFloat()).coerceAtMost(.999f) else 0f
@@ -168,14 +168,14 @@ private fun CourseSheet(x: Course?, all: All, app: App, say: Say, close: () -> U
     // two that have the same name have the same hours: they could not be told apart again
     val used = !twice && if (x == null) all.courses.any { it.name == n && it.finished } else n != x.name && (all.courses.any { it.name == n } || all.sessions.any { it.field == n })
     Field(name, { name = it.cut(30) }, "مثل: كورس إكسل، إنجليزي", "field_name"); if (twice || used) Text(if (twice) "عندك مجال بهالاسم." else if (x == null) "عندك كورس خلصته بهالاسم. رجّعه من «كورسات خلصتها»، أو اختر اسم ثاني." else "هالاسم لمجال قديم له وقته، ولو أخذته تختلط الأوقات. اختر اسم ثاني.", Modifier.testTag("field_taken"), style = t.bodySmall, color = c.error)
-    Field(length, { length = digits(it).take(3) }, "كم يوم تعلّم يحتاج؟ (اختياري)", "course_days", number = true)
+    Field(length, { length = digits(it).take(3) }, "عدد أيام التعلّم (اختياري)", "course_days", number = true)
     Text("ينحسب كل يوم تكمل فيه جلسة، وتتلوّن ميداليته معه، ولما تكمل المدة أسألك إذا خلصته. ولو ما له نهاية، خلّ المدة فاضية.", style = t.bodySmall, color = c.onSurfaceVariant)
     Text("رمزه على الميدالية", style = t.titleSmall, color = c.onSurfaceVariant)
     FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), maxItemsInEachRow = 6) { habitIcons.forEachIndexed { i, (k, v) -> Box(Modifier.size(48.dp).clip(CircleShape).background(if (icon == k) c.primary else c.surfaceContainerHigh).selectable(icon == k, role = Role.RadioButton, onClick = draft.touching { icon = k }).semantics { contentDescription = "رمز ${i + 1}" }, Alignment.Center) { Icon(v, null, Modifier.size(22.dp), tint = if (icon == k) c.onPrimary else c.onSurface) } }; repeat((6 - habitIcons.size % 6) % 6) { Spacer(Modifier.size(48.dp)) } }
     MainButton(if (x == null) "أضفه" else "احفظ", Modifier.fillMaxWidth().testTag("field_save"), enabled = n.isNotEmpty() && !twice && !used) { if (!saved) { saved = true; app.saveCourse(x, n, icon, length.toIntOrNull() ?: 0); onSaved(n); close() } }
     if (x != null) { val going = all.prefs.run?.field == x.name
         TextButton({ sure = true }, Modifier.fillMaxWidth().testTag("field_remove"), enabled = !going) { Icon(Icons.Trash2, null, Modifier.size(18.dp), tint = if (going) c.outline else c.error); Spacer(Modifier.width(8.dp)); Text("شيله من مجالاتي", style = t.labelLarge, color = if (going) c.outline else c.error) }
-        if (sure) Ask("تشيل «${x.name}»؟", if (all.courses.any { it.id != x.id && it.name == x.name && it.since == x.since && it.doneDay > 0 }) "يرجع لـ«كورسات خلصتها» بميداليته، والوقت اللي تعلمته يبقى محسوب لك." else "الوقت اللي تعلمته فيه يبقى محسوب لك، وعدّاد أيامه وميداليته ينشالون معه.", "شيله", { sure = false }) { close(); app.dropCourse(x); say("انشال «${x.name}»", "تراجع") { app.putCourse(x) } } }
+        if (sure) Ask("إزالة «${x.name}»", if (all.courses.any { it.id != x.id && it.name == x.name && it.since == x.since && it.doneDay > 0 }) "يرجع لـ«كورسات خلصتها» بميداليته، والوقت اللي تعلمته يبقى محسوب لك." else "الوقت اللي تعلمته فيه يبقى محسوب لك، وعدّاد أيامه وميداليته ينشالون معه.", "شيله", { sure = false }) { close(); app.dropCourse(x); say("انشال «${x.name}»", "تراجع") { app.putCourse(x) } } }
 }
 
 @Composable
@@ -199,5 +199,5 @@ private fun Going(r: Run, app: App, say: Say) = Card(Modifier.fillMaxWidth()) {
         }
         Unheard()
     }
-    if (stopping) Ask("تنهيها قبل وقتها؟", if (r.total - left >= 60) "ينحسب لك ${time(r.total - left)} تعلّم. الشمعة تضوي لما تكمل الجلسة لآخرها." else "ما صار لها دقيقة، فما راح تنحسب.", "إيه، أنهيها", { stopping = false }, "كمّل الجلسة") { val spent = r.total - r.left(Clock.now()); app.stopSession(); if (spent >= 60) say("انحسب لك ${time(spent)} في ${r.field}", null) {} }
+    if (stopping) Ask("إنهاء الجلسة قبل وقتها", if (r.total - left >= 60) "ينحسب لك ${time(r.total - left)} تعلّم. الشمعة تضوي لما تكمل الجلسة لآخرها." else "ما صار لها دقيقة، فما راح تنحسب.", "إيه، أنهيها", { stopping = false }, "كمّل الجلسة") { val spent = r.total - r.left(Clock.now()); app.stopSession(); if (spent >= 60) say("انحسب لك ${time(spent)} في ${r.field}", null) {} }
 }

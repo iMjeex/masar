@@ -122,7 +122,7 @@ fun MedalsPage(all: All, back: () -> Unit) {
         }
     }; repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } } }
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("medals"), Arrangement.spacedBy(GAP)) {
-        PageTitle("الميداليات", "اضغط أي ميدالية وتعرف وش قصتها", back)
+        PageTitle("الميداليات", "اضغط أي ميدالية وتعرف قصتها", back)
         Card(Modifier.fillMaxWidth().testTag("course_medals")) {
             CardTitle("كورساتي"); if (courses.isEmpty()) Text("كل كورس تضيفه في التعلّم تنصنع له ميدالية باسمه هنا.", style = t.bodyMedium, color = c.onSurfaceVariant)
             Row3(courses.map { x -> val been = learnedDays(x, all.sessions); val spent = all.sessions.filter { x.has(it) }.sumOf { it.seconds }; val small = if (x.finished) "أخذتها" else if (x.length > 0) "$been من\u00A0${days(x.length)}" else if (been > 0) days(been) else if (spent >= 60) time(spent) else "ما بديته"

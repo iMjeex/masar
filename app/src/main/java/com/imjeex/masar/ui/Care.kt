@@ -107,7 +107,7 @@ private fun Breath() = Card(Modifier.fillMaxWidth()) {
         }
         val ink = if (dark) Color(0xFF16210F) else Color(0xFF2C1F12)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (!going) (if (ended) "أحسنت" else "جاهز؟") else air.word, Modifier.testTag("breath"), style = if (going) t.titleLarge else t.headlineMedium, color = ink)
+            Text(if (!going) (if (ended) "أحسنت" else "خذ نفس") else air.word, Modifier.testTag("breath"), style = if (going) t.titleLarge else t.headlineMedium, color = ink)
             if (going) Text("$left", Modifier.testTag("breath_left"), style = t.headlineLarge, color = ink)
         }
     }
@@ -118,8 +118,8 @@ private fun Breath() = Card(Modifier.fillMaxWidth()) {
         @Composable fun choice(all: List<Pair<Int, String>>, now: Int, tag: String, pick: (Int) -> Unit) = FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) { all.forEach { (n, s) -> Chip(s, now == n, Modifier.testTag("$tag$n")) { pick(n) } } }
         if (!hof) choice(listOf(1, 3, 5).map { it to minutes(it) }, minutes, "breath_") { minutes = it }
         else {
-            Text("كم ثانية كل شهيق وكل زفير؟", Modifier.fillMaxWidth().padding(bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(2 to "ثانيتين", 3 to "3 ثواني"), pace, "pace_") { pace = it }
-            Text("كم جولة؟", Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(1 to "جولة", 2 to "جولتين", 3 to "3 جولات"), rounds, "round_") { rounds = it }
+            Text("مدة الشهيق والزفير", Modifier.fillMaxWidth().padding(bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(2 to "ثانيتين", 3 to "3 ثواني"), pace, "pace_") { pace = it }
+            Text("عدد الجولات", Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp), style = t.titleSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center); choice(listOf(1 to "جولة", 2 to "جولتين", 3 to "3 جولات"), rounds, "round_") { rounds = it }
             Column(Modifier.fillMaxWidth().padding(top = 16.dp).clip(MaterialTheme.shapes.medium).background(c.surfaceContainerHigh).padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp).testTag("breath_warn"), Arrangement.spacedBy(8.dp)) {
                 Text("قبل ما تبدأ", style = t.titleMedium, color = c.onSurface)
                 RULES.forEach { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Box(Modifier.padding(top = 9.dp).size(5.dp).clip(CircleShape).background(c.tertiary)); Text(it, Modifier.weight(1f), style = t.bodyMedium, color = c.onSurface) } }
@@ -137,7 +137,7 @@ private fun SleepCards(all: All, m: Moment, app: App, say: Say, onBreath: () -> 
         NightArc(last, at, m.now, all.prefs.wake)
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
             if (at > 0) {
-                Text("نمت الساعة ${Days.clock(Clock.minuteOfDay(at))}. نوم العافية.", style = t.bodyLarge); MainButton("صحيت", Modifier.fillMaxWidth().testTag("woke"), Icons.Sunrise) { val from = at; app.wakeUp(); if (m.now - from > 16 * 3_600_000L) say("طوّلت؟ عدّل الوقت من آخر نومة", null) {} }
+                Text("نمت الساعة ${Days.clock(Clock.minuteOfDay(at))}. نوم العافية.", style = t.bodyLarge); MainButton("صحيت", Modifier.fillMaxWidth().testTag("woke"), Icons.Sunrise) { val from = at; app.wakeUp(); if (m.now - from > 16 * 3_600_000L) say("تقدر تعدّل الوقت من آخر نومة", null) {} }
                 TextButton({ app.wakeUp(false) }, Modifier.fillMaxWidth().testTag("not_asleep")) { Text("ما نمت، ألغها", style = t.titleSmall, color = c.onSurfaceVariant) }
             } else {
                 MainButton("بنام الحين", Modifier.fillMaxWidth().testTag("sleep_now"), Icons.Moon) { app.goToSleep() }
@@ -191,7 +191,7 @@ private fun NightArc(last: Sleep?, asleepAt: Long, now: Long, wake: Int) {
             }
         }
         Column(Modifier.align(Alignment.Center).padding(top = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val cream = Color(0xFFF7E8CB); Text(if (shown == null) "كيف نومك؟" else hours(shown.minutes.coerceAtLeast(0)), Modifier.testTag("slept_for"), style = t.headlineLarge, color = cream); Text(if (asleepAt > 0) "وأنت نايم" else if (shown == null) "أول نومة تسجلها تطلع هنا" else "آخر نومة، ${Days.date(shown.stop)}", style = t.bodyMedium, color = cream.copy(alpha = .85f))
+            val cream = Color(0xFFF7E8CB); Text(if (shown == null) "جودة نومك" else hours(shown.minutes.coerceAtLeast(0)), Modifier.testTag("slept_for"), style = t.headlineLarge, color = cream); Text(if (asleepAt > 0) "وأنت نايم" else if (shown == null) "أول نومة تسجلها تطلع هنا" else "آخر نومة، ${Days.date(shown.stop)}", style = t.bodyMedium, color = cream.copy(alpha = .85f))
         }
         if (shown != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), Arrangement.SpaceBetween) { Text(Days.clock(Clock.minuteOfDay(shown.start)), style = t.titleSmall, color = Color(0xFFF7E8CB)); Text(if (asleepAt > 0) "الحين" else Days.clock(Clock.minuteOfDay(shown.stop)), style = t.titleSmall, color = Color(0xFFF7E8CB)) }
     }

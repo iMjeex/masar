@@ -59,8 +59,8 @@ class ScreensTest {
         time("24T16:50:00"); open(); see("welcome"); shot("01_welcome")
         type("w_name", "مجيد"); tap("w_next"); see("w_wake"); shot("02_times"); tap("w_wake"); see("time_ok"); shot("03_clock"); tap("time_ok")
         tap("w_next"); tap("w_habit_قراءة"); tap("w_habit_مشي"); shot("04_habits"); tapDown("w_own"); type("w_own", "وتر"); tap("w_next")
-        tap("w_field_إكسل"); shot("05_learn"); tap("w_next"); type("w_salary", "٧٬٥٠٠"); shot("06_money"); tap("w_next")
-        see("today"); until("saved") { it.prefs == Prefs(true, "مجيد", 420, 0, 25, emptyList(), 7500, 0, ver = 8, medals = emptySet()) && it.learning.map { x -> x.name } == listOf("إكسل") && it.habits.map { h -> h.name } == listOf("قراءة", "مشي", "وتر") }
+        tap("w_field_إكسل"); shot("05_learn"); tap("w_next"); 
+        see("today"); until("saved") { it.prefs == Prefs(true, "مجيد", 420, 0, 25, emptyList(), ver = 8, medals = emptySet(), kinds = 2, trial = true) && it.learning.map { x -> x.name } == listOf("إكسل") && it.habits.map { h -> h.name } == listOf("قراءة", "مشي", "وتر") }
         shot("07_first_day")
     }
 
@@ -111,7 +111,6 @@ class ScreensTest {
         day("24T16:20:00", "40_today"); tap("tab_ME"); see("me"); shot("41_me"); down("me", .6f); shot("42_me_down")
         tapDown("set_name"); type("name_field", "عبد المجيد"); shot("43_name"); tap("name_save"); until("name") { it.prefs.name == "عبد المجيد" }; gone("name_sheet")
         tapDown("set_learn"); see("learn_sheet"); shot("44_learn"); tap("goal_minutes_more"); until("goal") { it.prefs.sessionMinutes == 30 }; back("learn_sheet")
-        tapDown("set_money"); type("salary", "7500"); tap("money_save"); until("salary") { it.prefs.salary == 7500L }; gone("money_sheet")
         tapDown("set_look"); tap("look_2"); until("dark") { it.prefs.look == 2 }; back("look_sheet"); shot("45_dark")
         val text = runBlocking { app.backup() }; val old = app.all.value
         runBlocking { app.db.replaceAll(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), Prefs(true).rows())) }; until("empty") { it.done.isEmpty() && it.habits.isEmpty() }
@@ -135,7 +134,7 @@ class ScreensTest {
     @Test fun whatTheSecondTestersFound() {
         day("24T14:50:00", "52_before_three"); val d = Days.of(now, 900); rule.onNodeWithTag("date").assertTextEquals("الخميس 24 ديسمبر (12)، ويومك للحين الأربعاء")
         tapDown("mood_2"); until("mood") { it.mood(d)?.level == 2 }; tapDown("mood_2"); until("taken back") { it.mood(d) == null }
-        tap("tab_ME"); shot("53_me"); tapDown("set_money"); type("budget", "4000"); tap("money_save"); gone("money_sheet"); tapDown("set_learn"); tap("goal_minutes_more"); until("30") { it.prefs.sessionMinutes == 30 }; back("learn_sheet"); shot("55_budget"); tap("tab_LEARN")
+        tap("tab_ME"); shot("53_me"); tapDown("set_learn"); tap("goal_minutes_more"); until("30") { it.prefs.sessionMinutes == 30 }; back("learn_sheet"); shot("55_budget"); tap("tab_LEARN")
         listOf("إكسل", "الدبلوم", "إنجليزي").forEach { tapDown("field_$it"); tapDown("edit_field"); see("field_sheet"); tapDown("field_remove"); if (it == "إكسل") shot("54_drop"); tap("yes"); until("dropped") { a -> a.learning.none { x -> x.name == it } }; gone("field_sheet"); rule.onNodeWithTag("message").performTouchInput { swipeLeft() } }
         shot("56_no_fields"); tapDown("new_field"); type("field_name", "تحليل"); tap("field_save"); gone("field_sheet"); tapDown("start"); until("runs for the new length") { it.prefs.run?.let { r -> r.field == "تحليل" && r.total == 1800 } == true }; shot("57_going"); app.stopSession(); until("over") { it.prefs.run == null }
         tapDown("minutes_more"); tap("tab_ME"); tapDown("set_learn"); tap("goal_minutes_more"); until("35") { it.prefs.sessionMinutes == 35 }; tap("goal_minutes_more"); until("40") { it.prefs.sessionMinutes == 40 }; back("learn_sheet"); tap("tab_LEARN"); tapDown("start"); until("the setting counts again") { it.prefs.run?.total == 2400 }; app.stopSession()

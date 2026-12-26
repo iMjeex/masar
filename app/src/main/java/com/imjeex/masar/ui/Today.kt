@@ -124,7 +124,7 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                         Image(rememberSmall(trees[g.shape], side), null, Modifier.size(side)); Column { Text("شجرتك", style = t.titleMedium); Text(treeSays(g), style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                     Card(Modifier.weight(1f).fillMaxHeight().testTag("active_days"), { onMe("diary") }, 12) { Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text("أيام إنجازك: ${all.activeDays}", style = t.titleMedium); Text("شف وش سويت كل يوم", style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text("أيام إنجازك: ${all.activeDays}", style = t.titleMedium); Text("سجل كل يوم", style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                 }
                 // for a week after a month is over, until he has looked at it
@@ -208,10 +208,10 @@ private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.
 @Composable
 private fun SafeTile(all: All, m: Moment, modifier: Modifier, onMoney: () -> Unit) = Card(modifier.testTag("today_safe"), onMoney, 14) {
     val b = all.money; val mo = b.month; Text("آمن للصرف", style = t.titleSmall, color = c.onSurfaceVariant)
-    if (mo == null) Text(if (all.prefs.salary > 0) "ابدأ شهرك من هنا، ويطلع لك كم تقدر تصرف." else "سجّل راتبك، ويطلع لك هنا كم تقدر تصرف.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+    if (mo == null || mo.salary == 0L) Text(if (all.prefs.salary > 0) "سجّل نزول الراتب، ويطلع لك هنا المتبقي للصرف." else "أضف راتبك، ويطلع لك هنا المتبقي للصرف.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant)
     else {
         val left = b.daysLeft(mo, m.today); val free = b.free(mo)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Text(money(free.coerceAtLeast(0)), Modifier.testTag("today_free"), style = t.headlineSmall, color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Text(secret(free.coerceAtLeast(0)), Modifier.testTag("today_free"), style = t.headlineSmall, color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
         Text(if (free < 0) "التزاماتك وصرفك أكثر من دخلك" else if (Days.of(m.now, 0) >= mo.nextPay) "وصل موعد راتبك" else "باقي ${days(left)} على الراتب", style = t.bodySmall, color = if (free < 0) c.error else c.onSurfaceVariant)
     }
 }
@@ -230,7 +230,7 @@ private fun BookTile(all: All, modifier: Modifier, onBook: (Book?) -> Unit) {
 @Composable
 private fun MoodCard(all: All, m: Moment, app: App, onDiary: () -> Unit) = Card(Modifier.fillMaxWidth()) {
     val day = m.today; val mood = all.mood(day); val feel = LocalHapticFeedback.current
-    CardHead("كيفك فعلاً؟", "يومياتك", "to_diary", onDiary)
+    CardHead("مزاجك الحين", "يومياتك", "to_diary", onDiary)
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
         faces.forEachIndexed { i, f ->
             val on = mood?.level == i + 1; val s by animateFloatAsState(if (on) 1.12f else if (mood == null) 1f else .86f, spring(.5f, Spring.StiffnessMediumLow), label = "face")

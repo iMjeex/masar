@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
             val all by app.all.collectAsState(); val now by nowMs()
             val light = remember(now / 60_000, all.prefs.scene) { Light.view(all.prefs.scene, now) }
             val night = when (all.prefs.look) { 1 -> false; 2 -> true; else -> light.night > .65f }
-            MasarTheme(night, if (light.rain > 0) 5 else all.prefs.scene) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalLive provides rememberLiveClock()) {
+            MasarTheme(night, if (light.rain > 0) 5 else all.prefs.scene) { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalLive provides rememberLiveClock(), LocalCovered provides all.prefs.hide) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (all.ready) Crossfade(all.prefs.onboarded, animationSpec = tween(600), label = "first") { if (it) Main(all, Moment(now, Days.of(now, all.prefs.dayStart), light), night) else { Bars(!light.darkSky, !night); Welcome(app, light) } }
                 }

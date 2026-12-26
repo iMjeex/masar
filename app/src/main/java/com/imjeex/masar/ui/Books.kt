@@ -228,7 +228,7 @@ private fun ShelfSheet(s: Shelf, app: App, onAdd: () -> Unit, close: () -> Unit)
         ActionRow(Icons.Trash2, "احذف الرف", Modifier.testTag("shelf_remove"), "الكتب تبقى عندك بدون رف", danger = true) { remove = true }
     } }
     if (rename) AskLine("اسم الرف", "الاسم", s.name, "احفظ", { rename = false; close() }) { n -> app.shelve { dao.putShelves(listOf(s.copy(name = n))) } }
-    if (remove) Ask("تحذف رف «${s.name}»؟", "الكتب اللي فيه تبقى في مكتبتك.", "احذفه", { remove = false; close() }) { app.shelve { dropShelf(s.id) } }
+    if (remove) Ask("حذف رف «${s.name}»", "الكتب اللي فيه تبقى في مكتبتك.", "احذفه", { remove = false; close() }) { app.shelve { dropShelf(s.id) } }
 }
 
 @Composable

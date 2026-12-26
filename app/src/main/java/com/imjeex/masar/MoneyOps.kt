@@ -31,13 +31,26 @@ suspend fun App.moneyNow() = Money(dao.monthList(), dao.incomeList(), dao.dueLis
 private fun App.change(f: suspend App.(Money) -> Unit) = write { f(moneyNow()); remind() }
 
 // ---------------------------------------------------------------- the month
+/** There is always an open month: before his first salary its numbers are zero, and his bills, debts and savings already have their place in it. */
+suspend fun App.openMonth() {
+    if (dao.monthList().isNotEmpty()) return
+    val now = Clock.now(); if (dao.categoryList().isEmpty()) { starters(); prefs { it.copy(kinds = 2) } }
+    dao.putMonths(listOf(Month(Ids.next(), now, 0, Money.paydays(Days.of(now, 0) - 1, prefsNow().payday)[0]))); prefs { it.copy(trial = true) }
+}
+private suspend fun App.starters() { val l = Money.starterCategories(); dao.putCategories(l); dao.putItems(Money.starterItems(l.first { it.icon == "car" })) }
+/** What he is paid, on which day, and the most he wants to spend in a month (0: no such limit). The open month follows. */
+fun App.saveSalary(salary: Long, payday: Int, limit: Long) = change { m ->
+    val was = prefsNow().payday; prefs { it.copy(salary = salary / 100, payday = payday, budget = limit) }; val mo = m.month ?: return@change; val today = Days.of(Clock.now(), 0)
+    if (mo.salary == 0L) dao.putMonths(listOf(mo.copy(nextPay = Money.paydays(today - 1, payday)[0])))
+    else dao.putMonths(listOf(mo.copy(salary = salary, nextPay = if (payday == was) mo.nextPay else Money.nextPay(Days.of(mo.startedAt, 0), payday).let { if (it > today) it else Money.paydays(today, payday)[0] })))
+}
 /** The salary came: the open month is closed and kept, and a new one begins with the same bills. */
 fun App.startMonth(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long, trying: Boolean = false) = change { m ->
     if (trying) prefs { it.copy(trial = true) }
     val now = Clock.now(); val id = Ids.next(); val new = m.next(id, now)
     dao.putDues(new); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), id, a, s, now) })
     dao.putMonths(listOfNotNull(m.month?.copy(closedAt = now), Month(id, now, salary, nextPay)))     // last and at once: there is never a month without its bills
-    if (m.everyCategory.isEmpty()) { val l = Money.starterCategories(); dao.putCategories(l); dao.putItems(Money.starterItems(l.first { it.icon == "car" })); prefs { it.copy(kinds = 2) } }
+    if (m.everyCategory.isEmpty()) { starters(); prefs { it.copy(kinds = 2) } }
 }
 /** He asked to start the numbers over: every salary, spend and payment goes. The lists he set up stay, and the count begins with the salary he records next. */
 fun App.wipeMoney() = change { m ->
@@ -68,7 +81,6 @@ fun App.undoMonth() = change { m ->
     m.months.lastOrNull { it.id != cur.id }?.let { dao.putMonths(listOf(it.copy(closedAt = null))) }
     dao.dropMonth(cur.id); dao.dropIncomes(cur.id); dao.dropDues(cur.id); dao.dropDues(-cur.id); dao.dropSpends(cur.id)
 }
-fun App.editMonth(salary: Long, nextPay: Long) = change { m -> m.month?.let { dao.putMonths(listOf(it.copy(salary = salary, nextPay = nextPay))) } }
 fun App.addIncome(amount: Long, source: String) = change { m -> m.month?.let { dao.putIncomes(listOf(Income(Ids.next(), it.id, amount, source, Clock.now()))) } }
 fun App.dropIncome(i: Income) = change { dao.dropIncome(i.id) }
 
@@ -116,7 +128,7 @@ fun App.orderCategories(ids: List<Long>) = change { m -> dao.putCategories(m.cat
 // ---------------------------------------------------------------- once a day, what is left to pay
 private const val CHANNEL = "money"
 private fun App.wait() = PendingIntent.getBroadcast(this, 3, Intent(this, MoneyReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-private fun unpaid(m: Money) = m.month?.let(m::duesOf).orEmpty().filter { !it.paid && it.kind != Due.GOAL }.map { it.copy(name = m.shown(it)) }
+private fun unpaid(m: Money) = m.month?.takeIf { it.salary > 0 }?.let(m::duesOf).orEmpty().filter { !it.paid && it.kind != Due.GOAL }.map { it.copy(name = m.shown(it)) }
 
 /** Sets the next reminder at his waking time, or none when all is paid. */
 suspend fun App.remind() {
