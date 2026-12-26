@@ -142,7 +142,7 @@ data class Money(
     /** The numbers start over: one open month without a salary, and in it his bills, each once and unpaid, and the month's part of every debt and saving. Null when nothing was begun. */
     fun zeroed(id: Long, now: Long, nextPay: Long): Pair<Month, List<Due>>? {
         val m = month ?: months.lastOrNull() ?: return null
-        val bills = (duesOf(m) + waiting(m)).filter { it.kind == Due.BILL }.sortedBy { it.late }.map { it.copy(month = id, name = bare(it.name), paidAt = null) }.distinctBy { it.name }
+        val bills = (duesOf(m) + waiting(m)).filter { it.kind == Due.BILL }.partition { !it.late }.let { (own, late) -> own + late.distinctBy { bare(it.name) }.filter { l -> own.none { bare(it.name) == bare(l.name) } } }.map { it.copy(month = id, name = bare(it.name), paidAt = null) }
         return Month(id, now, 0, nextPay) to bills + copy(dues = emptyList()).let { clean -> plans.filter { !it.hidden }.mapNotNull { clean.part(it, id, 0) } }
     }
     /** A bill of this month that these words speak of: it is held already, and must not be counted twice. */
@@ -172,7 +172,7 @@ data class Money(
     fun shown(d: Due): String = if (!d.name.endsWith(LATE)) d.name else months.firstOrNull { it.id == d.month }?.let(::before)?.let { "${bare(d.name)} (من شهر ${salaryNumber(it)})" } ?: d.name
 
     /** Trying is over and the real count begins, in the same month. */
-    data class Fresh(val month: Month, val incomes: List<Income>, val spends: List<Spend>, val dues: List<Due>, val dropDues: List<Due>)
+    data class Fresh(val month: Month, val incomes: List<Income>, val spends: List<Spend>, val dues: List<Due>, val dropDues: List<Due>, val plans: List<Plan>)
     /** What would be thrown away: all dated before the salary's day, or before today when it came early. */
     fun tried(m: Month, today: Long, dayStart: Int): List<Spend> = spendsOf(m).filter { Days.of(it.at, dayStart) < minOf(m.nextPay, today) }
     /** Bills, debts and goals stay. A payment or a spend dated on the salary's day or after is real and stays too. */
@@ -183,10 +183,12 @@ data class Money(
         val bills = dues.filter { (it.month == m.id || it.month == -m.id) && it.kind == Due.BILL }.map { d -> d.copy(month = m.id, name = bare(d.name), paidAt = d.paidAt?.takeIf(::real)) }
         val paid = duesOf(m).filter { d -> d.kind != Due.BILL && d.paidAt?.let(::real) == true }
         val drop = duesOf(m).filter { d -> d.kind != Due.BILL && d !in paid }
-        val after = copy(dues = dues - drop.toSet())
-        val parts = plans.filter { p -> !p.hidden && paid.none { it.plan == p.id && it.kind == p.kind && it.monthly } }.mapNotNull { after.part(it, m.id, 0) }
+        // what he paid of a debt or put aside before the salary is still paid: it joins what was paid before the count began
+        val paidOff = plans.mapNotNull { p -> drop.filter { it.paid && it.plan == p.id && it.kind == p.kind }.sumOf { it.amount }.takeIf { it > 0 }?.let { p.copy(start = p.start + it) } }
+        val after = copy(dues = dues - drop.toSet(), plans = plans.map { p -> paidOff.firstOrNull { it.id == p.id } ?: p })
+        val parts = after.plans.filter { p -> !p.hidden && paid.none { it.plan == p.id && it.kind == p.kind && it.monthly } }.mapNotNull { after.part(it, m.id, 0) }
         val begun = minOf(now, kept.minOfOrNull { it.at } ?: now)
-        return Fresh(m.copy(startedAt = begun, salary = salary, nextPay = nextPay), incomesOf(m).filter { !real(it.at) }, gone, bills + parts, drop)
+        return Fresh(m.copy(startedAt = begun, salary = salary, nextPay = nextPay), incomesOf(m).filter { !real(it.at) }, gone, bills + parts, drop, paidOff)
     }
 
     /** This month's part of a plan, or null when nothing is left or nothing is set. */

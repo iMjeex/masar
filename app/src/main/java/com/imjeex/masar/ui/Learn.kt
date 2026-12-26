@@ -132,7 +132,7 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, wish: 
     }
     if (full) {
         Text("كملت المدة اللي حددتها (${days(x.length)}). إذا خلصت الكورس علّمه.", Modifier.padding(top = 10.dp).testTag("course_full"), style = t.titleSmall)
-        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { MainButton("إيه، خلصته", Modifier.weight(1f).testTag("course_yes")) { app.finishCourse(x) }; QuietButton("مدّد المدة", Modifier.weight(1f).testTag("course_more")) { more = !more } }
+        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { MainButton("أنهِ الكورس", Modifier.weight(1f).testTag("course_yes")) { app.finishCourse(x) }; QuietButton("مدّد المدة", Modifier.weight(1f).testTag("course_more")) { more = !more } }
         if (more) FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { listOf(7 to "أسبوع", 15 to "15 يوم", 30 to "30 يوم").forEach { (n, text) -> Chip("زد $text", false, Modifier.testTag("more_$n")) { app.saveCourse(x, x.name, x.icon, maxOf(x.length, been) + n) } } }
     }
     Stepper("مدة الجلسة", minutes, length(minutes), 5..180, 5, "minutes") { length.intValue = it }
@@ -143,7 +143,7 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, wish: 
     }
     if (!full && (been > 0 || x.length > 0)) TextButton({ ending = x }, Modifier.lowFoot().fillMaxWidth().testTag("course_done")) { Icon(Icons.Trophy, null, Modifier.size(18.dp), tint = c.tertiary); Spacer(Modifier.width(8.dp)); Text("خلصت الكورس", style = t.titleSmall, color = c.tertiary) }
     edit?.let { e -> CourseSheet(e, all, app, say, { edit = null }) { wish.value = it } }
-    ending?.let { x -> val gift = gift(x, all.courses, all.sessions); Ask("إنهاء «${x.name}»", "تصير ميداليته ذهبية، ${if (gift > 0) "وينضاف لشجرتك ${fullDays(gift)}، " else ""}ويطلع من مجالاتك اليومية. وتقدر ترجّعه بعدين.", "إيه، خلصته", { ending = null }, "باقي لي", false) { app.finishCourse(x) } }
+    ending?.let { x -> val gift = gift(x, all.courses, all.sessions); Ask("إنهاء «${x.name}»", "تصير ميداليته ذهبية، ${if (gift > 0) "وينضاف لشجرتك ${fullDays(gift)}، " else ""}ويطلع من مجالاتك اليومية. وتقدر ترجّعه بعدين.", "أنهِ الكورس", { ending = null }, "باقي لي", false) { app.finishCourse(x) } }
 }
 /** How much of a course's medal has its colour: all of it only when he has said that it is finished. */
 fun courseShare(x: Course, all: All): Float = if (x.doneDay > 0) 1f else if (x.length > 0) (learnedDays(x, all.sessions) / x.length.toFloat()).coerceAtMost(.999f) else 0f
@@ -199,5 +199,5 @@ private fun Going(r: Run, app: App, say: Say) = Card(Modifier.fillMaxWidth()) {
         }
         Unheard()
     }
-    if (stopping) Ask("إنهاء الجلسة قبل وقتها", if (r.total - left >= 60) "ينحسب لك ${time(r.total - left)} تعلّم. الشمعة تضوي لما تكمل الجلسة لآخرها." else "ما صار لها دقيقة، فما راح تنحسب.", "إيه، أنهيها", { stopping = false }, "كمّل الجلسة") { val spent = r.total - r.left(Clock.now()); app.stopSession(); if (spent >= 60) say("انحسب لك ${time(spent)} في ${r.field}", null) {} }
+    if (stopping) Ask("إنهاء الجلسة قبل وقتها", if (r.total - left >= 60) "ينحسب لك ${time(r.total - left)} تعلّم. الشمعة تضوي لما تكمل الجلسة لآخرها." else "ما صار لها دقيقة، فما راح تنحسب.", "أنهِ الجلسة", { stopping = false }, "كمّل الجلسة") { val spent = r.total - r.left(Clock.now()); app.stopSession(); if (spent >= 60) say("انحسب لك ${time(spent)} في ${r.field}", null) {} }
 }

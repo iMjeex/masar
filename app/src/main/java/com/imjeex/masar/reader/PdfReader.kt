@@ -253,15 +253,16 @@ private fun PdfPageView(pdf: PdfPages, index: Int, crop: Boolean, filter: ColorF
                 if (marker) detectDragGestures(onDragStart = { markFrom = it; stroke = null }, onDragEnd = { stroke?.let { drawn(it) }; stroke = null }, onDragCancel = { stroke = null }) { ch, _ -> ch.consume()
                     val from = markFrom; stroke = where?.stroke(across(from.x), height(from.y), across(ch.position.x), height(ch.position.y)) }
             }
-            .pointerInput(page, w, h) { detectTapGestures(onTap = { tap(across(it.x), height(it.y)) }, onDoubleTap = { if (zoom > 1f) home() else zoomTo(2.2f, it) }, onLongPress = { hold(height(it.y)) }) }
-            .pointerInput(page, w, h) {
+            .pointerInput(page, w, h, marker) { detectTapGestures(onTap = { tap(across(it.x), height(it.y)) }, onDoubleTap = { if (zoom > 1f) home() else zoomTo(2.2f, it) }, onLongPress = if (marker) null else { at -> hold(height(at.y)) }) }
+            .pointerInput(page, w, h, marker) {
+                // with the marker in hand one finger draws, and two still move the page
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var moved = 0f; var over = 0f; var two = false
                     do {
                         val e = awaitPointerEvent()
                         val fingers = e.changes.count { it.pressed }
-                        if (fingers >= 2 || zoom > 1f || tall) {
+                        if (fingers >= 2 || (!marker && (zoom > 1f || tall))) {
                             if (fingers >= 2) two = true
                             val z = e.calculateZoom(); val d = e.calculatePan(); moved += d.getDistance()
                             if (fingers >= 2) zoomTo(zoom * z, e.calculateCentroid(useCurrent = false))
@@ -270,7 +271,7 @@ private fun PdfPageView(pdf: PdfPages, index: Int, crop: Boolean, filter: ColorF
                         }
                     } while (e.changes.any { it.pressed })
                     // zoomed in, a pull well past the page's edge turns it
-                    if (!two && zoom > 1f && kotlin.math.abs(over) > 96.dp.toPx()) onTurn(if ((over > 0) == rtl) 1 else -1)
+                    if (!marker && !two && zoom > 1f && kotlin.math.abs(over) > 96.dp.toPx()) onTurn(if ((over > 0) == rtl) 1 else -1)
                 }
             }, contentAlignment = Alignment.Center) {
             Image(page.bitmap.asImageBitmap(), "صفحة ${index + 1}", Modifier.size(with(density) { pw.toDp() }, with(density) { ph.toDp() })

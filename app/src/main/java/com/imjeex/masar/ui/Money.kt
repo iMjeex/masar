@@ -107,14 +107,7 @@ fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: 
     val close = { sheet = null }
     when (val s = sheet) {
         null -> {}
-        MoneySheet.Salary -> Sheet(close, "salary_sheet", "نزول الراتب") {
-            if (all.prefs.trial) Text("هذا أول راتب حقيقي: اللي جربته من مصاريف ينمسح، وفواتيرك وديونك وأهدافك تبقى.", Modifier.testTag("trial_ends"), style = t.bodyMedium, color = c.onSurfaceVariant)
-            else { Text("ينقفل شهرك الحالي وينحفظ في «الشهور اللي فاتت»، ويبدأ شهر جديد بنفس فواتيرك وتصنيفاتك.", style = t.bodyMedium, color = c.onSurfaceVariant)
-            mo?.let { x -> b.duesOf(x).filter { it.kind != Due.GOAL && !it.paid }.takeIf { it.isNotEmpty() }?.let { l -> Note("بدون علامة دفع: ${l.joinToString("، ") { b.shown(it) }}. تنتقل معك للشهر الجديد. لو دفعتها، علّمها أول.", Icons.Info, 4) }
-                b.duesOf(x).filter { it.kind == Due.GOAL && !it.paid }.takeIf { it.isNotEmpty() }?.let { l -> Note("ما ادخرت لـ: ${l.joinToString("، ") { it.name }}، فمبلغها يرجع لمحفظتك مع الفائض. لو ادخرته، علّمه أول.", Icons.Info, 4) } }
-            mo?.let { x -> b.inHand(x).takeIf { it > 0 }?.let { Note("باقي معك ${secret(it)} ريال، ينضاف لمحفظتك كفائض من راتب ${Days.salaryMonth(x.nextPay)}. اكتب راتبك الجديد بس.", Icons.Wallet, 1, Modifier.testTag("carry_says")) } } }
-            SalaryForm(all, m, app) { close(); if (!all.prefs.trial) undoMonth() }
-        }
+        MoneySheet.Salary -> mo?.let { SalaryCame(all, it, m, close) { sum, next -> if (all.prefs.trial || it.salary == 0L) app.beginReal(sum, emptyList(), next) else { app.startMonth(sum, emptyList(), next); undoMonth() } } }
         MoneySheet.EditMonth -> mo?.let { SalarySheet(all, it, m, app, { page.value = "home"; close() }, close) }
         MoneySheet.Extra -> ExtraSheet(app, close, say)
         MoneySheet.Export -> ExportSheet(b, app, close, say)
@@ -187,7 +180,7 @@ fun chain(share: Float) = when { share >= 1f -> R.drawable.chain_2; share >= .5f
 /** The salary: how much, when it came or comes, and the button that begins the month with it. */
 @Composable
 private fun SalaryCard(all: All, mo: Month, calendar: Long, soon: Boolean, late: Boolean, app: App, open: (MoneySheet) -> Unit) = Card(Modifier.fillMaxWidth().testTag("salary_card")) {
-    val none = mo.salary == 0L; val sum = if (none) all.prefs.salary * 100 else mo.salary; val next = Money.nextPay(calendar, all.prefs.payday); var ask by remember { mutableStateOf(false) }
+    val none = mo.salary == 0L; val sum = if (none) all.prefs.salary * 100 else mo.salary; val next = Money.nextPay(calendar, all.prefs.payday)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("الراتب", style = t.titleMedium, color = c.onSurfaceVariant)
@@ -197,8 +190,7 @@ private fun SalaryCard(all: All, mo: Month, calendar: Long, soon: Boolean, late:
         if (sum > 0) IconButton({ open(MoneySheet.EditMonth) }, Modifier.size(48.dp).testTag("edit_salary")) { Icon(Icons.Pencil, "عدّل الراتب", Modifier.size(20.dp), tint = c.onSurfaceVariant) }
     }
     if (sum == 0L) MainButton("أضف الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("add_salary"), Icons.Plus) { open(MoneySheet.EditMonth) }
-    else if (soon) MainButton("نزل الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("salary_late"), Icons.Banknote) { if (none) ask = true else open(MoneySheet.Salary) }
-    if (ask) SalaryCame(sum, next, all.money.tried(mo, calendar, all.prefs.dayStart).size, { ask = false }) { app.beginReal(sum, emptyList(), next) }
+    else if (soon) MainButton("نزل الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("salary_late"), Icons.Banknote) { open(MoneySheet.Salary) }
 }
 /** What stands for an amount he has covered. */
 const val COVERED = "••••"
@@ -336,14 +328,15 @@ fun CategoryLine(b: Money, mo: Month, x: Category, modifier: Modifier = Modifier
 @Composable
 private fun Where(b: Money, mo: Month, m: Moment, dayStart: Int) = Card(Modifier.fillMaxWidth().testTag("where")) {
     val drains = b.drains(mo); val held = b.duesOf(mo).sumOf { it.amount }; val income = b.income(mo).coerceAtLeast(1)
-    CardTitle("توزيع راتبك")
+    CardTitle("توزيع راتبك"); val covered = LocalCovered.current
+    if (mo.salary == 0L) { Text("يطلع لك التوزيع هنا بعد نزول الراتب.", Modifier.testTag("where_waits"), style = t.bodyMedium, color = c.onSurfaceVariant); return@Card }
     if (drains.isEmpty() && held == 0L) { Text("أول ما تسجّل فاتورة أو مصروف يطلع لك التوزيع هنا.", style = t.bodyMedium, color = c.onSurfaceVariant); return@Card }
     val parts = buildList {
         if (held > 0) add(Triple("التزاماتك", held, c.secondary)); drains.forEach { add(Triple(it.name, it.amount, moneyColor(it.category.color))) }
-        b.free(mo).let { if (it > 0) add(Triple("الباقي", it, c.surfaceContainerHighest)) }
+        if (!covered) b.free(mo).let { if (it > 0) add(Triple("الباقي", it, c.surfaceContainerHighest)) }
     }
     val sum = parts.sumOf { it.second }.toFloat()
-    val pcts = if (b.free(mo) >= 0) shares(parts.map { it.second }) else parts.map { percent(it.second, income) }
+    val pcts = if (covered || b.free(mo) >= 0) shares(parts.map { it.second }) else parts.map { percent(it.second, income) }
     Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
         Canvas(Modifier.size(124.dp).semantics { contentDescription = "توزيع راتبك: " + parts.indices.joinToString("، ") { "${parts[it].first} ${pcts[it]}" } }) {
             val w = 22.dp.toPx(); var at = -90f; val gap = if (parts.size > 1) 2f else 0f
@@ -353,10 +346,10 @@ private fun Where(b: Money, mo: Month, m: Moment, dayStart: Int) = Card(Modifier
     }
     Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
         val spent = drains.sumOf { it.amount }
-        if (b.carried(mo) > 0) Note("عندك فائض ${money(b.carried(mo))} ريال من راتب ${b.before(mo)?.let { Days.salaryMonth(it.nextPay) }.orEmpty()}", Icons.Wallet, 1, Modifier.testTag("surplus"))
+        if (b.carried(mo) > 0) Note("عندك فائض ${secret(b.carried(mo))} ريال من راتب ${b.before(mo)?.let { Days.salaryMonth(it.nextPay) }.orEmpty()}", Icons.Wallet, 1, Modifier.testTag("surplus"))
         drains.firstOrNull { !it.category.rare }?.let { Note("أكثر شي صرفت عليه: ${it.name}، ${percent(it.amount, spent)} من مصروفك", Icons.Coins, it.category.color, Modifier.testTag("drain")) }
         drains.take(3).mapNotNull { b.inside(mo, it.category) }.take(2).forEach { Note(it, Icons.Info, 7) }
         b.grew(mo, m.now)?.let { Note(it, Icons.TrendingUp, 4) }
-        b.atTheEnd(mo, m.today, dayStart)?.let { if (it >= 0) Note("لو كملت على هالمعدل، يبقى لك ${money(it / 100 * 100)} ريال وقت الراتب", Icons.TrendingUp, 1) else Note("لو كملت على هالمعدل، ينقصك ${money(-it / 100 * 100)} ريال قبل الراتب", Icons.TrendingUp, 0) }
+        b.atTheEnd(mo, m.today, dayStart)?.let { if (it >= 0) Note("لو كملت على هالمعدل، يبقى لك ${secret(it / 100 * 100)} ريال وقت الراتب", Icons.TrendingUp, 1) else Note("لو كملت على هالمعدل، ينقصك ${secret(-it / 100 * 100)} ريال قبل الراتب", Icons.TrendingUp, 0) }
     }
 }

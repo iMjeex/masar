@@ -61,7 +61,7 @@ fun App.wipeMoney() = change { m ->
 fun App.beginReal(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long) = change { m ->
     val now = Clock.now(); val x = m.fresh(salary, nextPay, now, prefsNow().dayStart) ?: return@change
     x.spends.forEach { dao.dropSpend(it.id) }; x.incomes.forEach { dao.dropIncome(it.id) }; x.dropDues.forEach { dao.dropDue(it.id) }
-    dao.putDues(x.dues); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), x.month.id, a, s, now) }); dao.putMonths(listOf(x.month))
+    dao.putPlans(x.plans); dao.putDues(x.dues); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), x.month.id, a, s, now) }); dao.putMonths(listOf(x.month))
     prefs { it.copy(trial = false) }
 }
 /** Once, for a phone that began with the first seven categories: the fuller set is added, "أخرى" becomes only for the rare, and what fell into it because the app did not know the word goes where it belongs. */

@@ -136,7 +136,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             var sure by remember { mutableStateOf(false) }
             CardTitle("تصفير الميزانية"); Text("يمسح الأرقام المسجلة: الرواتب والمصاريف وكل دفعة سجلتها. وتبقى قوائمك مثل ما جهزتها: الفواتير والديون والادخار والتصنيفات.", style = t.bodyMedium, color = c.onSurfaceVariant)
             QuietButton("صفّر الميزانية", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("money_wipe")) { sure = true }
-            if (sure) Ask("مسح أرقام الميزانية", "تنمسح الرواتب والمصاريف والدفعات، وتبقى قوائم الفواتير والديون والادخار. الممسوح ما يرجع إلا من نسخة احتياطية. لو تبغى ترجع لها بعدين، احفظ نسخة أول.", "إيه، امسح", { sure = false }) { app.wipeMoney(); say("تصفّرت الأرقام، وقوائمك باقية", null) {} }
+            if (sure) Ask("مسح أرقام الميزانية", "تنمسح الرواتب والمصاريف والدفعات، وتبقى قوائم الفواتير والديون والادخار. الممسوح ما يرجع إلا من نسخة احتياطية. لو تبغى ترجع لها بعدين، احفظ نسخة أول.", "امسح الأرقام", { sure = false }) { app.wipeMoney(); say("تصفّرت الأرقام، وقوائمك باقية", null) {} }
         }
         Card(Modifier.fillMaxWidth()) {
             CardTitle("النسخة الاحتياطية"); Text("بياناتك على جوالك بس. احفظ نسخة في مكان ثاني عشان ما تضيع لو تغيّر الجوال. ملفات الكتب نفسها ما تدخل في النسخة، بس تظليلاتك ومكانك فيها.", style = t.bodyMedium, color = c.onSurfaceVariant)

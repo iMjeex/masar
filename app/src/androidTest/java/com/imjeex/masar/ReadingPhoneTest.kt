@@ -91,6 +91,10 @@ class ReadingPhoneTest {
             tap("read"); see("pdf_page_0"); rest(1500); shot("50_page"); tap("pdf_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; see("pdf_pager"); see("listen_bar"); rest(900); shot("51_listening"); tap("listen_stop"); rest(700)
             tap("pdf_mark"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.none { it.bookId == b.id }) { ui.swipe(w * 9 / 10, y + down * 40, w / 4, y + down * 40, 40); rest(700) }
             until("a highlight") { runBlocking { lib.dao.highlightList() }.any { it.bookId == b.id } }; val h = runBlocking { lib.dao.highlightList() }.first { it.bookId == b.id }; assertEquals(said.substring(h.start, h.end), h.text); tap("marker_done"); rest(900); shot("52_marked")
+            // drawn larger, one finger still marks and the page stays where it is
+            val n = runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id }; rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1500); tap("pdf_mark"); see("marker_done")
+            for (down in 0..5) if (runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id } == n) { ui.swipe(w * 8 / 10, y + 120 + down * 60, w / 4, y + 120 + down * 60, 40); rest(700) }
+            until("marked while large") { runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id } > n }; tap("marker_done"); rest(700); shot("52b_marked_large"); rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1200)
             tap("pdf_look"); see("display_sheet"); tap("paper_ليلي"); rest(900); shot("53_night"); tap("paper_ورق"); rest(500); tap("display_tab_PAGE"); tap("crop_false"); rest(1500); shot("54_whole"); tap("crop_true"); rest(900)
             // another letter: the same page in it, and the panel stays
             tap("display_tab_FONT"); tap("font_Scheherazade"); see("text_pager"); see("display_sheet"); rest(1500); shot("55_letter"); tap("display_close"); rest(700); shot("56_text")

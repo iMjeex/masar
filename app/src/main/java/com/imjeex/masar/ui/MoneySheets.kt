@@ -42,32 +42,24 @@ private fun NumberField(value: String, onChange: (String) -> Unit, label: String
 private fun Since(now: Boolean, onPick: (Boolean) -> Unit) { Text("بداية الحجز", style = t.titleSmall, color = c.onSurfaceVariant); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("راتبي الحالي", now, Modifier.testTag("since_now")) { onPick(true) }; Chip("الراتب الجاي", !now, Modifier.testTag("since_next")) { onPick(false) } } }
 private fun early(mo: Month, m: Moment) = mo.nextPay - Days.of(m.now, 0) >= 15
 
+/** The one question before a salary is counted: one press to say it came, and this one to be sure. It says all that is about to change. */
 @Composable
-fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
-    val open = all.money.month ?: return; val calendar = Days.of(m.now, 0); val trying = all.prefs.trial; val next = Money.nextPay(calendar, all.prefs.payday)
-    var ask by remember { mutableStateOf(false) }; var salary by rememberSaveable { mutableStateOf(if (all.prefs.salary > 0) "${all.prefs.salary}" else "") }
-    val sums = rememberSaveable(saver = texts) { mutableStateListOf() }; val names = rememberSaveable(saver = texts) { mutableStateListOf() }; var saved by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
-        MoneyField(salary, { salary = it }, "الراتب", "salary_amount", big = true)
-        Text("راتبك الجاي ${Days.dayDate(next)}، بعد ${days((next - calendar).toInt())}", Modifier.testTag("next_pay"), style = t.bodyMedium, color = c.onSurfaceVariant)
-        sums.indices.forEach { i -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MoneyField(sums[i], { sums[i] = it }, "مبلغ الدخل الإضافي", "extra_$i", Modifier.weight(1f))
-            IconButton({ sums.removeAt(i); names.removeAt(i) }) { Icon(Icons.X, "شيل هالمبلغ", Modifier.size(18.dp), tint = c.onSurfaceVariant) }
-        }; Source(names[i], "extra_name_$i") { names[i] = it } }
-        QuietButton("مصدر دخل إضافي", Modifier.fillMaxWidth().testTag("extra_add"), Icons.Plus) { sums.add(""); names.add("") }
-        if (sums.any { amount(it) > 0 }) Text("المجموع ${money(amount(salary) + sums.sumOf { amount(it) })} ريال", Modifier.testTag("month_sum"), style = t.titleMedium)
-        fun begin() { if (!saved) { saved = true; val extra = sums.indices.map { amount(sums[it]) to names[it].trim() }.filter { it.first > 0 }; if (trying) app.beginReal(amount(salary), extra, next) else app.startMonth(amount(salary), extra, next); onDone() } }
-        MainButton("ابدأ الشهر", Modifier.fillMaxWidth().testTag("month_start"), enabled = amount(salary) > 0) { ask = true }
-        // one press too many would close his month: nothing is counted until he says so
-        if (ask) { val n = if (trying) all.money.tried(open, calendar, all.prefs.dayStart).size else 0; SalaryCame(amount(salary), next, n, { ask = false }) { begin() } }
+fun SalaryCame(all: All, mo: Month, m: Moment, onDismiss: () -> Unit, onYes: (salary: Long, next: Long) -> Unit) {
+    val b = all.money; val p = all.prefs; val calendar = Days.of(m.now, 0); val salary = if (p.salary > 0) p.salary * 100L else mo.salary; val next = Money.nextPay(calendar, p.payday)
+    val said = buildList {
+        add((if (LocalCovered.current) "" else "راتبك ${money(salary)} ريال. ") + "يبدأ الحساب من الحين إلى ${Days.dayDate(next)}.")
+        if (p.trial || mo.salary == 0L) {
+            val gone = b.tried(mo, calendar, p.dayStart).size; val came = b.incomesOf(mo).any { Days.of(it.at, p.dayStart) < minOf(mo.nextPay, calendar) }
+            if (gone > 0) add("تنمسح المصاريف المسجلة قبله: ${spendsCount(gone)}."); if (came) add("ينمسح الدخل الإضافي المسجل قبله.")
+        } else {
+            val open = b.duesOf(mo).filter { !it.paid }
+            open.filter { it.kind != Due.GOAL }.takeIf { it.isNotEmpty() }?.let { l -> add("بدون علامة دفع، وتنتقل للشهر الجديد: ${l.joinToString("، ") { b.shown(it) }}.") }
+            open.filter { it.kind == Due.GOAL }.takeIf { it.isNotEmpty() }?.let { l -> add("ما ادخرت لـ: ${l.joinToString("، ") { it.name }}، ومبلغها يرجع مع الفائض.") }
+            b.inHand(mo).takeIf { it > 0 }?.let { add("باقي معك ${secret(it)} ريال، تنضاف كفائض من راتب ${Days.salaryMonth(mo.nextPay)}.") }
+        }
     }
+    Ask("تأكيد نزول الراتب", said.joinToString("\n\n"), "تأكيد", onDismiss, loses = false) { onYes(salary, next) }
 }
-/** The one question before a salary is counted. [gone]: how many spends from before it are thrown away with it. */
-@Composable
-fun SalaryCame(salary: Long, next: Long, gone: Int, onDismiss: () -> Unit, onYes: () -> Unit) =
-    Ask("تأكيد نزول الراتب", "راتبك ${money(salary)} ريال، ويبدأ الحساب من الحين إلى ${Days.dayDate(next)}." + if (gone > 0) " وتنمسح المصاريف المسجلة قبله: ${spendsCount(gone)}." else "", "تأكيد", onDismiss, loses = gone > 0, onYes = onYes)
-
-private val texts = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<String>, String>({ it.toList() }, { it.toMutableStateList() })
 
 /** Everything about the salary in one place: how much, on which day, and the most he wants to spend of it. */
 @Composable
@@ -185,10 +177,11 @@ fun PutSheet(b: Money, mo: Month, at: MoneySheet.Put, app: App, m: Moment, daySt
     val cat = b.everyCategory.firstOrNull { it.id == at.category } ?: return; val name = b.nameOf(at.category, at.item); val here = b.spendsOf(mo).filter { it.category == at.category && (at.item == 0L || it.item == at.item) }.sortedByDescending { it.at }
     var back by rememberSaveable { mutableStateOf(false) }; var sum by rememberSaveable { mutableStateOf("") }; var note by rememberSaveable { mutableStateOf("") }; var editing by remember { mutableStateOf<Spend?>(null) }; var saved by remember { mutableStateOf(false) }
     val a = amount(sum); val all = here.sumOf { it.amount }; val free = b.free(mo); val tooMuch = back && a > all
+    val none = mo.salary == 0L || LocalCovered.current; fun left(h: Long) = if (none) "" else "، ويبقى لك ${money(h)}"     // before the salary there is nothing to be left of
     Sheet(close, "put_sheet", if (at.item == 0L) name else "$name (${cat.name})") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("صرفت", !back, Modifier.testTag("put_out")) { back = false }; Chip("رجع لي مبلغ", back, Modifier.testTag("put_back")) { back = true } }
         MoneyField(sum, { sum = it }, if (back) "المبلغ اللي رجع" else "المبلغ", "put_amount", big = true); Field(note, { note = it.cut(40) }, if (back) "اللي رجّعته (اختياري)" else "ملاحظة (اختياري)", "put_note")
-        if (a > 0) Text(when { tooMuch -> "صرفت على $name هالشهر ${money(all.coerceAtLeast(0))} بس. لو اللي رجّعته من شهر فات، عادي سجّله."; back -> "مجموع $name يصير ${money(all - a)}، ويبقى لك ${money(free + a)}"; else -> "مجموع $name يصير ${money(all + a)}، ويبقى لك ${money(free - a)}" }, Modifier.testTag("put_says"), style = t.bodyMedium, color = if (!back && free - a < 0) c.error else c.onSurfaceVariant)
+        if (a > 0) Text(when { tooMuch -> "صرفت على $name هالشهر ${money(all.coerceAtLeast(0))} بس. لو اللي رجّعته من شهر فات، عادي سجّله."; back -> "مجموع $name يصير ${money(all - a)}" + left(free + a); else -> "مجموع $name يصير ${money(all + a)}" + left(free - a) }, Modifier.testTag("put_says"), style = t.bodyMedium, color = if (!back && !none && free - a < 0) c.error else c.onSurfaceVariant)
         MainButton(if (back) "سجّل الاسترجاع" else "سجّلها", Modifier.fillMaxWidth().testTag("put_save"), enabled = a > 0) {
             if (!saved) { saved = true; val l = listOf(Spend(Ids.next(), mo.id, at.category, at.item, if (back) -a else a, Clock.now(), note.trim())); app.spend(l); say(if (back) "رجع لك ${money(a)} من $name" else "انسجلت ${money(a)} على $name", "تراجع") { app.dropSpends(l) }; close() }
         }
