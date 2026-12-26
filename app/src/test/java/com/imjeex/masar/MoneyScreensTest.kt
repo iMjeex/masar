@@ -90,6 +90,11 @@ class MoneyScreensTest {
         tapDown("go_bills"); see("later_قرض عقاري"); shot("t2_bills"); tap("money_back")
         now = ms("2026-12-27T17:00:00"); runBlocking { app.prefs { it } }; tapDown("salary"); see("salary_sheet"); see("trial_ends"); type("salary_amount", "7500"); tapDown("month_start"); see("yes"); shot("t3_confirm"); tap("yes"); until("real") { m -> m.months.size == 1 && m.spends.isEmpty() && m.month!!.salary == 7_500_00L && m.carried(m.month!!) == 0L && m.duesOf(m.month!!).map { it.name }.toSet() == setOf("إيجار", "قرض عقاري") && m.duesOf(m.month!!).none { it.paid } }
     }
+    @Test fun moneyStartsOverOnlyWhenHeSaysSo() {
+        lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); see("me"); tapDown("money_wipe"); see("yes"); shot("w0_sure")
+        val before = runBlocking { app.dao.categoryList().size }; tap("yes"); until("wiped") { it.months.isEmpty() && it.spends.isEmpty() && it.dues.isEmpty() && it.incomes.isEmpty() && it.plans.isEmpty() }
+        rule.onNodeWithTag("money_wipe").assertDoesNotExist(); org.junit.Assert.assertEquals(before, runBlocking { app.dao.categoryList().size }); shot("w1_after")
+    }
     @Test fun billsGoalsDebts() {
         open("2026-12-27T16:30:00"); tapDown("month_start"); see("money"); until("next month's salary") { it.month?.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() }
         val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); assertNull("nothing to remind of", alarm.peekNextScheduledAlarm())
