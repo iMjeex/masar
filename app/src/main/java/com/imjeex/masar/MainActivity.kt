@@ -47,7 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليوم", { Icons.House }), BOOKS("كتبي", { Icons.BookOpen }), LEARN("التعلّم", { Icons.Flame }), MONEY("الفلوس", { Icons.Wallet }), ME("أنا", { Icons.User }) }
+enum class Tab(val title: String, val icon: () -> ImageVector) { TODAY("اليوم", { Icons.House }), BOOKS("كتبي", { Icons.BookOpen }), LEARN("التعلّم", { Icons.Flame }), MONEY("الميزانية", { Icons.Wallet }), ME("أنا", { Icons.User }) }
 
 class MainActivity : ComponentActivity() {
     /** Arabic with the digits 0 to 9 everywhere, whatever the phone's own language is. */

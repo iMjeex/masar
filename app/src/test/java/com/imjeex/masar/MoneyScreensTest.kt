@@ -95,10 +95,15 @@ class MoneyScreensTest {
         lived(); open("2026-12-28T16:00:00"); tap("tab_MONEY"); see("money"); tapDown("salary"); see("next_pay"); shot("b2b_twice"); tapDown("month_start"); see("yes"); tap("yes")
         until("still 27 January") { it.months.size == 3 && it.month?.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() }
     }
-    @Test fun moneyStartsOverOnlyWhenHeSaysSo() {
-        lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); see("me"); tapDown("money_wipe"); see("yes"); shot("w0_sure")
-        val before = runBlocking { app.dao.categoryList().size }; tap("yes"); until("wiped") { it.months.isEmpty() && it.spends.isEmpty() && it.dues.isEmpty() && it.incomes.isEmpty() && it.plans.isEmpty() }
-        rule.onNodeWithTag("money_wipe").assertDoesNotExist(); org.junit.Assert.assertEquals(before, runBlocking { app.dao.categoryList().size }); shot("w1_after")
+    @Test fun startingOverKeepsHisLists() {
+        lived(); open("2027-01-05T18:00:00"); val was = runBlocking { app.moneyNow() }; tap("tab_ME"); see("me"); tapDown("money_wipe"); see("yes"); shot("w0_sure"); tap("yes")
+        until("numbers gone") { it.months.isEmpty() && it.spends.isEmpty() && it.incomes.isEmpty() && it.dues.none { d -> d.paid } }
+        until("lists stay") { m -> m.plans == was.plans && m.everyCategory == was.everyCategory && m.everyItem == was.everyItem && m.kept.map { it.name }.toSet() == setOf("إيجار", "فاتورة زين", "تمارا") && m.plansOf(Due.GOAL).all { p -> m.reached(p) == p.start } }
+        rule.onNodeWithTag("money_wipe").assertDoesNotExist(); shot("w1_after"); tap("tab_MONEY"); see("kept"); shot("w2_start")
+        type("salary_amount", "7500"); tapDown("month_start"); see("money")
+        fun back(m: Money) = m.kept.isEmpty() && m.duesOf(m.month!!).let { l -> l.filter { it.kind == Due.BILL }.map { it.name }.toSet() == setOf("إيجار", "فاتورة زين", "تمارا") && l.any { it.kind == Due.DEBT } && l.any { it.kind == Due.GOAL } && l.none { it.paid } }
+        until("all back") { it.month != null && back(it) }; shot("w3_back")
+        app.undoMonth(); until("kept again") { it.months.isEmpty() && it.kept.size == 3 }
     }
     @Test fun billsGoalsDebts() {
         open("2026-12-27T16:30:00"); tapDown("month_start"); see("money"); until("next month's salary") { it.month?.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() }
