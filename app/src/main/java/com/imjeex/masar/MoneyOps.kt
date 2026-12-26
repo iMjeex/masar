@@ -39,6 +39,11 @@ fun App.startMonth(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long,
     dao.putMonths(listOfNotNull(m.month?.copy(closedAt = now), Month(id, now, salary, nextPay)))     // last and at once: there is never a month without its bills
     if (m.everyCategory.isEmpty()) { val l = Money.starterCategories(); dao.putCategories(l); dao.putItems(Money.starterItems(l.first { it.icon == "car" })); prefs { it.copy(kinds = 2) } }
 }
+/** He asked to start his money over: every salary, spend, bill, debt and saving goes. His categories stay, and an aim that followed a saving stays without it. */
+fun App.wipeMoney() = change { _ ->
+    dao.wipeMonths(); dao.wipeSpends(); dao.wipeIncomes(); dao.wipeDues(); dao.wipePlans()
+    dao.putAims(dao.aimList().filter { it.plan > 0 }.map { it.copy(plan = 0) }); prefs { it.copy(trial = false) }
+}
 /** The first real salary after trying: the same month begins anew, and nothing is carried. It happens once. */
 fun App.beginReal(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long) = change { m ->
     val now = Clock.now(); val x = m.fresh(salary, nextPay, now, prefsNow().dayStart) ?: return@change

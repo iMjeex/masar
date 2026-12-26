@@ -30,6 +30,7 @@ import com.imjeex.masar.App
 import com.imjeex.masar.R
 import com.imjeex.masar.remind
 import com.imjeex.masar.setQuiet
+import com.imjeex.masar.wipeMoney
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
@@ -131,6 +132,12 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             SettingRow(Icons.Wallet, "الراتب والميزانية", null, if (p.salary > 0) riyals(p.salary) + "، يوم ${p.payday}" else if (p.budget > 0) "الميزانية ${riyals(p.budget)}" else "ما حددته", Modifier.testTag("set_money")) { open = "money" }
             SettingRow(Icons.House, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
+        }
+        if (all.money.months.isNotEmpty() || all.money.plans.isNotEmpty()) Card(Modifier.fillMaxWidth()) {
+            var sure by remember { mutableStateOf(false) }
+            CardTitle("تصفير الفلوس"); Text("يمسح الرواتب والمصاريف والفواتير والديون والادخار، وتبدأ من جديد. تصنيفاتك وباقي التطبيق ما تتأثر.", style = t.bodyMedium, color = c.onSurfaceVariant)
+            QuietButton("صفّر الفلوس", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("money_wipe")) { sure = true }
+            if (sure) Ask("تمسح كل سجلات الفلوس؟", "ما ترجع إلا من نسخة احتياطية محفوظة. لو تبغى ترجع لها بعدين، احفظ نسخة أول.", "إيه، امسح", { sure = false }) { app.wipeMoney(); say("تصفّرت الفلوس", null) {} }
         }
         Card(Modifier.fillMaxWidth()) {
             CardTitle("النسخة الاحتياطية"); Text("بياناتك على جوالك بس. احفظ نسخة في مكان ثاني عشان ما تضيع لو تغيّر الجوال. ملفات الكتب نفسها ما تدخل في النسخة، بس تظليلاتك ومكانك فيها.", style = t.bodyMedium, color = c.onSurfaceVariant)
