@@ -172,7 +172,7 @@ private fun LightRow() {
 
 /** The look's panel over the book: low, with nothing darkened behind it. */
 @Composable
-fun BoxScope.LookOverPage(show: Boolean, p: ReadPrefs, onClose: () -> Unit, original: Original? = null) {
+fun BoxScope.LookOverPage(show: Boolean, p: ReadPrefs, original: Original? = null, onClose: () -> Unit) {
     androidx.activity.compose.BackHandler(show, onClose)
     androidx.compose.animation.AnimatedVisibility(show, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(c.background)
