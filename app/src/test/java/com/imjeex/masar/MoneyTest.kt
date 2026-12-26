@@ -33,6 +33,15 @@ class MoneyTest {
         assertEquals("his own budget can only make it smaller", (1_000_00L - 55_00) / 30 / 100 * 100, m.daily(x, today, 900, 1_000_00).limit); assertEquals(1, m.daysLeft(x, day("2027-02-03")))
         assertEquals("after an over-spent start nothing is open", 0, m.copy(months = listOf(x.copy(salary = 0))).daily(x.copy(salary = 0), today, 900, 0).limit)
     }
+    @Test fun overTheLimitTodayAndANewOneTomorrow() {
+        val x = base().month!!; val today = day("2026-12-30"); val whole = base().daily(x, today, 900, 0).limit; val m = base(Spend(1, 100, 1, 0, whole + 100_00, at("2026-12-30T20:00:00")))
+        assertEquals("below nothing by what went over", -100_00L, m.daily(x, today, 900, 0).left)
+        val next = m.daily(x, today + 1, 900, 0); assertEquals("nothing spent yet, so green again", 0f, next.share); assertEquals("a new limit out of what is left", m.free(x) / m.daysLeft(x, today + 1) / 100 * 100, next.limit); assertEquals(next.limit, next.left)
+    }
+    @Test fun theBarWarmsLittleByLittle() {
+        val g = androidx.compose.ui.graphics.Color(0xFF557139); val a = androidx.compose.ui.graphics.Color(0xFFD09A22); val r = androidx.compose.ui.graphics.Color(0xFFA33B2A); fun h(s: Float) = com.imjeex.masar.ui.heat(s, g, a, r)
+        assertEquals(g, h(0f)); assertEquals(r, h(1f)); assertEquals(r, h(1.4f)); assertEquals("no two steps alike", 11, (0..10).map { h(it / 10f) }.toSet().size)
+    }
     @Test fun theLimitStaysStillWhileHeSpends() {
         val x = base().month!!; val today = day("2026-12-30"); val a = base().daily(x, today, 900, 0); val b = base(Spend(1, 100, 1, 0, 80_00, at("2026-12-30T20:00:00"))).daily(x, today, 900, 0)
         assertEquals(a.limit, b.limit); assertEquals(a.left - 80_00, b.left)
