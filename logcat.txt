@@ -1,0 +1,11 @@
+--------- beginning of main
+12-26 05:29:26.244  4161  4407 I TestRunner: run started: 4 tests
+12-26 05:29:26.245  4161  4407 I TestRunner: started: a_aBookFromAFile(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:30:52.426  4161  4407 I TestRunner: finished: a_aBookFromAFile(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:30:52.427  4161  4407 I TestRunner: started: b_aBookOfPictures(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:31:22.210  4161  4407 I TestRunner: finished: b_aBookOfPictures(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:31:22.234  4161  4407 I TestRunner: started: c_theVoice(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:31:59.196  4161  4407 I TestRunner: finished: c_theVoice(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:31:59.254  4161  4407 I TestRunner: started: d_onThePageItself(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:32:32.073  4161  4407 I TestRunner: finished: d_onThePageItself(com.imjeex.masar.ReadingPhoneTest)
+12-26 05:32:32.103  4161  4407 I TestRunner: run finished: 4 tests, 0 failed, 0 ignored
