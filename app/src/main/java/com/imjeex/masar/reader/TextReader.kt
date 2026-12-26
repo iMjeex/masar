@@ -171,7 +171,7 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
         val v = Voice.state.value
         if (v?.playing == true) Voice.pause() else if (v != null && v.bookId == book.id && v.page == cur.page && v.start < cur.end && v.end > cur.start) Voice.resume() else Voice.start(ctx, book.id, cur.page, cur.start)
     }
-    LaunchedEffect(Unit) { val w = desk.wish; desk.wish = null; when (w) { Nav.Wish.MARK -> marker = true; Nav.Wish.LISTEN -> listen(); null -> {} } }
+    LaunchedEffect(Unit) { val w = desk.wish; desk.wish = null; when (w) { Nav.Wish.MARK -> marker = true; Nav.Wish.LOOK -> open = Open.DISPLAY; null -> {} } }
 
     fun touch() { if (open == Open.DISPLAY) open = null else controls = !controls }
     fun setNail(page: Int, offset: Int) { nailing = false; app.shelve { nailText(book.id, page, offset, cut.texts[page].drop(offset).take(24)) }; say("ثبّت المسمار هنا") }
@@ -236,14 +236,14 @@ private fun BoxWithConstraintsScope.Pages(book: Book, all: Shelves, cut: Cut, na
     SystemIcons((if (quiet) c.background else pageColor).luminance() < 0.4f)
     val at = chapters?.let { Chapters.current(it, cur.page, (cur.end - 1).coerceAtLeast(cur.start)) } ?: -1
     ReaderTop(quiet, book.title, chapters?.getOrNull(at)?.title, { nav.back() }) {
-        if ("mode" !in hidden) ToolIcon(Icons.Image, "الصفحة الأصلية", false, "to_pdf") { nav.replace(Screen.Pdf(book.id, cur.page)) }
+        if ("mode" !in hidden) ToolIcon(Icons.Image, "الصفحة الأصلية", false, "to_pdf") { app.shelve { prefs { it.copy(asPages = true) } }; nav.replace(Screen.Pdf(book.id, cur.page)) }
         if ("pin" !in hidden) ToolIcon(if (nailHere) Icons.PinOff else Icons.Pin, if (nailHere) "شيل المسمار" else "ثبّت المسمار", false, "pin_btn") { if (nailHere) pullNail() else nailing = true }
         if ("marker" !in hidden) ToolIcon(Icons.Highlighter, "قلم التظليل", false, "marker_btn") { marker = true }
         ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { open = Open.MORE }
     }
     ReaderBottom(quiet, cur.page, book.pages, slide ?: pager.currentPage, list.size, !ltr, { slide = it }, { slide?.let { i -> list[i.coerceIn(0, list.lastIndex)].let { x -> leap(x.page, x.start) }; slide = null } }, above = { ListenBar(p, chapters.orEmpty(), ::listen); if (cur.page >= book.pages - 1) FinishedIt(book, today, ::say) }) {
         if ("chapters" !in hidden) Tool(Icons.List, "الفصول", "tool_btn_chapters") { open = Open.CHAPTERS }
-        if ("font" !in hidden) Tool(Icons.ALargeSmall, "الخط", "font_btn") { open = Open.DISPLAY }
+        if ("font" !in hidden) Tool(Icons.Palette, "العرض", "font_btn") { open = Open.DISPLAY }
         if ("listen" !in hidden) Tool(Icons.Headphones, "استماع", "tool_btn_listen", speaking?.playing == true) { listen() }
         if ("sounds" !in hidden) Tool(Icons.AudioLines, "أصوات", "tool_btn_sounds", sound != null) { open = Open.SOUNDS }
         if ("search" !in hidden) Tool(Icons.Search, "بحث", "search_btn") { open = Open.SEARCH }

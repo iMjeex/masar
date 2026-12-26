@@ -18,9 +18,10 @@ data class ReadPrefs(
     /** Pages fold like paper, or slide. */
     val fold: Boolean = true,
     val justify: Boolean = false,
-    /** normal, sepia or night: the original pages. */
-    val pdfTheme: String = "normal",
-    val crop: Boolean = false,
+    /** The white around the text of an original page is cut away. */
+    val crop: Boolean = true,
+    /** A typeset book is read as its own pages, or as text in a letter and a size of his. */
+    val asPages: Boolean = true,
     val hiddenTools: Set<String> = emptySet(),
     val voiceSpeed: Float = 1f,
     /** Who reads an Arabic book aloud; empty: the phone's own voice. */
@@ -28,7 +29,7 @@ data class ReadPrefs(
     val soundVolume: Float = 0.5f,
 ) {
     fun rows(): List<Setting> = mapOf("look" to look.name, "order" to order.name, "lang" to lang, "font" to font, "fontSize" to "$fontSize", "spacing" to "$spacing", "textColor" to "$textColor", "pageColor" to "$pageColor", "fold" to "$fold", "justify" to "$justify",
-        "pdfTheme" to pdfTheme, "crop" to "$crop", "hiddenTools" to hiddenTools.joinToString(","), "voiceSpeed" to "$voiceSpeed", "voice" to voice, "soundVolume" to "$soundVolume").map { (k, v) -> Setting(BEFORE + k, v) }
+        "trim" to "$crop", "asPages" to "$asPages", "hiddenTools" to hiddenTools.joinToString(","), "voiceSpeed" to "$voiceSpeed", "voice" to voice, "soundVolume" to "$soundVolume").map { (k, v) -> Setting(BEFORE + k, v) }
 
     companion object {
         const val BEFORE = "read_"
@@ -37,7 +38,7 @@ data class ReadPrefs(
             fun on(k: String, or: Boolean) = m[k]?.toBooleanStrictOrNull() ?: or
             fun num(k: String, or: Float, range: ClosedFloatingPointRange<Float>) = m[k]?.toFloatOrNull()?.takeIf { it in range } ?: or
             return ReadPrefs(Look.entries.firstOrNull { it.name == m["look"] } ?: d.look, Order.entries.firstOrNull { it.name == m["order"] } ?: d.order, m["lang"] ?: d.lang, m["font"] ?: d.font, num("fontSize", d.fontSize, 10f..60f), num("spacing", d.spacing, 1f..3f),
-                m["textColor"]?.toIntOrNull() ?: d.textColor, m["pageColor"]?.toIntOrNull() ?: d.pageColor, on("fold", d.fold), on("justify", d.justify), m["pdfTheme"] ?: d.pdfTheme, on("crop", d.crop),
+                m["textColor"]?.toIntOrNull() ?: d.textColor, m["pageColor"]?.toIntOrNull() ?: d.pageColor, on("fold", d.fold), on("justify", d.justify), on("trim", d.crop), on("asPages", d.asPages),
                 m["hiddenTools"].orEmpty().split(",").filter { it.isNotEmpty() }.toSet(), num("voiceSpeed", d.voiceSpeed, .5f..2f), m["voice"] ?: d.voice, num("soundVolume", d.soundVolume, 0f..1f))
         }
     }

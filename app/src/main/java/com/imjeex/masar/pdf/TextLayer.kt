@@ -37,6 +37,25 @@ class TextLayer(ctx: Context, file: File) : Closeable {
      */
     fun rawLines(index: Int): List<Line> = read(index, raw = true)
 
+    /** The page read from where its letters stand, with the box of every character: see [PlacedText]. */
+    fun placed(index: Int): List<PlacedText.Row> = PlacedText.rows(glyphs(index))
+    /** The words of [rows] with their lines and places on the page as it is drawn, whatever its corners and its turn are. */
+    fun spots(index: Int, rows: List<PlacedText.Row>): List<Triple<String, Int, Spot>> = doc.openPage(index).let { page -> try {
+        val n = 20_000; val out = ArrayList<Triple<String, Int, Spot>>()
+        for ((line, r) in rows.withIndex()) {
+            // a line's words are as high as the line: a marker does not go up and down with every letter
+            val ink = r.boxes.filterNotNull(); if (ink.isEmpty()) continue; val low = ink.minOf { it[2] }; val high = ink.maxOf { it[3] }
+            for (m in WORDS.findAll(r.text)) { val b = m.range.mapNotNull { r.boxes[it] }; if (b.isEmpty()) continue
+                val p = page.mapPageCoordsToDevice(0, 0, n, n, 0, b.minOf { it[0] }.toDouble(), high.toDouble()); val q = page.mapPageCoordsToDevice(0, 0, n, n, 0, b.maxOf { it[1] }.toDouble(), low.toDouble())
+                out.add(Triple(m.value, line, Spot(minOf(p.x, q.x) / n.toFloat(), minOf(p.y, q.y) / n.toFloat(), maxOf(p.x, q.x) / n.toFloat(), maxOf(p.y, q.y) / n.toFloat()))) }
+        }
+        out
+    } finally { page.close() } }
+    private fun glyphs(index: Int): List<Glyph> = doc.openPage(index).let { page -> try { val tp = page.openTextPage(); try {
+        val n = tp.textPageCountChars(); val all = if (n > 0) tp.textPageGetText(0, n) else null
+        List(minOf(n.coerceAtLeast(0), all?.length ?: 0)) { i -> val b = tp.textPageGetCharBox(i); if (b == null) Glyph(all!![i], 0f, 0f, 0f, 0f) else Glyph(all!![i], minOf(b.left, b.right), maxOf(b.left, b.right), minOf(b.top, b.bottom), maxOf(b.top, b.bottom)) }
+    } finally { tp.close() } } finally { page.close() } }
+
     private fun read(index: Int, raw: Boolean): List<Line> {
         val page = doc.openPage(index)
         try {
@@ -66,6 +85,7 @@ class TextLayer(ctx: Context, file: File) : Closeable {
     override fun close() { runCatching { doc.close() }; runCatching { fd.close() } }
 
     companion object {
+        private val WORDS = Regex("\\S+")
         private val SWAP = mapOf("ري" to "ير", "مل" to "لم", "ني" to "ين", "هل" to "له")
         private fun isMark(c: Char) = c in 'ً'..'ْ' || c == 'ٰ'
         private fun isCtrl(c: Char) = c in "‏‎‪‫‬\r\n﻿"
@@ -192,7 +212,7 @@ class TextLayer(ctx: Context, file: File) : Closeable {
          * Turns page lines into the page text: drops running headers and page numbers (the reader shows its
          * own) and joins wrapped lines into paragraphs.
          */
-        fun pageText(lines: List<Line>, headers: Set<String>, ligFix: Boolean = false): String {
+        fun pageText(lines: List<Line>, headers: Set<String>, ligFix: Boolean = false, indents: Boolean = false): String {
             // the typesetter's slug ("BOOK_1.indd 40  10/14/2025 4:02 PM") is not part of the book
             val ls = lines.filterNot { SLUG.containsMatchIn(it.text) }.map { if (ligFix) it.copy(text = fixText(it.text)) else it }.toMutableList()
             while (ls.isNotEmpty() && (ONLY_NUMBER.matches(ls.first().text) || ls.first().text in headers)) ls.removeAt(0)
@@ -201,6 +221,8 @@ class TextLayer(ctx: Context, file: File) : Closeable {
             val left = ls.minOf { it.left }; val right = ls.maxOf { it.right }; val w = right - left
             val paras = ArrayList<String>(); val cur = StringBuilder()
             for ((i, l) in ls.withIndex()) {
+                // a first line that is set in begins a new paragraph, however full the one before it was
+                if (indents && l.rtl && i > 0 && cur.isNotEmpty() && right - l.right > l.size * .9f && right - ls[i - 1].right < l.size * .5f) { paras.add(cur.toString()); cur.clear() }
                 if (cur.isNotEmpty()) cur.append(' ')
                 cur.append(l.text)
                 val short = if (l.rtl) l.left - left > w * 0.12f else right - l.right > w * 0.12f
@@ -281,6 +303,35 @@ class TextLayer(ctx: Context, file: File) : Closeable {
             val w = m.value
             val i = (3..w.length - 3).firstOrNull { i -> w[i] in "أإ" && w.substring(i) in words && w.substring(0, i).let { l -> !PREFIX.matches(l) && (l in words || (l.length > 3 && l[0] in "وف" && l.drop(1) in words)) } }
             if (i == null) w else w.substring(0, i) + " " + w.substring(i)
+        }
+
+        /**
+         * The text of every page. The file is read in each way there is, and the one whose words are most like words is kept:
+         * its own order, that order with broken ligatures mended, and the places of the letters ([PlacedText]). [plain]: the same file without its labels.
+         */
+        fun bookText(layer: TextLayer, plain: TextLayer?, alive: () -> Unit = {}): List<String> {
+            fun each(f: (Int) -> List<Line>) = List(layer.count) { p -> alive(); runCatching { f(p) }.getOrDefault(emptyList()) }
+            fun headers(l: List<List<Line>>) = findHeaders(l.map { it.firstOrNull()?.text }) + findHeaders(l.map { it.lastOrNull()?.text })
+            var lines = each(layer::lines)
+            // Arabic typeset in InDesign gives its lam-alef ligatures back broken: only such books get them repaired,
+            // and they read best from the PDF's own lines and spaces (glyph boxes split their words and lines)
+            val ligatures = lines.sumOf { pg -> pg.sumOf { l -> LIG_SIGN.findAll(l.text).count() } } >= 5
+            if (ligatures) lines = each(layer::rawLines)
+            // repeated first and last lines (the book's title, a printer's code) are not the book's words
+            val top = headers(lines); val known = if (ligatures) wordsOf(lines.map { pageText(it, top, true) }) else emptySet()
+            val said = lines.map { l -> if (l.isEmpty()) "" else pageText(l, top, ligatures).let { if (ligatures) splitGlued(it, known) else it } }
+            val faults = PlacedText.broken(said)
+            if (faults > .001) {
+                val rows = List(layer.count) { p -> alive(); best(layer, plain, p).map { Line(it.text, it.left, it.right, it.y, it.rtl, it.size) } }; val ends = headers(rows)
+                val placed = rows.map { l -> if (l.isEmpty()) "" else pageText(l, ends, indents = true) }
+                if (PlacedText.broken(placed) < faults) return placed.map { if (garbled(it)) "" else it }
+            }
+            return said.map { if (garbled(it)) "" else it }
+        }
+        /** The rows of a page from the truer of the two files. */
+        fun best(layer: TextLayer, plain: TextLayer?, page: Int): List<PlacedText.Row> {
+            val a = runCatching { layer.placed(page) }.getOrDefault(emptyList()); val b = plain?.let { runCatching { it.placed(page) }.getOrNull() } ?: return a
+            return if (PlacedText.better(b.joinToString(" ") { it.text }, a.joinToString(" ") { it.text })) b else a
         }
 
         /** Lines that start most pages (book title, chapter name) are running headers. */

@@ -43,7 +43,7 @@ fun Welcome(app: App, light: Light) {
         app.write {
             val day = today(); val names = (picked + own.trim()).filter { it.isNotEmpty() }.distinct()
             if (dao.habitList().isEmpty()) dao.putHabits(names.mapIndexed { i, n -> Habit(i + 1L, n, suggestions.toMap()[n] ?: "target", i, day) })
-            prefs { Prefs(true, name.trim(), wake, start, length, (fields + ownField.trim()).filter { it.isNotEmpty() }.distinct(), salary.toLongOrNull() ?: 0, budget.toLongOrNull() ?: 0, ver = 7, medals = emptySet(), h24 = it.h24) }; settle()
+            prefs { Prefs(true, name.trim(), wake, start, length, (fields + ownField.trim()).filter { it.isNotEmpty() }.distinct(), salary.toLongOrNull() ?: 0, budget.toLongOrNull() ?: 0, ver = 8, medals = emptySet(), h24 = it.h24) }; settle()
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.background).testTag("welcome")) {

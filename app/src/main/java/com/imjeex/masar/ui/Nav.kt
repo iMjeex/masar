@@ -21,8 +21,10 @@ class Nav(start: List<Screen> = listOf(Screen.Shelves)) {
     /** A book is open: it has the whole screen. */
     val reading get() = top is Screen.Text || top is Screen.Pdf
     /** What he pressed on the original page and only the text can do: the text opens and does it. */
-    enum class Wish { MARK, LISTEN }
+    enum class Wish { MARK, LOOK }
     var wish: Wish? = null
+    /** He reads typeset books as their own pages. */
+    var pages = true
     fun go(s: Screen) { stack.add(s) }
     fun replace(s: Screen) { stack[stack.lastIndex] = s }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
@@ -31,10 +33,10 @@ class Nav(start: List<Screen> = listOf(Screen.Shelves)) {
     fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
 
     /** Opens the book where he left it. */
-    fun open(b: Book) = go(if (b.hasText) Screen.Text(b.id, b.lastPage, -1) else Screen.Pdf(b.id, b.lastPage))
+    fun open(b: Book) = go(if (b.hasText && !pages) Screen.Text(b.id, b.lastPage, -1) else Screen.Pdf(b.id, b.lastPage))
     /** At the nail when there is one, else where he left it. */
-    fun carryOn(b: Book) { val n = b.nail ?: return open(b); go(if (b.hasText) Screen.Text(b.id, n.page, if (n.inText) n.offset else 0) else Screen.Pdf(b.id, n.page, if (n.inText) -1f else n.fraction)) }
-    fun goTo(b: Book, page: Int, offset: Int = 0) = go(if (b.hasText) Screen.Text(b.id, page, offset) else Screen.Pdf(b.id, page))
+    fun carryOn(b: Book) { val n = b.nail ?: return open(b); go(if (b.hasText && !pages) Screen.Text(b.id, n.page, if (n.inText) n.offset else 0) else Screen.Pdf(b.id, n.page, if (n.inText) -1f else n.fraction)) }
+    fun goTo(b: Book, page: Int, offset: Int = 0) = go(if (b.hasText && !pages) Screen.Text(b.id, page, offset) else Screen.Pdf(b.id, page))
 
     companion object {
         /** The phone may close the app behind his back; coming back must land on the same book. */

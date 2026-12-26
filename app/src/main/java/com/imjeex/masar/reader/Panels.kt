@@ -82,6 +82,9 @@ private fun Bar(value: Float, range: ClosedFloatingPointRange<Float>, tag: Strin
     Slider(value, onChange, Modifier.testTag(tag), onValueChangeFinished = onDone, valueRange = range,
         colors = SliderDefaults.colors(thumbColor = c.tertiary, activeTrackColor = c.tertiary, inactiveTrackColor = c.surfaceContainer))
 
+/** Over an original page: whether the book has text, and what happens when he chooses a letter or a size. */
+class Original(val hasText: Boolean, val onLetter: () -> Unit)
+
 private enum class LookTab(val title: String) { FONT("الخط"), COLOURS("الألوان"), PAGE("الصفحة") }
 
 /** A slider with its name and its value on the same line, so the panel stays low. */
@@ -98,19 +101,19 @@ private fun SliderRow(name: String, value: Float, says: String, range: ClosedFlo
  * still on the slider. In the settings there is no page behind, so a sample stands on top.
  */
 @Composable
-fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = null) {
+fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = null, original: Original? = null) {
     val ctx = LocalContext.current; val app = ctx.app
-    var tab by remember { mutableStateOf(LookTab.FONT) }
+    var tab by remember { mutableStateOf(if (original == null) LookTab.FONT else LookTab.COLOURS) }
     var size by remember { mutableFloatStateOf(p.fontSize) }
     var spacing by remember { mutableFloatStateOf(p.spacing) }
     fun save(change: (ReadPrefs) -> ReadPrefs) = app.shelve { prefs(change) }
     // each save cuts the book anew: over a book it waits for the finger to rest a moment, not for it to lift
-    LaunchedEffect(size, spacing) { if (live && (size != p.fontSize || spacing != p.spacing)) { kotlinx.coroutines.delay(160); save { it.copy(fontSize = size, spacing = spacing) } } }
+    LaunchedEffect(size, spacing) { if (live && (size != p.fontSize || spacing != p.spacing)) { kotlinx.coroutines.delay(160); save { it.copy(fontSize = size, spacing = spacing) }; original?.onLetter?.invoke() } }
     val done = { save { it.copy(fontSize = size, spacing = spacing) }; Unit }
     Column(Modifier.fillMaxWidth()) {
         if (!live) Sample(p, size, spacing)
         Row(Modifier.fillMaxWidth().padding(top = if (live) 0.dp else 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Segments(LookTab.entries.map { it to it.title }, tab, "display_tab", Modifier.weight(1f)) { v -> tab = v }
+            Segments(LookTab.entries.filter { original?.hasText != false || it != LookTab.FONT }.map { it to it.title }, tab, "display_tab", Modifier.weight(1f)) { v -> tab = v }
             if (onClose != null) IconBtn(Icons.X, "أغلق", Modifier.offset(x = 17.dp).testTag("display_close"), tint = c.onBackground, onClick = onClose)
         }
         // every tab is as high as the tallest: the page above does not jump from one to the other
@@ -119,7 +122,7 @@ fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = n
                 LookTab.FONT -> {
                     val chips = rememberScrollState()
                     Row(Modifier.fillMaxWidth().fadeEnd { chips.canScrollForward }.horizontalScroll(chips), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Fonts.names.forEach { n -> Chip(FONT_NAMES[n] ?: n, p.font == n, Modifier.testTag("font_$n")) { save { it.copy(font = n) } } }
+                        Fonts.names.forEach { n -> Chip(FONT_NAMES[n] ?: n, p.font == n, Modifier.testTag("font_$n")) { save { it.copy(font = n) }; original?.onLetter?.invoke() } }
                     }
                     SliderRow("الحجم", size, "${size.toInt()}", 14f..40f, "size_slider", done) { size = it }
                     SliderRow("التباعد", spacing, "\u2066%.1f\u2069".format(java.util.Locale.US, spacing), 1.1f..2.4f, "spacing_slider", done) { spacing = it }
@@ -147,7 +150,8 @@ fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = n
                 }
                 LookTab.PAGE -> {
                     Segments(listOf(true to "طيّ مثل الورق", false to "انزلاق"), p.fold, "turn", Modifier.fillMaxWidth()) { v -> save { it.copy(fold = v) } }
-                    if (Build.VERSION.SDK_INT >= 29) Segments(listOf(false to "سطور حرّة", true to "سطور متساوية"), p.justify, "justify", Modifier.fillMaxWidth().padding(top = 8.dp)) { v -> save { it.copy(justify = v) } }
+                    if (original != null) Segments(listOf(true to "الأطراف مقصوصة", false to "الصفحة كاملة"), p.crop, "crop", Modifier.fillMaxWidth().padding(top = 8.dp)) { v -> save { it.copy(crop = v) } }
+                    else if (Build.VERSION.SDK_INT >= 29) Segments(listOf(false to "سطور حرّة", true to "سطور متساوية"), p.justify, "justify", Modifier.fillMaxWidth().padding(top = 8.dp)) { v -> save { it.copy(justify = v) } }
                 }
             }
         }
@@ -168,12 +172,12 @@ private fun LightRow() {
 
 /** The look's panel over the book: low, with nothing darkened behind it. */
 @Composable
-fun BoxScope.LookOverPage(show: Boolean, p: ReadPrefs, onClose: () -> Unit) {
+fun BoxScope.LookOverPage(show: Boolean, p: ReadPrefs, onClose: () -> Unit, original: Original? = null) {
     androidx.activity.compose.BackHandler(show, onClose)
     androidx.compose.animation.AnimatedVisibility(show, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(c.background)
             .pointerInput(Unit) { detectTapGestures { } }          // a touch between the controls is not a touch on the page under them
-            .navigationBarsPadding().padding(20.dp, 12.dp).testTag("display_sheet")) { DisplayPanel(p, live = true, onClose) }
+            .navigationBarsPadding().padding(20.dp, 12.dp).testTag("display_sheet")) { DisplayPanel(p, live = true, onClose, original) }
     }
 }
 

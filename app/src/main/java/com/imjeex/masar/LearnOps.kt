@@ -22,7 +22,9 @@ suspend fun App.settle() {
     // the words of typeset books are read more truly now: they are taken out of their files once more, and his marks find their places again. Until then he reads the ones he has
     if (prefsNow().ver == 5) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 6) }; takeTexts() }
     // a look into a file that failed was taken for "pictures", and nothing looked again: every such book is looked at once more
-    if (prefsNow().ver == 6) { dao.bookList().filter { it.text == Book.PICTURES && library.pdf(it.id).exists() }.forEach { library.tryAgain(it.id) }; prefs { it.copy(ver = 7) }; takeTexts() }
+    if (prefsNow().ver == 6) { dao.bookList().filter { it.text == Book.PICTURES && library.pdf(it.id).exists() }.forEach { library.tryAgain(it.id) }; prefs { it.copy(ver = 7) } }
+    // words are found by where their letters stand now: every text is taken once more, and his marks find their places again
+    if (prefsNow().ver == 7) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 8) }; takeTexts() }
 }
 private const val OLD_START = 15 * 60
 

@@ -191,4 +191,29 @@ class BooksTest {
         assertEquals(listOf("الفصل 1" to 5, "الفصل 2" to 17), Chapters.numbered(List(60) { p -> if (p % 12 == 5) "${p / 12 + 1}" else "كلام" }, false).take(2).map { it.title to it.page })
         assertTrue("page numbers are no chapters", Chapters.numbered(List(60) { "${it + 1}" }, false).isEmpty())
     }
+
+    // ---------- words from where their letters stand
+    /** The letters of a page as a file gives them, with their boxes: made from a text of our own by a browser ("turned") and by an office program ("stretched"). */
+    private fun glyphs(name: String): List<List<com.imjeex.masar.pdf.Glyph>> = java.io.DataInputStream(java.util.zip.GZIPInputStream(javaClass.classLoader!!.getResourceAsStream("$name.bin.gz")!!).buffered()).use { d ->
+        List(d.readInt()) { val n = d.readInt(); val text = CharArray(d.readInt()) { d.readUnsignedShort().toChar() }; List(n) { i -> val l = d.readFloat(); val a = d.readFloat(); val r = d.readFloat(); val b = d.readFloat(); com.imjeex.masar.pdf.Glyph(text[i], minOf(l, r), maxOf(l, r), minOf(a, b), maxOf(a, b)) } }
+    }
+    private val truth get() = javaClass.classLoader!!.getResource("truth.txt")!!.readText().split("\n\n")
+    private fun page(l: List<com.imjeex.masar.pdf.PlacedText.Row>) = com.imjeex.masar.pdf.TextLayer.pageText(l.map { com.imjeex.masar.pdf.TextLayer.Line(it.text, it.left, it.right, it.y, it.rtl, it.size) }, emptySet(), indents = true)
+    @Test fun wordsAreReadFromWhereTheirLettersStand() = listOf("turned", "stretched").forEach { name ->
+        val raw = glyphs(name)[0]; val file = raw.joinToString("") { it.c.toString() }; val got = page(com.imjeex.masar.pdf.PlacedText.rows(raw))
+        assertTrue("the file itself has them wrong", com.imjeex.masar.pdf.PlacedText.broken(listOf(file)) > .05); assertEquals(name, truth.take(3), got.split("\n\n").take(3)); assertTrue(com.imjeex.masar.pdf.PlacedText.broken(listOf(got)) < .01)
+    }
+    @Test fun aLabelThatSlippedIsTakenOff() {
+        val c = "BT\n/Span<</ActualText <FEFF0641> >> BDC\n/F4 20 Tf\n<0133> Tj\nEMC\n/Span<</ActualText (a\\)b) >> BDC\n<148E> Tj\nEMC\nET"; val plain = "BT\n/Span BMC\n/F4 20 Tf\n<0133> Tj\nEMC\n/Span BMC\n<148E> Tj\nEMC\nET"
+        assertEquals(plain, String(com.imjeex.masar.pdf.PlainCopy.strip(c.toByteArray())!!)); assertNull(com.imjeex.masar.pdf.PlainCopy.strip(plain.toByteArray()))
+        val z = java.io.ByteArrayOutputStream().also { o -> java.util.zip.DeflaterOutputStream(o).use { it.write(c.toByteArray()) } }.toByteArray(); val from = java.io.File.createTempFile("a", ".pdf"); val to = java.io.File.createTempFile("b", ".pdf")
+        from.writeBytes("%PDF-1.4\n4 0 obj\n<</Filter /FlateDecode /Length ${z.size}>> stream\n".toByteArray() + z + "\nendstream\nendobj\n%%EOF".toByteArray()); assertTrue(com.imjeex.masar.pdf.PlainCopy.make(from, to)); assertEquals("nothing in the file moves", from.length(), to.length())
+        val b = to.readBytes(); val at = String(b, Charsets.ISO_8859_1).indexOf("stream\n") + 7; assertEquals(plain, String(java.util.zip.InflaterInputStream(b.inputStream(at, b.size - at)).readBytes())); from.delete(); to.delete()
+    }
+    @Test fun theVoiceAndTheMarkerKnowTheirPlaceOnThePage() {
+        fun at(x: Float, y: Float) = com.imjeex.masar.pdf.Spot(x, y, x + .1f, y + .04f)
+        val text = "كان الضوء خافتا.\n\nثم غاب"; val map = com.imjeex.masar.pdf.PageMap(text, listOf(Triple("كان", 0, at(.8f, .1f)), Triple("الضوء", 0, at(.6f, .1f)), Triple("خافتا.", 0, at(.4f, .1f)), Triple("ثم", 1, at(.8f, .2f)), Triple("غاب", 1, at(.6f, .2f)), Triple("7", 2, at(.5f, .9f))))
+        val s = map.spots(0, text.length); assertEquals("a piece for each line", 2, s.size); assertEquals(.4f, s[0].left, 1e-4f); assertEquals(.9f, s[0].right, 1e-4f)
+        assertEquals("the stroke is whole words", "الضوء خافتا.", map.stroke(.65f, .11f, .45f, .13f)!!.let { text.substring(it) }); assertEquals("and goes down with the finger", "خافتا.\n\nثم", map.stroke(.45f, .11f, .85f, .21f)!!.let { text.substring(it) }); assertEquals(text.indexOf("غاب"), map.at(.65f, .22f)); assertEquals(-1, map.at(.05f, .5f))
+    }
 }
