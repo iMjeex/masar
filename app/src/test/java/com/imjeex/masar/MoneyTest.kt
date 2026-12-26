@@ -82,8 +82,13 @@ class MoneyTest {
         assertEquals("the same month, so nothing is carried and there is nothing to go back to", 100L, f.month.id); assertEquals(7_500_00, f.month.salary)
         assertEquals("only what was tried", listOf(1L), f.spends.map { it.id }); assertEquals(listOf(5L), f.incomes.map { it.id })
         assertEquals("bills stay, unpaid, and the waiting one begins", listOf("إيجار" to false, "زين" to false), f.dues.filter { it.kind == Due.BILL }.map { it.name to it.paid }); assertTrue(f.dues.all { it.month == 100L })
-        assertEquals("a tried payment and a tried extra are gone", setOf(3L, 4L), f.dropDues.map { it.id }.toSet()); assertEquals(listOf(800_00L), f.dues.filter { it.kind == Due.DEBT }.map { it.amount }); assertTrue("what was saved on the salary's day stays", f.dues.none { it.kind == Due.GOAL } && f.dropDues.none { it.id == 5L })
+        assertEquals("what he paid of the debt before the salary leaves the month", setOf(3L, 4L), f.dropDues.map { it.id }.toSet()); assertEquals("and is still paid", listOf(60L to 2_300_00L), f.plans.map { it.id to it.start }); assertEquals(listOf(800_00L), f.dues.filter { it.kind == Due.DEBT }.map { it.amount }); assertTrue("what was saved on the salary's day stays", f.dues.none { it.kind == Due.GOAL } && f.dropDues.none { it.id == 5L })
         assertEquals("the salary that comes early ends it too: that day's spends are real", listOf(1L), m.fresh(1, day("2027-01-27"), at("2026-12-26T16:00:00"), 0)!!.spends.map { it.id })
+    }
+    /** Two purchases may carry one name; only the late copy of a bill that is there goes. */
+    @Test fun startingOverKeepsBothOfOneName() {
+        val m = Money(listOf(Month(100, 0, 1, 50)), dues = listOf(Due(1, 100, Due.BILL, 0, "تمارا", 220_00, false), Due(2, 100, Due.BILL, 0, "تمارا", 90_00, false), Due(3, 100, Due.BILL, 0, "إيجار", 1_800_00, true), Due(4, 100, Due.BILL, 0, "إيجار (من شهر 12)", 1_800_00, false)))
+        assertEquals(listOf("تمارا" to 220_00L, "تمارا" to 90_00L, "إيجار" to 1_800_00L), m.zeroed(7, 0, 60)!!.second.map { it.name to it.amount })
     }
     @Test fun monthsSinceItBegan() {
         val today = LocalDate.parse("2026-12-26"); assertEquals(48, Money.monthsSince(12, 2022, today)); assertEquals(0, Money.monthsSince(12, 2026, today)); assertNull(Money.monthsSince(1, 2027, today)); assertNull(Money.monthsSince(13, 2022, today)); assertNull(Money.monthsSince(null, 2022, today))
