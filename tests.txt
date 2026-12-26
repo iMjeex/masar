@@ -1,0 +1,208 @@
+ok   LogicTest theSunIsWhereItIs 0.012
+ok   LogicTest theGreetingFollowsWaking 0.007
+ok   LogicTest theDayTurnsAtThree 0.005
+ok   LogicTest wordsForNumbers 0.031
+ok   LogicTest missedDaysTakeNothingAway 0.011
+ok   LogicTest backupComesBackTheSame 0.011
+ok   LogicTest bothCalendarsAndBothClocks 0.01
+ok   BooksTest choicesAndMinutes 3.169
+ok   BooksTest deletingABookTakesItsMarksButKeepsTheDaysRead 0.091
+ok   BooksTest aChapterOpensAtItsOwnLine 0.067
+ok   BooksTest aBookGoesFromWantToDone 0.072
+ok   BooksTest marksFollowWordsThatWereMended 0.232
+ok   BooksTest aLabelThatSlippedIsTakenOff 0.038
+ok   BooksTest theBookTurnsEveryWay 0.206
+ok   BooksTest wordsMarkedWhileThePageChangesAreStillTheWordsTouched 0.245
+ok   BooksTest theContentsPageGivesTheChapters 0.061
+ok   BooksTest signsAndForeignWordsStandWhereTheyBelong 0.031
+ok   BooksTest chapterHeadings 0.028
+ok   BooksTest contentsInOtherShapes 0.035
+ok   BooksTest chapterNumbersAreSpelledRight 0.032
+ok   BooksTest marksFindTheirWordsAgain 0.039
+ok   BooksTest otherListsAreNotTheContents 0.133
+ok   BooksTest aHighlightThatLostItsPlaceKeepsItsWords 0.057
+ok   BooksTest gluedWordsArePartedOnlyWhenBothAreWordsOfTheBook 0.042
+ok   BooksTest theVoiceRestsWhereTheTextDoes 0.038
+ok   BooksTest highlightsJoinInsteadOfStacking 0.034
+ok   BooksTest chaptersWithoutNamesTellWhatTheyAreAbout 0.036
+ok   BooksTest changingAWordMovesEverythingOnThePage 0.038
+ok   BooksTest chaptersThatAreOnlyNumbers 0.04
+ok   BooksTest wordsAreReadFromWhereTheirLettersStand 0.075
+ok   BooksTest theVoiceAndTheMarkerKnowTheirPlaceOnThePage 0.033
+ok   BooksTest afterABackupTheFilesDecide 0.046
+ok   BooksTest shelves 0.046
+ok   MoneyScreensTest bigLetters 1.442
+ok   MoneyScreensTest spendingInItsPlaces 3.324
+ok   MoneyScreensTest monthsToExcel 0.893
+FAIL MoneyScreensTest preparedBeforeTheSalary 9.619
+java.lang.AssertionError: not seen: pay_قرض عقاري
+	at com.imjeex.masar.MoneyScreensTest.see(MoneyScreensTest.kt:44)
+	at com.imjeex.masar.MoneyScreensTest.tapDown(MoneyScreensTest.kt:49)
+	at com.imjeex.masar.MoneyScreensTest.preparedBeforeTheSalary(MoneyScreensTest.kt:90)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:430)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:454)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:774)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy$suspendImpl(IdlingStrategy.android.kt:49)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy(IdlingStrategy.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invokeSuspend(ComposeUiTest.android.kt:770)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34
+ok   MoneyScreensTest whenItRunsOut 1.138
+ok   MoneyScreensTest theEyeCoversTheSalary 1.897
+ok   MoneyScreensTest atNight 1.507
+ok   MoneyScreensTest aNewSalary 2.965
+ok   MoneyScreensTest anAmountIsNotLost 0.596
+ok   MoneyScreensTest theDayWarmsAndTheNextIsGreen 2.125
+ok   MoneyScreensTest theOldCategoriesBecomeTheNew 0.939
+ok   MoneyScreensTest aLivedMonth 4.379
+ok   MoneyScreensTest aSecondPressDoesNotJumpAMonth 0.484
+ok   MoneyScreensTest anotherIncome 1.237
+ok   MoneyScreensTest smallPhone 0.679
+ok   MoneyScreensTest billsGoalsDebts 2.622
+ok   MoneyScreensTest theFirstSalary 5.231
+ok   MoneyScreensTest theUpdateKeepsWhatIsThere 0.274
+ok   MoneyScreensTest emptiedByTheVersionBefore 0.427
+ok   MoneyScreensTest startingOverKeepsHisLists 1.497
+ok   LifeScreensTest theNameOfADayAddsToIt 7.697
+ok   LifeScreensTest aCourse 5.129
+ok   LifeScreensTest aSayingOnASmallPhone 0.928
+ok   LifeScreensTest bigLetters 3.65
+ok   LifeScreensTest backWhereHeWas 1.264
+ok   LifeScreensTest nothingYet 3.922
+ok   LifeScreensTest signsInTheMiddleOnASmallPhone 1.417
+ok   LifeScreensTest breathesAsWimHof 2.714
+ok   LifeScreensTest stationsOfAHabit 3.756
+ok   LifeScreensTest theSettingsOfTheVersionBefore 0.445
+ok   LifeScreensTest theUpdateKeepsHisWeek 0.13
+ok   LifeScreensTest theWeek 3.586
+ok   LifeScreensTest signsInTheMiddle 1.286
+ok   LifeScreensTest aTimeThatHasPassed 0.672
+ok   LifeScreensTest anAnswerToTheNotice 0.619
+ok   LifeScreensTest medals 1.652
+ok   LifeScreensTest toldLate 0.151
+ok   LifeScreensTest aSayingForEachDay 2.117
+ok   LifeScreensTest atNight 3.135
+ok   LifeScreensTest quietHours 0.594
+ok   LifeScreensTest aSayingInBigLetters 0.903
+ok   LifeScreensTest aReminderSaysItsName 0.122
+ok   LifeScreensTest signsInTheMiddleOnHisPhone 1.718
+ok   LifeScreensTest afterMidnight 0.46
+ok   LifeScreensTest lateByTwoSeconds 0.138
+ok   LifeScreensTest ticksStay 0.16
+ok   LifeScreensTest todayWithEverything 1.472
+ok   LifeScreensTest aims 1.308
+ok   LifeScreensTest care 1.488
+ok   LifeScreensTest diary 2.408
+ok   LifeScreensTest theMonthAtNight 0.485
+ok   LifeScreensTest aFinishedCourseStaysHis 0.127
+ok   LifeScreensTest views 3.524
+ok   LifeScreensTest signsInTheMiddleWithBigLetters 1.329
+ok   LifeScreensTest coursesDoNotMix 0.58
+ok   LifeScreensTest ticksGoAlong 0.138
+ok   LifeScreensTest anEmptyMonth 0.659
+ok   LifeScreensTest quietHoursChangedWhileTheyRun 0.199
+ok   LifeScreensTest whatHisDaysSay 2.219
+ok   LifeScreensTest stoppedWithWhatFollows 0.185
+ok   LifeScreensTest hisTree 2.022
+ok   LifeScreensTest nothingOfHisIsLost 0.046
+ok   LifeScreensTest theMonth 3.718
+ok   LifeScreensTest smallPhone 2.396
+ok   LifeScreensTest daysOnASmallPhone 1.54
+ok   LifeScreensTest manyCourses 2.518
+ok   LifeScreensTest theUpdateKeepsHisBooks 0.061
+ok   LifeScreensTest straightLines 0.255
+ok   LifeScreensTest theUpdateKeepsHisMoney 0.188
+ok   LifeScreensTest aSessionBelongsToItsBeginning 0.103
+ok   LifeScreensTest updatedInTheMiddleOfHisNight 0.101
+ok   LifeTest aWeekBeginsOnSunday 0.014
+ok   LifeTest whatComesBackEveryWeek 0.011
+ok   LifeTest aNightIsOneDay 0.012
+ok   LifeTest theYearSoFar 0.01
+ok   LifeTest farAwayIsNotForgotten 0.024
+ok   LifeTest severalWeekdays 0.014
+ok   LifeTest fiveViews 0.022
+ok   LifeTest theOneItGoesOnAs 0.012
+ok   LifeTest theBackupHoldsIt 0.029
+ok   LifeTest askedToBeRemindedLater 0.022
+ok   LifeTest aNewSeedBesideTheGrownOne 0.016
+ok   LifeTest everyDayAndEveryMonth 0.008
+ok   LifeTest changedFromAWeekOn 0.008
+ok   LifeTest whatADayHeld 0.012
+ok   LifeTest anyOrder 3.823
+ok   LifeTest steadySleep 0.024
+ok   LifeTest fourReminders 0.01
+ok   LifeTest aWholeDayIsAllOfIt 0.011
+ok   LifeTest aDayThatBeginsLate 0.008
+ok   LifeTest badgesAreEarned 0.008
+ok   LifeTest howHeSleeps 0.008
+ok   LifeTest names 0.018
+ok   LifeTest wordsAndNumbers 0.013
+ok   LifeTest whatHeHasTicked 0.012
+ok   LifeTest theTreeOnlyGrows 0.015
+ok   LifeTest the31stIsNotLost 0.011
+ok   LifeTest theQuietHours 0.012
+ok   LifeTest aCourseIsFinished 0.012
+ok   LifeTest whatTheQuietHoldsBack 0.012
+ok   LifeTest carriedToAnotherPlace 0.01
+ok   LifeTest theMonthCounted 0.011
+ok   LifeTest aLaterDayBeginsLater 0.01
+ok   LifeTest whatWaitsAfterThisWeek 0.009
+ok   ScreensTest bigLetters 1.929
+ok   ScreensTest theVillageIsHisDay 3.246
+ok   ScreensTest aDayOfUse 3.467
+ok   ScreensTest firstOpening 2.991
+ok   ScreensTest whatTheSecondTestersFound 3.15
+ok   ScreensTest sunset 0.787
+ok   ScreensTest aNewDayStartsWithoutYesterdaysLine 0.669
+ok   ScreensTest dawn 0.52
+ok   ScreensTest dusk 0.524
+ok   ScreensTest mine 3.072
+ok   ScreensTest noon 0.566
+ok   ScreensTest night 2.046
+ok   ScreensTest theLastInstantAndTheOtherDay 0.672
+ok   ScreensTest lightAtNight 0.517
+ok   ScreensTest theVillageByDay 1.096
+ok   ScreensTest aSession 4.337
+ok   ScreensTest afternoon 0.527
+ok   ScreensTest smallPhone 1.338
+ok   ScreensTest morning 0.56
+ok   ScreensTest anEmojiAtTheEdge 0.588
+ok   ScreensTest olderPhone 3.764
+ok   ScreensTest theVillageMoves 0.052
+ok   ScreensTest theVillageOnAnOlderPhone 1.053
+ok   MoneyTest anInstalmentLeftUnpaidIsOwedTwice 0.009
+ok   MoneyTest theBarWarmsLittleByLittle 0.022
+ok   MoneyTest oneLineIsUnderstood 0.014
+ok   MoneyTest aWordFindsItsPlace 0.009
+ok   MoneyTest aBillThatBeginsWithTheNextSalary 0.009
+ok   MoneyTest paydays 0.008
+ok   MoneyTest monthsSinceItBegan 0.008
+ok   MoneyTest whatIsLeftGoesOn 0.008
+ok   MoneyTest whatIsSafeToSpend 0.01
+ok   MoneyTest linesAsPeopleWriteThem 0.012
+ok   MoneyTest whatTheNumbersSay 0.011
+ok   MoneyTest theReadyCategoriesKnowTheirWords 0.011
+ok   MoneyTest theBackupHoldsMoney 0.013
+ok   MoneyTest tryingThenTheRealCount 0.018
+ok   MoneyTest whatHeBuysAgain 0.007
+ok   MoneyTest moneyIsWrittenAndRead 0.007
+ok   MoneyTest theExcelFile 0.012
+ok   MoneyTest goalsAndDebts 0.007
+ok   MoneyTest startingOverKeepsBothOfOneName 0.007
+ok   MoneyTest aNewSalaryBringsItsBills 0.006
+ok   MoneyTest theLimitStaysStillWhileHeSpends 0.006
+ok   MoneyTest overTheLimitTodayAndANewOneTomorrow 0.028

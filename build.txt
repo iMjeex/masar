@@ -1,0 +1,794 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.6.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:processDebugNavigationResources
+> Task :app:javaPreCompileDebug
+> Task :app:parseDebugLocalResources
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:compileDebugNavigationResources
+> Task :app:generateDebugRFile
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugAssets
+> Task :app:mergeDebugUnitTestManifest
+> Task :app:processDebugUnitTestManifest
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:compressDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:kspDebugUnitTestKotlin
+
+> Task :app:compileDebugUnitTestKotlin
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:copyRoomSchemas NO-SOURCE
+> Task :app:compressDebugUnitTestJavaRes
+> Task :app:extractDebugUnitTestJavaRes
+> Task :app:generateDebugUnitTestConfig
+
+> Task :app:testDebugUnitTest
+
+BooksTest > choicesAndMinutes STARTED
+
+BooksTest > choicesAndMinutes PASSED
+
+BooksTest > deletingABookTakesItsMarksButKeepsTheDaysRead STARTED
+
+BooksTest > deletingABookTakesItsMarksButKeepsTheDaysRead PASSED
+
+BooksTest > aChapterOpensAtItsOwnLine STARTED
+
+BooksTest > aChapterOpensAtItsOwnLine PASSED
+
+BooksTest > aBookGoesFromWantToDone STARTED
+
+BooksTest > aBookGoesFromWantToDone PASSED
+
+BooksTest > marksFollowWordsThatWereMended STARTED
+
+BooksTest > marksFollowWordsThatWereMended PASSED
+
+BooksTest > aLabelThatSlippedIsTakenOff STARTED
+
+BooksTest > aLabelThatSlippedIsTakenOff PASSED
+
+BooksTest > theBookTurnsEveryWay STARTED
+
+BooksTest > theBookTurnsEveryWay PASSED
+
+BooksTest > wordsMarkedWhileThePageChangesAreStillTheWordsTouched STARTED
+
+BooksTest > wordsMarkedWhileThePageChangesAreStillTheWordsTouched PASSED
+
+BooksTest > theContentsPageGivesTheChapters STARTED
+
+BooksTest > theContentsPageGivesTheChapters PASSED
+
+BooksTest > signsAndForeignWordsStandWhereTheyBelong STARTED
+
+BooksTest > signsAndForeignWordsStandWhereTheyBelong PASSED
+
+BooksTest > chapterHeadings STARTED
+
+BooksTest > chapterHeadings PASSED
+
+BooksTest > contentsInOtherShapes STARTED
+
+BooksTest > contentsInOtherShapes PASSED
+
+BooksTest > chapterNumbersAreSpelledRight STARTED
+
+BooksTest > chapterNumbersAreSpelledRight PASSED
+
+BooksTest > marksFindTheirWordsAgain STARTED
+
+BooksTest > marksFindTheirWordsAgain PASSED
+
+BooksTest > otherListsAreNotTheContents STARTED
+
+BooksTest > otherListsAreNotTheContents PASSED
+
+BooksTest > aHighlightThatLostItsPlaceKeepsItsWords STARTED
+
+BooksTest > aHighlightThatLostItsPlaceKeepsItsWords PASSED
+
+BooksTest > gluedWordsArePartedOnlyWhenBothAreWordsOfTheBook STARTED
+
+BooksTest > gluedWordsArePartedOnlyWhenBothAreWordsOfTheBook PASSED
+
+BooksTest > theVoiceRestsWhereTheTextDoes STARTED
+
+BooksTest > theVoiceRestsWhereTheTextDoes PASSED
+
+BooksTest > highlightsJoinInsteadOfStacking STARTED
+
+BooksTest > highlightsJoinInsteadOfStacking PASSED
+
+BooksTest > chaptersWithoutNamesTellWhatTheyAreAbout STARTED
+
+BooksTest > chaptersWithoutNamesTellWhatTheyAreAbout PASSED
+
+BooksTest > changingAWordMovesEverythingOnThePage STARTED
+
+BooksTest > changingAWordMovesEverythingOnThePage PASSED
+
+BooksTest > chaptersThatAreOnlyNumbers STARTED
+
+BooksTest > chaptersThatAreOnlyNumbers PASSED
+
+BooksTest > wordsAreReadFromWhereTheirLettersStand STARTED
+
+BooksTest > wordsAreReadFromWhereTheirLettersStand PASSED
+
+BooksTest > theVoiceAndTheMarkerKnowTheirPlaceOnThePage STARTED
+
+BooksTest > theVoiceAndTheMarkerKnowTheirPlaceOnThePage PASSED
+
+BooksTest > afterABackupTheFilesDecide STARTED
+
+BooksTest > afterABackupTheFilesDecide PASSED
+
+BooksTest > shelves STARTED
+
+BooksTest > shelves PASSED
+
+LifeScreensTest > theNameOfADayAddsToIt STARTED
+
+LifeScreensTest > theNameOfADayAddsToIt PASSED
+
+LifeScreensTest > aCourse STARTED
+
+LifeScreensTest > aCourse PASSED
+
+LifeScreensTest > aSayingOnASmallPhone STARTED
+
+LifeScreensTest > aSayingOnASmallPhone PASSED
+
+LifeScreensTest > bigLetters STARTED
+
+LifeScreensTest > bigLetters PASSED
+
+LifeScreensTest > backWhereHeWas STARTED
+
+LifeScreensTest > backWhereHeWas PASSED
+
+LifeScreensTest > nothingYet STARTED
+
+LifeScreensTest > nothingYet PASSED
+
+LifeScreensTest > signsInTheMiddleOnASmallPhone STARTED
+
+LifeScreensTest > signsInTheMiddleOnASmallPhone PASSED
+
+LifeScreensTest > breathesAsWimHof STARTED
+
+LifeScreensTest > breathesAsWimHof PASSED
+
+LifeScreensTest > stationsOfAHabit STARTED
+
+LifeScreensTest > stationsOfAHabit PASSED
+
+LifeScreensTest > theSettingsOfTheVersionBefore STARTED
+
+LifeScreensTest > theSettingsOfTheVersionBefore PASSED
+
+LifeScreensTest > theUpdateKeepsHisWeek STARTED
+
+LifeScreensTest > theUpdateKeepsHisWeek PASSED
+
+LifeScreensTest > theWeek STARTED
+
+LifeScreensTest > theWeek PASSED
+
+LifeScreensTest > signsInTheMiddle STARTED
+
+LifeScreensTest > signsInTheMiddle PASSED
+
+LifeScreensTest > aTimeThatHasPassed STARTED
+
+LifeScreensTest > aTimeThatHasPassed PASSED
+
+LifeScreensTest > anAnswerToTheNotice STARTED
+
+LifeScreensTest > anAnswerToTheNotice PASSED
+
+LifeScreensTest > medals STARTED
+
+LifeScreensTest > medals PASSED
+
+LifeScreensTest > toldLate STARTED
+
+LifeScreensTest > toldLate PASSED
+
+LifeScreensTest > aSayingForEachDay STARTED
+
+LifeScreensTest > aSayingForEachDay PASSED
+
+LifeScreensTest > atNight STARTED
+
+LifeScreensTest > atNight PASSED
+
+LifeScreensTest > quietHours STARTED
+
+LifeScreensTest > quietHours PASSED
+
+LifeScreensTest > aSayingInBigLetters STARTED
+
+LifeScreensTest > aSayingInBigLetters PASSED
+
+LifeScreensTest > aReminderSaysItsName STARTED
+
+LifeScreensTest > aReminderSaysItsName PASSED
+
+LifeScreensTest > signsInTheMiddleOnHisPhone STARTED
+
+LifeScreensTest > signsInTheMiddleOnHisPhone PASSED
+
+LifeScreensTest > afterMidnight STARTED
+
+LifeScreensTest > afterMidnight PASSED
+
+LifeScreensTest > lateByTwoSeconds STARTED
+
+LifeScreensTest > lateByTwoSeconds PASSED
+
+LifeScreensTest > ticksStay STARTED
+
+LifeScreensTest > ticksStay PASSED
+
+LifeScreensTest > todayWithEverything STARTED
+
+LifeScreensTest > todayWithEverything PASSED
+
+LifeScreensTest > aims STARTED
+
+LifeScreensTest > aims PASSED
+
+LifeScreensTest > care STARTED
+
+LifeScreensTest > care PASSED
+
+LifeScreensTest > diary STARTED
+
+LifeScreensTest > diary PASSED
+
+LifeScreensTest > theMonthAtNight STARTED
+
+LifeScreensTest > theMonthAtNight PASSED
+
+LifeScreensTest > aFinishedCourseStaysHis STARTED
+
+LifeScreensTest > aFinishedCourseStaysHis PASSED
+
+LifeScreensTest > views STARTED
+
+LifeScreensTest > views PASSED
+
+LifeScreensTest > signsInTheMiddleWithBigLetters STARTED
+
+LifeScreensTest > signsInTheMiddleWithBigLetters PASSED
+
+LifeScreensTest > coursesDoNotMix STARTED
+
+LifeScreensTest > coursesDoNotMix PASSED
+
+LifeScreensTest > ticksGoAlong STARTED
+
+LifeScreensTest > ticksGoAlong PASSED
+
+LifeScreensTest > anEmptyMonth STARTED
+
+LifeScreensTest > anEmptyMonth PASSED
+
+LifeScreensTest > quietHoursChangedWhileTheyRun STARTED
+
+LifeScreensTest > quietHoursChangedWhileTheyRun PASSED
+
+LifeScreensTest > whatHisDaysSay STARTED
+
+LifeScreensTest > whatHisDaysSay PASSED
+
+LifeScreensTest > stoppedWithWhatFollows STARTED
+
+LifeScreensTest > stoppedWithWhatFollows PASSED
+
+LifeScreensTest > hisTree STARTED
+
+LifeScreensTest > hisTree PASSED
+
+LifeScreensTest > nothingOfHisIsLost STARTED
+
+LifeScreensTest > nothingOfHisIsLost PASSED
+
+LifeScreensTest > theMonth STARTED
+
+LifeScreensTest > theMonth PASSED
+
+LifeScreensTest > smallPhone STARTED
+
+LifeScreensTest > smallPhone PASSED
+
+LifeScreensTest > daysOnASmallPhone STARTED
+
+LifeScreensTest > daysOnASmallPhone PASSED
+
+LifeScreensTest > manyCourses STARTED
+
+LifeScreensTest > manyCourses PASSED
+
+LifeScreensTest > theUpdateKeepsHisBooks STARTED
+
+LifeScreensTest > theUpdateKeepsHisBooks PASSED
+
+LifeScreensTest > straightLines STARTED
+
+LifeScreensTest > straightLines PASSED
+
+LifeScreensTest > theUpdateKeepsHisMoney STARTED
+
+LifeScreensTest > theUpdateKeepsHisMoney PASSED
+
+LifeScreensTest > aSessionBelongsToItsBeginning STARTED
+
+LifeScreensTest > aSessionBelongsToItsBeginning PASSED
+
+LifeScreensTest > updatedInTheMiddleOfHisNight STARTED
+
+LifeScreensTest > updatedInTheMiddleOfHisNight PASSED
+
+LifeTest > aWeekBeginsOnSunday STARTED
+
+LifeTest > aWeekBeginsOnSunday PASSED
+
+LifeTest > whatComesBackEveryWeek STARTED
+
+LifeTest > whatComesBackEveryWeek PASSED
+
+LifeTest > aNightIsOneDay STARTED
+
+LifeTest > aNightIsOneDay PASSED
+
+LifeTest > theYearSoFar STARTED
+
+LifeTest > theYearSoFar PASSED
+
+LifeTest > farAwayIsNotForgotten STARTED
+
+LifeTest > farAwayIsNotForgotten PASSED
+
+LifeTest > severalWeekdays STARTED
+
+LifeTest > severalWeekdays PASSED
+
+LifeTest > fiveViews STARTED
+
+LifeTest > fiveViews PASSED
+
+LifeTest > theOneItGoesOnAs STARTED
+
+LifeTest > theOneItGoesOnAs PASSED
+
+LifeTest > theBackupHoldsIt STARTED
+
+LifeTest > theBackupHoldsIt PASSED
+
+LifeTest > askedToBeRemindedLater STARTED
+
+LifeTest > askedToBeRemindedLater PASSED
+
+LifeTest > aNewSeedBesideTheGrownOne STARTED
+
+LifeTest > aNewSeedBesideTheGrownOne PASSED
+
+LifeTest > everyDayAndEveryMonth STARTED
+
+LifeTest > everyDayAndEveryMonth PASSED
+
+LifeTest > changedFromAWeekOn STARTED
+
+LifeTest > changedFromAWeekOn PASSED
+
+LifeTest > whatADayHeld STARTED
+
+LifeTest > whatADayHeld PASSED
+
+LifeTest > anyOrder STARTED
+
+LifeTest > anyOrder PASSED
+
+LifeTest > steadySleep STARTED
+
+LifeTest > steadySleep PASSED
+
+LifeTest > fourReminders STARTED
+
+LifeTest > fourReminders PASSED
+
+LifeTest > aWholeDayIsAllOfIt STARTED
+
+LifeTest > aWholeDayIsAllOfIt PASSED
+
+LifeTest > aDayThatBeginsLate STARTED
+
+LifeTest > aDayThatBeginsLate PASSED
+
+LifeTest > badgesAreEarned STARTED
+
+LifeTest > badgesAreEarned PASSED
+
+LifeTest > howHeSleeps STARTED
+
+LifeTest > howHeSleeps PASSED
+
+LifeTest > names STARTED
+
+LifeTest > names PASSED
+
+LifeTest > wordsAndNumbers STARTED
+
+LifeTest > wordsAndNumbers PASSED
+
+LifeTest > whatHeHasTicked STARTED
+
+LifeTest > whatHeHasTicked PASSED
+
+LifeTest > theTreeOnlyGrows STARTED
+
+LifeTest > theTreeOnlyGrows PASSED
+
+LifeTest > the31stIsNotLost STARTED
+
+LifeTest > the31stIsNotLost PASSED
+
+LifeTest > theQuietHours STARTED
+
+LifeTest > theQuietHours PASSED
+
+LifeTest > aCourseIsFinished STARTED
+
+LifeTest > aCourseIsFinished PASSED
+
+LifeTest > whatTheQuietHoldsBack STARTED
+
+LifeTest > whatTheQuietHoldsBack PASSED
+
+LifeTest > carriedToAnotherPlace STARTED
+
+LifeTest > carriedToAnotherPlace PASSED
+
+LifeTest > theMonthCounted STARTED
+
+LifeTest > theMonthCounted PASSED
+
+LifeTest > aLaterDayBeginsLater STARTED
+
+LifeTest > aLaterDayBeginsLater PASSED
+
+LifeTest > whatWaitsAfterThisWeek STARTED
+
+LifeTest > whatWaitsAfterThisWeek PASSED
+
+LogicTest > theSunIsWhereItIs STARTED
+
+LogicTest > theSunIsWhereItIs PASSED
+
+LogicTest > theGreetingFollowsWaking STARTED
+
+LogicTest > theGreetingFollowsWaking PASSED
+
+LogicTest > theDayTurnsAtThree STARTED
+
+LogicTest > theDayTurnsAtThree PASSED
+
+LogicTest > wordsForNumbers STARTED
+
+LogicTest > wordsForNumbers PASSED
+
+LogicTest > missedDaysTakeNothingAway STARTED
+
+LogicTest > missedDaysTakeNothingAway PASSED
+
+LogicTest > backupComesBackTheSame STARTED
+
+LogicTest > backupComesBackTheSame PASSED
+
+LogicTest > bothCalendarsAndBothClocks STARTED
+
+LogicTest > bothCalendarsAndBothClocks PASSED
+
+MoneyScreensTest > bigLetters STARTED
+
+MoneyScreensTest > bigLetters PASSED
+
+MoneyScreensTest > spendingInItsPlaces STARTED
+
+MoneyScreensTest > spendingInItsPlaces PASSED
+
+MoneyScreensTest > monthsToExcel STARTED
+
+MoneyScreensTest > monthsToExcel PASSED
+
+MoneyScreensTest > preparedBeforeTheSalary STARTED
+
+MoneyScreensTest > preparedBeforeTheSalary FAILED
+    java.lang.AssertionError at MoneyScreensTest.kt:44
+        Caused by: androidx.compose.ui.test.ComposeTimeoutException at MoneyScreensTest.kt:44
+
+MoneyScreensTest > whenItRunsOut STARTED
+
+MoneyScreensTest > whenItRunsOut PASSED
+
+MoneyScreensTest > theEyeCoversTheSalary STARTED
+
+MoneyScreensTest > theEyeCoversTheSalary PASSED
+
+MoneyScreensTest > atNight STARTED
+
+MoneyScreensTest > atNight PASSED
+
+MoneyScreensTest > aNewSalary STARTED
+
+MoneyScreensTest > aNewSalary PASSED
+
+MoneyScreensTest > anAmountIsNotLost STARTED
+
+MoneyScreensTest > anAmountIsNotLost PASSED
+
+MoneyScreensTest > theDayWarmsAndTheNextIsGreen STARTED
+
+MoneyScreensTest > theDayWarmsAndTheNextIsGreen PASSED
+
+MoneyScreensTest > theOldCategoriesBecomeTheNew STARTED
+
+MoneyScreensTest > theOldCategoriesBecomeTheNew PASSED
+
+MoneyScreensTest > aLivedMonth STARTED
+
+MoneyScreensTest > aLivedMonth PASSED
+
+MoneyScreensTest > aSecondPressDoesNotJumpAMonth STARTED
+
+MoneyScreensTest > aSecondPressDoesNotJumpAMonth PASSED
+
+MoneyScreensTest > anotherIncome STARTED
+
+MoneyScreensTest > anotherIncome PASSED
+
+MoneyScreensTest > smallPhone STARTED
+
+MoneyScreensTest > smallPhone PASSED
+
+MoneyScreensTest > billsGoalsDebts STARTED
+
+MoneyScreensTest > billsGoalsDebts PASSED
+
+MoneyScreensTest > theFirstSalary STARTED
+
+MoneyScreensTest > theFirstSalary PASSED
+
+MoneyScreensTest > theUpdateKeepsWhatIsThere STARTED
+
+MoneyScreensTest > theUpdateKeepsWhatIsThere PASSED
+
+MoneyScreensTest > emptiedByTheVersionBefore STARTED
+
+MoneyScreensTest > emptiedByTheVersionBefore PASSED
+
+MoneyScreensTest > startingOverKeepsHisLists STARTED
+
+MoneyScreensTest > startingOverKeepsHisLists PASSED
+
+MoneyTest > anInstalmentLeftUnpaidIsOwedTwice STARTED
+
+MoneyTest > anInstalmentLeftUnpaidIsOwedTwice PASSED
+
+MoneyTest > theBarWarmsLittleByLittle STARTED
+
+MoneyTest > theBarWarmsLittleByLittle PASSED
+
+MoneyTest > oneLineIsUnderstood STARTED
+
+MoneyTest > oneLineIsUnderstood PASSED
+
+MoneyTest > aWordFindsItsPlace STARTED
+
+MoneyTest > aWordFindsItsPlace PASSED
+
+MoneyTest > aBillThatBeginsWithTheNextSalary STARTED
+
+MoneyTest > aBillThatBeginsWithTheNextSalary PASSED
+
+MoneyTest > paydays STARTED
+
+MoneyTest > paydays PASSED
+
+MoneyTest > monthsSinceItBegan STARTED
+
+MoneyTest > monthsSinceItBegan PASSED
+
+MoneyTest > whatIsLeftGoesOn STARTED
+
+MoneyTest > whatIsLeftGoesOn PASSED
+
+MoneyTest > whatIsSafeToSpend STARTED
+
+MoneyTest > whatIsSafeToSpend PASSED
+
+MoneyTest > linesAsPeopleWriteThem STARTED
+
+MoneyTest > linesAsPeopleWriteThem PASSED
+
+MoneyTest > whatTheNumbersSay STARTED
+
+MoneyTest > whatTheNumbersSay PASSED
+
+MoneyTest > theReadyCategoriesKnowTheirWords STARTED
+
+MoneyTest > theReadyCategoriesKnowTheirWords PASSED
+
+MoneyTest > theBackupHoldsMoney STARTED
+
+MoneyTest > theBackupHoldsMoney PASSED
+
+MoneyTest > tryingThenTheRealCount STARTED
+
+MoneyTest > tryingThenTheRealCount PASSED
+
+MoneyTest > whatHeBuysAgain STARTED
+
+MoneyTest > whatHeBuysAgain PASSED
+
+MoneyTest > moneyIsWrittenAndRead STARTED
+
+MoneyTest > moneyIsWrittenAndRead PASSED
+
+MoneyTest > theExcelFile STARTED
+
+MoneyTest > theExcelFile PASSED
+
+MoneyTest > goalsAndDebts STARTED
+
+MoneyTest > goalsAndDebts PASSED
+
+MoneyTest > startingOverKeepsBothOfOneName STARTED
+
+MoneyTest > startingOverKeepsBothOfOneName PASSED
+
+MoneyTest > aNewSalaryBringsItsBills STARTED
+
+MoneyTest > aNewSalaryBringsItsBills PASSED
+
+MoneyTest > theLimitStaysStillWhileHeSpends STARTED
+
+MoneyTest > theLimitStaysStillWhileHeSpends PASSED
+
+MoneyTest > overTheLimitTodayAndANewOneTomorrow STARTED
+
+MoneyTest > overTheLimitTodayAndANewOneTomorrow PASSED
+
+ScreensTest > bigLetters STARTED
+
+ScreensTest > bigLetters PASSED
+
+ScreensTest > theVillageIsHisDay STARTED
+
+ScreensTest > theVillageIsHisDay PASSED
+
+ScreensTest > aDayOfUse STARTED
+
+ScreensTest > aDayOfUse PASSED
+
+ScreensTest > firstOpening STARTED
+
+ScreensTest > firstOpening PASSED
+
+ScreensTest > whatTheSecondTestersFound STARTED
+
+ScreensTest > whatTheSecondTestersFound PASSED
+
+ScreensTest > sunset STARTED
+
+ScreensTest > sunset PASSED
+
+ScreensTest > aNewDayStartsWithoutYesterdaysLine STARTED
+
+ScreensTest > aNewDayStartsWithoutYesterdaysLine PASSED
+
+ScreensTest > dawn STARTED
+
+ScreensTest > dawn PASSED
+
+ScreensTest > dusk STARTED
+
+ScreensTest > dusk PASSED
+
+ScreensTest > mine STARTED
+
+ScreensTest > mine PASSED
+
+ScreensTest > noon STARTED
+
+ScreensTest > noon PASSED
+
+ScreensTest > night STARTED
+
+ScreensTest > night PASSED
+
+ScreensTest > theLastInstantAndTheOtherDay STARTED
+
+ScreensTest > theLastInstantAndTheOtherDay PASSED
+
+ScreensTest > lightAtNight STARTED
+
+ScreensTest > lightAtNight PASSED
+
+ScreensTest > theVillageByDay STARTED
+
+ScreensTest > theVillageByDay PASSED
+
+ScreensTest > aSession STARTED
+
+ScreensTest > aSession PASSED
+
+ScreensTest > afternoon STARTED
+
+ScreensTest > afternoon PASSED
+
+ScreensTest > smallPhone STARTED
+
+ScreensTest > smallPhone PASSED
+
+ScreensTest > morning STARTED
+
+ScreensTest > morning PASSED
+
+ScreensTest > anEmojiAtTheEdge STARTED
+
+ScreensTest > anEmojiAtTheEdge PASSED
+
+ScreensTest > olderPhone STARTED
+
+ScreensTest > olderPhone PASSED
+
+ScreensTest > theVillageMoves STARTED
+
+ScreensTest > theVillageMoves PASSED
+
+ScreensTest > theVillageOnAnOlderPhone STARTED
+
+ScreensTest > theVillageOnAnOlderPhone PASSED
+
+182 tests completed, 1 failed
+
+> Task :app:testDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798262745280.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/masar/masar/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/masar/masar/app/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 4m 18s
+32 actionable tasks: 32 executed
