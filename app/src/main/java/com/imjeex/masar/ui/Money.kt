@@ -162,7 +162,7 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             val debts = b.plansOf(Due.DEBT); val owe = debts.sumOf { (it.target - b.reached(it)).coerceAtLeast(0) }; val more = b.incomesOf(mo).sumOf { it.amount }
             Tile("الديون", if (debts.isEmpty()) "ما عليك شي مسجل" else if (owe == 0L) "سددتها كلها" else "باقي ${money(owe)}", chain(if (owe == 0L) 1f else debts.sumOf { b.reached(it).coerceAtMost(it.target) }.toFloat() / debts.sumOf { it.target }), Modifier.weight(1f).testTag("go_debts")) { go("debts") }
-            Tile("دخلك", if (more == 0L) if (b.carried(mo) > 0) "معه فائض ${money(b.carried(mo))}" else "الراتب والدخل الإضافي" else "جاك زيادة\u00A0${money(more)}", null, Modifier.weight(1f).testTag("go_incomes")) { go("incomes") }
+            Tile("دخلك", if (more == 0L) if (b.carried(mo) > 0) "معه فائض ${money(b.carried(mo))}" else "الراتب والدخل الإضافي" else "جاك زيادة\u00A0${money(more)}", R.drawable.money_salary, Modifier.weight(1f).testTag("go_incomes")) { go("incomes") }
         }
         Card(Modifier.fillMaxWidth(), pad = 0) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) { CardTitle("المصاريف", Modifier.weight(1f)); TextButton({ go("spends") }, Modifier.defaultMinSize(minWidth = 1.dp).testTag("go_spends")) { Text("كلها", style = t.titleSmall, color = c.tertiary) } }

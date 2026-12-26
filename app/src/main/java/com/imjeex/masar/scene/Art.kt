@@ -26,6 +26,12 @@ class Art private constructor(ctx: Context) {
     /** Half as big as painted, so they stay smooth when drawn small. Facing right: wings up, half, level, down, gliding, standing, pecking, looking back. */
     val birds = listOf(R.drawable.bird_up, R.drawable.bird_mid, R.drawable.bird_level, R.drawable.bird_down, R.drawable.bird_glide, R.drawable.bird_stand, R.drawable.bird_peck, R.drawable.bird_back).map { id -> open(id).let { Bitmap.createScaledBitmap(it, it.width / 2, it.height / 2, true) } }
     val birdsLeft = birds.map(::flip)
+    /** The cats and the doves, facing right, painted twice as big as they are drawn. */
+    val cats = listOf(R.drawable.cat_mum_a, R.drawable.cat_mum_b, R.drawable.cat_ginger_a, R.drawable.cat_ginger_b, R.drawable.cat_grey_a, R.drawable.cat_grey_b, R.drawable.cat_white, R.drawable.cat_black, R.drawable.cat_tabby, R.drawable.cat_siamese).map(::open)
+    val catsLeft = cats.map(::flip)
+    /** Standing, pecking, stepping, wings up, level, down. */
+    val doves = listOf(R.drawable.dove_stand, R.drawable.dove_peck, R.drawable.dove_walk, R.drawable.dove_up, R.drawable.dove_level, R.drawable.dove_down).map(::open)
+    val dovesLeft = doves.map(::flip)
     val candle = open(R.drawable.candle); val flame = open(R.drawable.flame)
     /** The same, made small in halves: a large picture drawn small has rough edges. */
     val candleSmall = half(half(candle)); val flameSmall = half(flame)

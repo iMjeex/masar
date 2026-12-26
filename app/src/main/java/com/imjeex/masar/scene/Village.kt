@@ -137,7 +137,8 @@ class Village(private val art: Art) {
         val fair = k < .55f && l.rain == 0f
         if (fair) homeBirds(c, u, t, l)
         for (p in garden) if (p.turn < 0) brush.draw(c, p.p, p.x, p.y, p.size, wind(p.x, t), t) else { val g = (grown - p.turn).coerceIn(0f, 1f); if (g > 0) flowers.draw(c, p.p, p.x, p.y, p.size * (.25f + .75f * g), wind(p.x, t), t) }
-        if (fair) for (f in flights) fly(c, f, u, l)
+        if (l.rain == 0f) cats(c, t, l)
+        if (fair) { doves(c, t, u, l); for (f in flights) fly(c, f, u, l) }
         if (k > .5f) fireflies(c, t, (k - .5f) * 2)
         if (l.rain > 0) rain(c, t, top)
         c.restore()
@@ -204,6 +205,50 @@ class Village(private val art: Art) {
         if (u in 8.1f..24f) sit(700f, 466f, .15f, true, 3)
         if (u < 29f || u > 38f) sit(462f, 291f, .13f, true, 6)
         sprite.colorFilter = null
+    }
+    /** One who goes there and back along a terrace, and rests at each end. [at]: where he is between 0 and 1; [dir]: which way he faces. */
+    private class Way(val at: Float, val walking: Boolean, val dir: Int)
+    private fun way(t: Float, go: Float, rest: Float): Way {
+        val u = ((t % (2 * (go + rest))) + 2 * (go + rest)) % (2 * (go + rest))
+        return when { u < go -> Way(u / go, true, 1); u < go + rest -> Way(1f, false, 1); u < 2 * go + rest -> Way(1 - (u - go - rest) / go, true, -1); else -> Way(0f, false, -1) }
+    }
+    /** [x], [y]: where the feet are. */
+    private fun stand(c: Canvas, b: Bitmap, x: Float, y: Float, l: Light, turn: Float = 0f, tall: Float = 1f) {
+        halo.colorFilter = tints.getOrPut(0xFF14220C.toInt()) { PorterDuffColorFilter(0xFF14220C.toInt(), PorterDuff.Mode.SRC_IN) }; halo.alpha = 80; r.set(x - b.width * .2f, y - 5f, x + b.width * .2f, y + 5f); c.drawBitmap(art.spot, null, r, halo)
+        birdLight(l); m.setTranslate(-b.width / 2f, -b.height.toFloat()); m.postScale(.5f, .5f * tall); if (turn != 0f) m.postRotate(turn); m.postTranslate(x, y); c.drawBitmap(b, m, sprite); sprite.colorFilter = null
+    }
+    private fun cats(c: Canvas, t: Float, l: Light) {
+        fun cat(i: Int, x: Float, y: Float, dir: Int, turn: Float = 0f, tall: Float = 1f) = stand(c, (if (dir < 0) art.catsLeft else art.cats)[i], x, y, l, turn, tall)
+        cat(9, 92f, 712f, 1, tall = 1f + .03f * sin(t * 1.4f))                  // asleep on the wall
+        cat(8, 868f, 628f, -1, tall = 1f + .012f * sin(t * 2.2f))               // sitting on the far wall
+        // the mother walks, and her two come after her
+        fun follow(first: Int, lag: Float, x0: Float, y: Float, pace: Float) {
+            val w = way(t - lag, 20f, 7f); val x = x0 + 300f * w.at
+            val step = if (w.walking) ((t * pace + lag).toInt() and 1) else 0
+            val hop = if (w.walking) abs(sin((t * pace + lag) * PI.toFloat())) * 1.5f else if (first > 0) abs(sin(t * 5f + lag)) * 5f * smooth(.6f, 1f, sin(t * .9f + lag)) else 0f
+            cat(first + step, x, y - hop + 5f * sin(x * .021f), w.dir)
+        }
+        follow(4, 4.6f, 545f, 842f, 4.6f); follow(0, 0f, 585f, 866f, 3.2f); follow(2, 2.6f, 560f, 894f, 4.2f)
+        // two at play: one on its back, one that leaps at it and draws back
+        val p = (t % 5.5f) / 5.5f; val leap = if (p < .12f) p / .12f else if (p < .45f) 1f else if (p < .7f) 1 - (p - .45f) / .25f else 0f
+        cat(6, 318f, 900f, 1, turn = 9f * sin(t * 4f) * (.3f + leap))
+        cat(7, 424f - 52f * leap, 897f - 26f * sin(PI.toFloat() * if (p < .12f) p / .12f else 0f), -1)
+    }
+    private fun doves(c: Canvas, t: Float, u: Float, l: Light) {
+        fun walker(x0: Float, y: Float, ph: Float) {
+            val w = way(t + ph, 6f, 5f); val x = x0 + 44f * w.at
+            val pose = if (w.walking) (if ((t * 4f + ph).toInt() % 2 == 0) 0 else 2) else if (sin(t * 3.3f + ph) > .15f) 1 else 0
+            stand(c, (if (w.dir < 0) art.dovesLeft else art.doves)[pose], x, y, l)
+        }
+        walker(1028f, 770f, 0f); walker(1096f, 796f, 4.3f); walker(232f, 838f, 8.1f)
+        // a fourth comes down among them, stays, and goes
+        fun fly(x: Float, y: Float, left: Boolean) { val pose = intArrayOf(3, 4, 5, 4)[(t * 11f).toInt() % 4]; birdLight(l); put(c, (if (left) art.dovesLeft else art.doves)[pose], x, y, .5f, 1f); sprite.colorFilter = null }
+        fun mix(a: Float, b: Float, k: Float) = a + (b - a) * k
+        when {
+            u in 9f..12.5f -> { val k = (u - 9f) / 3.5f; val e = 1 - (1 - k) * (1 - k); fly(mix(1340f, 985f, e), mix(420f, 736f, e) - 90f * sin(PI.toFloat() * e), true) }
+            u in 12.5f..31f -> stand(c, art.dovesLeft[if (sin(t * 2.7f) > .3f) 1 else 0], 985f, 752f, l)
+            u in 31f..34.5f -> { val k = (u - 31f) / 3.5f; fly(mix(985f, -80f, k * k), mix(736f, 380f, k), true) }
+        }
     }
     private fun fireflies(c: Canvas, t: Float, a: Float) {
         for (i in 0 until 11) {
