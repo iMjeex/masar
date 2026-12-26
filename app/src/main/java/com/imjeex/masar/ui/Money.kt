@@ -96,7 +96,6 @@ fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: 
     val undoMonth: () -> Unit = { page.value = "home"; say("بدأ شهرك الجديد", "تراجع") { app.undoMonth() } }
     if (mo == null) Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money_start"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("الميزانية", "نبدأ من راتبك")
-        (b.kept.map { it.name } + b.plans.filter { !it.hidden }.map { it.name }).takeIf { it.isNotEmpty() }?.let { Note("قوائمك محفوظة وترجع أول ما تبدأ الشهر: ${it.joinToString("، ")}.", Icons.Info, 4, Modifier.testTag("kept")) }
         Card(Modifier.fillMaxWidth(), pad = 20) { Image(painterResource(R.drawable.money_pouch), null, Modifier.size(132.dp).align(Alignment.CenterHorizontally)); Spacer(Modifier.height(8.dp)); SalaryForm(all, m, app, undoMonth) }
     } else when (page.value) {
         "bills" -> BillsPage(b, mo, app, { page.value = "home" }, open)
@@ -138,10 +137,10 @@ fun Note(text: String, icon: ImageVector, color: Int, modifier: Modifier = Modif
 
 @Composable
 private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: Say, scroll: ScrollState, go: (String) -> Unit, open: (MoneySheet) -> Unit) {
-    val calendar = Days.of(m.now, 0); val late = calendar >= mo.nextPay; val soon = late || (calendar >= mo.nextPay - 3 && calendar - Days.of(mo.startedAt, 0) > 7); val left = b.daysLeft(mo, m.today)
+    val calendar = Days.of(m.now, 0); val late = calendar >= mo.nextPay; val none = mo.salary == 0L; val soon = late || none || (calendar >= mo.nextPay - 3 && calendar - Days.of(mo.startedAt, 0) > 7); val left = b.daysLeft(mo, m.today)
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll).padding(horizontal = EDGE).padding(bottom = 24.dp).testTag("money"), Arrangement.spacedBy(GAP)) {
         ScreenTitle("الميزانية", if (late) "كان موعد راتبك ${Days.dayDate(mo.nextPay)}" else "الراتب الجاي ${Days.dayDate(mo.nextPay)}")
-        if (all.prefs.trial) Note("تجربة، الحساب الحقيقي يبدأ من راتبك ${Days.dayDate(mo.nextPay)}.", Icons.Info, 4, Modifier.testTag("trial"))
+        if (all.prefs.trial) Note(if (none) "الأرقام صفر، والحساب يبدأ لما تسجّل راتبك. جهّز قوائمك من الحين، وأي مصروف قبله ينمسح." else "تجربة، الحساب الحقيقي يبدأ من راتبك ${Days.dayDate(mo.nextPay)}.", Icons.Info, 4, Modifier.testTag("trial"))
         if (soon) Card(Modifier.fillMaxWidth()) { CardTitle("نزل راتبك؟"); Text("سجّله ويبدأ شهرك الجديد.", style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("نزل الراتب", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("salary_late"), Icons.Banknote) { open(MoneySheet.Salary) } }
         Safe(b, mo, left, late, go)
         QuickCard(b, mo, m.today, all.prefs.dayStart, app, say, open)
@@ -200,7 +199,7 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
             Image(painterResource(R.drawable.money_pouch), null, Modifier.size(96.dp))
         }
         Bar(if (income <= 0) 0f else free.toFloat() / income, Modifier.padding(top = 12.dp))
-        if (free < 0) Note("التزاماتك وصرفك أكثر من دخلك بـ${money(-free)} ريال. شف وش تقدر تأجله.", Icons.Info, 0, Modifier.padding(top = 12.dp))
+        if (free < 0 && income > 0) Note("التزاماتك وصرفك أكثر من دخلك بـ${money(-free)} ريال. شف وش تقدر تأجله.", Icons.Info, 0, Modifier.padding(top = 12.dp))
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(if (how) "أخفِها" else "كيف انحسب؟", style = t.titleSmall, color = c.tertiary); Icon(Icons.ChevronDown, null, Modifier.size(16.dp).graphicsLayer { rotationZ = if (how) 180f else 0f }, tint = c.tertiary) }
         AnimatedVisibility(how) {
             Column(Modifier.padding(top = 6.dp)) {

@@ -35,13 +35,14 @@ private fun App.change(f: suspend App.(Money) -> Unit) = write { f(moneyNow()); 
 fun App.startMonth(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long, trying: Boolean = false) = change { m ->
     if (trying) prefs { it.copy(trial = true) }
     val now = Clock.now(); val id = Ids.next(); val new = m.next(id, now)
-    dao.dropDues(Money.KEPT); dao.putDues(new); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), id, a, s, now) })
+    dao.putDues(new); dao.putIncomes(extra.map { (a, s) -> Income(Ids.next(), id, a, s, now) })
     dao.putMonths(listOfNotNull(m.month?.copy(closedAt = now), Month(id, now, salary, nextPay)))     // last and at once: there is never a month without its bills
     if (m.everyCategory.isEmpty()) { val l = Money.starterCategories(); dao.putCategories(l); dao.putItems(Money.starterItems(l.first { it.icon == "car" })); prefs { it.copy(kinds = 2) } }
 }
-/** He asked to start the numbers over: every salary, spend and payment goes. The lists he set up stay: bills, debts, savings and categories. */
+/** He asked to start the numbers over: every salary, spend and payment goes. The lists he set up stay, and the count begins with the salary he records next. */
 fun App.wipeMoney() = change { m ->
-    val bills = m.bills(); dao.wipeMonths(); dao.wipeSpends(); dao.wipeIncomes(); dao.wipeDues(); dao.putDues(bills); prefs { it.copy(trial = false) }
+    val now = Clock.now(); val (month, dues) = m.zeroed(Ids.next(), now, Money.paydays(Days.of(now, 0) - 1, prefsNow().payday)[0]) ?: return@change
+    dao.wipeSpends(); dao.wipeIncomes(); dao.wipeDues(); dao.wipeMonths(); dao.putDues(dues); dao.putMonths(listOf(month)); prefs { it.copy(trial = true) }
 }
 /** The first real salary after trying: the same month begins anew, and nothing is carried. It happens once. */
 fun App.beginReal(salary: Long, extra: List<Pair<Long, String>>, nextPay: Long) = change { m ->
@@ -64,9 +65,8 @@ suspend fun App.freshen() {
 /** Takes back a salary entered by mistake: the month before is open again, as it was. */
 fun App.undoMonth() = change { m ->
     val cur = m.month ?: return@change
-    val old = m.months.lastOrNull { it.id != cur.id }; if (old != null) dao.putMonths(listOf(old.copy(closedAt = null)))
-    val bills = if (old == null) m.bills() else emptyList()     // taking back the very first month keeps his bills
-    dao.dropMonth(cur.id); dao.dropIncomes(cur.id); dao.dropDues(cur.id); dao.dropDues(-cur.id); dao.dropSpends(cur.id); dao.putDues(bills)
+    m.months.lastOrNull { it.id != cur.id }?.let { dao.putMonths(listOf(it.copy(closedAt = null))) }
+    dao.dropMonth(cur.id); dao.dropIncomes(cur.id); dao.dropDues(cur.id); dao.dropDues(-cur.id); dao.dropSpends(cur.id)
 }
 fun App.editMonth(salary: Long, nextPay: Long) = change { m -> m.month?.let { dao.putMonths(listOf(it.copy(salary = salary, nextPay = nextPay))) } }
 fun App.addIncome(amount: Long, source: String) = change { m -> m.month?.let { dao.putIncomes(listOf(Income(Ids.next(), it.id, amount, source, Clock.now()))) } }
