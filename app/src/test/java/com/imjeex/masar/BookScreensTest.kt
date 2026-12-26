@@ -72,7 +72,7 @@ class BookScreensTest {
     private fun open(night: Boolean = false, full: Boolean = true) {
         now = LocalDateTime.parse(if (night) "2027-01-05T22:00:00" else "2027-01-05T15:00:00").atZone(Clock.zone).toInstant().toEpochMilli(); val t = LocalDate.parse("2027-01-05").toEpochDay(); val hour = 3_600_000L; val lib = app.library
         runBlocking {
-            app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 7, medals = setOf("book:1")).rows())
+            app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 8, medals = setOf("book:1")).rows() + ReadPrefs(asPages = false).rows())
             if (full) {
                 val at = pages[17].indexOf("ومن يقرأ"); lib.dao.putShelves(listOf(Shelf(1, "تطوير الذات", 0), Shelf(2, "أدب", 1), Shelf(3, "تاريخ", 2)))
                 app.dao.putBooks(listOf(
@@ -188,11 +188,11 @@ class BookScreensTest {
     }
     /** The first minutes after the update: his books are open to be read as they were. */
     @Test fun theUpdateDoesNotCloseHisBooks() {
-        open(); val was = runBlocking { app.library.dao.pages(1) }; runBlocking { app.prefs { it.copy(ver = 5) } }; app.back(); until("updated") { it.prefs.ver == 7 }; Thread.sleep(1500); assertEquals(Book.TEXT, book(1).text); assertEquals(was, runBlocking { app.library.dao.pages(1) }); tap("read_now"); see("page_label")
+        open(); val was = runBlocking { app.library.dao.pages(1) }; runBlocking { app.prefs { it.copy(ver = 5) } }; app.back(); until("updated") { it.prefs.ver == 8 }; Thread.sleep(1500); assertEquals(Book.TEXT, book(1).text); assertEquals(was, runBlocking { app.library.dao.pages(1) }); tap("read_now"); see("page_label")
     }
     /** A look that failed once was the end of it: the book stayed "pictures" for good. It is looked at again, and a file that cannot be read is not said to have no text. */
     @Test fun aBookTakenForPicturesIsLookedAtAgain() {
-        open(); val lib = app.library; assertTrue("it has its file", lib.pdf(2).exists()); assertFalse(lib.gaveUp(2).exists()); runBlocking { app.prefs { it.copy(ver = 6) } }; app.back(); until("updated") { it.prefs.ver == 7 }
+        open(); val lib = app.library; assertTrue("it has its file", lib.pdf(2).exists()); assertFalse(lib.gaveUp(2).exists()); runBlocking { app.prefs { it.copy(ver = 6) } }; app.back(); until("updated") { it.prefs.ver == 8 }
         rule.waitUntil(8000) { book(2).text != Book.PICTURES || lib.gaveUp(2).exists() }      // there is no reader of files here: what counts is that it is looked at
     }
     /** A book he has finished says so, and nothing on its page says that he stopped in the middle. */

@@ -4,6 +4,7 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import androidx.room3.withWriteTransaction
 import com.imjeex.masar.logic.Clock
+import com.imjeex.masar.pdf.PlainCopy
 import com.imjeex.masar.pdf.TextLayer
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -132,7 +133,7 @@ class Library(private val db: MasarDb, val filesDir: File) {
         if (before >= 2 && has) { tries.delete(); anew(id).delete(); return }
         if (before >= 2) { tries.delete(); gaveUp(id).createNewFile(); return updateBook(id) { it.copy(text = Book.PICTURES) } }
         tries.writeText("${before + 1}")
-        val texts = try { if (!TextLayer.bookHasText(ctx, file)) null else { if (!has) updateBook(id) { it.copy(text = Book.TAKING) }; TextLayer(ctx, file).use { words(it) } } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("masar", "no text", e); if (!has) gaveUp(id).createNewFile(); null }
+        val texts = try { if (!TextLayer.bookHasText(ctx, file)) null else { if (!has) updateBook(id) { it.copy(text = Book.TAKING) }; words(ctx, file) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { android.util.Log.w("masar", "no text", e); if (!has) gaveUp(id).createNewFile(); null }
         tries.delete(); if (texts == null && has) { anew(id).delete(); return }
         db.withWriteTransaction {
             val b = dao.book(id) ?: return@withWriteTransaction          // deleted meanwhile
@@ -150,17 +151,12 @@ class Library(private val db: MasarDb, val filesDir: File) {
     private fun fell(ctx: Context) = android.os.Build.VERSION.SDK_INT < 30 || runCatching { ctx.getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull() }.getOrNull()?.let { x ->
         x.reason == ApplicationExitInfo.REASON_CRASH || x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE || (x.reason in listOf(ApplicationExitInfo.REASON_LOW_MEMORY, ApplicationExitInfo.REASON_SIGNALED) && x.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) } == true
 
-    private suspend fun words(layer: TextLayer): List<String> {
-        val job = currentCoroutineContext()
-        var lines = List(layer.count) { p -> job.ensureActive(); runCatching { layer.lines(p) }.getOrDefault(emptyList()) }
-        // Arabic typeset in InDesign gives its lam-alef ligatures back broken: only such books get them repaired,
-        // and they read best from the PDF's own lines and spaces (glyph boxes split their words and lines)
-        val ligatures = lines.sumOf { pg -> pg.sumOf { l -> TextLayer.LIG_SIGN.findAll(l.text).count() } } >= 5
-        if (ligatures) lines = List(layer.count) { p -> job.ensureActive(); runCatching { layer.rawLines(p) }.getOrDefault(emptyList()) }
-        // repeated first and last lines (the book's title, a printer's code) are not the book's words
-        val headers = TextLayer.findHeaders(lines.map { it.firstOrNull()?.text }) + TextLayer.findHeaders(lines.map { it.lastOrNull()?.text })
-        val known = if (ligatures) TextLayer.wordsOf(lines.map { TextLayer.pageText(it, headers, true) }) else emptySet()
-        return lines.map { l -> if (l.isEmpty()) "" else TextLayer.pageText(l, headers, ligatures).let { if (ligatures) TextLayer.splitGlued(it, known) else it }.let { if (TextLayer.garbled(it)) "" else it } }
+    private suspend fun words(ctx: Context, file: File): List<String> {
+        val job = currentCoroutineContext(); val copy = File(ctx.cacheDir, "plain-${System.nanoTime()}.pdf")
+        try {
+            val plain = if (runCatching { PlainCopy.make(file, copy) }.getOrDefault(false)) runCatching { TextLayer(ctx, copy) }.getOrNull() else null
+            return plain.use { TextLayer(ctx, file).use { l -> TextLayer.bookText(l, plain) { job.ensureActive() } } }
+        } finally { copy.delete() }
     }
 
     /** What the files on this phone say about every book: after a backup came back, a book may be without its file, or its file without its text. */

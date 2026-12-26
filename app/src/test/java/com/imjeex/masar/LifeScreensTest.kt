@@ -191,7 +191,7 @@ class LifeScreensTest {
     /** At two in the night the evening he has marked still belongs to yesterday for the old version: the new rule waits for the afternoon, and nothing is cut off. */
     @Test fun updatedInTheMiddleOfHisNight() {
         lived(); runBlocking { app.dao.wipeCourses() }; val d = day("2027-01-05"); open("2027-01-06T02:00:00", p = Prefs(true, "مجيد", 900, 900, fields = listOf("إكسل"), kinds = 2)); rule.waitUntil(8000) { app.all.value.prefs.medals != null }
-        val a = app.all.value; assertEquals(900, a.prefs.dayStart); assertEquals(d, Days.of(now, a.prefs.dayStart)); assertEquals(listOf("إكسل"), a.learning.map { it.name }); now = ms("2027-01-06T15:00:01"); runBlocking { app.back().join() }; rule.waitUntil(5000) { app.all.value.prefs.let { it.dayStart == 0 && it.ver == 7 && it.turn == 0L } }
+        val a = app.all.value; assertEquals(900, a.prefs.dayStart); assertEquals(d, Days.of(now, a.prefs.dayStart)); assertEquals(listOf("إكسل"), a.learning.map { it.name }); now = ms("2027-01-06T15:00:01"); runBlocking { app.back().join() }; rule.waitUntil(5000) { app.all.value.prefs.let { it.dayStart == 0 && it.ver == 8 && it.turn == 0L } }
         assertEquals(d + 1, Days.of(now, app.all.value.prefs.dayStart)); now = ms("2027-01-07T00:00:01"); assertEquals("and from then on at midnight", d + 2, Days.of(now, app.all.value.prefs.dayStart))
     }
     /** What the app he has now wrote on his phone (its own tables, from app/schemas) is all there after the update, in every table. */

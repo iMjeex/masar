@@ -15,10 +15,12 @@ import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.File
 
-/** A page as a picture. When its margins are cut, [top]..[bottom] is the part of the full page's height that is left. */
-class PageImage(val bitmap: Bitmap, val top: Float = 0f, val bottom: Float = 1f) {
+/** A page as a picture. When its margins are cut, [top]..[bottom] and [left]..[right] are the part of the full page that is left. */
+class PageImage(val bitmap: Bitmap, val top: Float = 0f, val bottom: Float = 1f, val left: Float = 0f, val right: Float = 1f) {
     /** Heights are always kept as a part of the full page, so a nail stays on its line with margins and without. */
     fun toPage(seen: Float) = (top + seen * (bottom - top)).coerceIn(0f, 1f)
+    fun toPageX(seen: Float) = (left + seen * (right - left)).coerceIn(0f, 1f)
+    fun toSeenX(page: Float) = ((page - left) / (right - left)).coerceIn(0f, 1f)
     fun toSeen(page: Float) = ((page - top) / (bottom - top)).coerceIn(0f, 1f)
 }
 
@@ -60,7 +62,7 @@ class PdfPages(file: File) : Closeable {
         private fun cut(src: Bitmap): PageImage {
             val r = contentRect(src) ?: return PageImage(src)
             if (r.width() < src.width * 0.3f || r.height() < src.height * 0.3f) return PageImage(src)
-            return PageImage(Bitmap.createBitmap(src, r.left, r.top, r.width(), r.height()), r.top.toFloat() / src.height, r.bottom.toFloat() / src.height)
+            return PageImage(Bitmap.createBitmap(src, r.left, r.top, r.width(), r.height()), r.top.toFloat() / src.height, r.bottom.toFloat() / src.height, r.left.toFloat() / src.width, r.right.toFloat() / src.width)
         }
 
         /**

@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
         var fromToday by rememberSaveable { mutableStateOf(false) }     // a page of his own that he opened from the first one leads back there
         var left by rememberSaveable { mutableStateOf(false) }     // and is not to be found open afterwards
         LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) { tab = Tab.MONEY; page.value = "bills" }; if (wanted == "WEEK") { tab = Tab.ME; mine.value = "week"; fromToday = false; left = false }; wanted = null }
-        val books = rememberSaveable(saver = Nav.Saver) { Nav() }; val reading = tab == Tab.BOOKS && books.reading     // an open book has the whole screen, and says itself how the phone's bars look
+        val books = rememberSaveable(saver = Nav.Saver) { Nav() }; books.pages = all.read.asPages; val reading = tab == Tab.BOOKS && books.reading     // an open book has the whole screen, and says itself how the phone's bars look
         BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
         LaunchedEffect(arrived) { val l = arrived; if (l.isNotEmpty()) { arrived = emptyList(); tab = Tab.BOOKS; books.home(); app.bringIn(l, tell = { say(it, null) {} }) { books.home(); books.go(Screen.BookPage(it.id)) } } }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
