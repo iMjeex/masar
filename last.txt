@@ -1,0 +1,5 @@
+ScreensTest > olderPhone PASSED
+ScreensTest > theVillageMoves STARTED
+ScreensTest > theVillageMoves PASSED
+ScreensTest > theVillageOnAnOlderPhone STARTED
+ScreensTest > theVillageOnAnOlderPhone PASSED
