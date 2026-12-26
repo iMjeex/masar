@@ -91,7 +91,7 @@ class MoneyScreensTest {
     }
     /** As banks do: the salary and what is left of it are covered with one touch, here and on the first page. */
     @Test fun theEyeCoversTheSalary() {
-        lived(); open("2027-01-05T17:00:00"); text("salary_sum", "7,500"); tap("eye"); listOf("salary_sum", "free", "daily_left").forEach { text(it, com.imjeex.masar.ui.COVERED) }; shot("e0_covered"); tap("tab_TODAY"); see("today_free"); text("today_free", com.imjeex.masar.ui.COVERED); assertTrue(runBlocking { app.prefsNow().hide }); tap("tab_MONEY"); tap("eye"); text("salary_sum", "7,500")
+        lived(); open("2027-01-05T17:00:00"); text("salary_sum", "7,500"); tap("eye"); rule.waitUntil(5000) { app.all.value.prefs.hide }; rule.waitForIdle(); listOf("salary_sum", "free", "daily_left").forEach { text(it, com.imjeex.masar.ui.COVERED) }; shot("e0_covered"); tap("tab_TODAY"); see("today_free"); text("today_free", com.imjeex.masar.ui.COVERED); assertTrue(runBlocking { app.prefsNow().hide }); tap("tab_MONEY"); tap("eye"); rule.waitUntil(5000) { !app.all.value.prefs.hide }; rule.waitForIdle(); text("salary_sum", "7,500")
     }
     /** Recorded twice, or long before the open month's day: the next payday is still counted from today. */
     @Test fun aSecondPressDoesNotJumpAMonth() {
