@@ -99,7 +99,7 @@ class MoneyScreensTest {
         lived(); open("2027-01-05T18:00:00"); val was = runBlocking { app.moneyNow() }; tap("tab_ME"); see("me"); tapDown("money_wipe"); see("yes"); shot("w0_sure"); tap("yes")
         fun lists(m: Money) = m.plans == was.plans && m.everyCategory == was.everyCategory && m.everyItem == was.everyItem && m.duesOf(m.month!!).let { l -> l.none { it.paid || it.late } && l.filter { it.kind == Due.BILL }.map { it.name }.sorted() == listOf("إيجار", "تمارا", "فاتورة زين") && l.any { it.kind == Due.DEBT } && l.any { it.kind == Due.GOAL } }
         until("numbers gone, lists stay") { m -> m.months.size == 1 && m.month!!.salary == 0L && m.spends.isEmpty() && m.incomes.isEmpty() && lists(m) && m.plans.all { m.reached(it) == it.start } }
-        tap("tab_MONEY"); see("money"); see("go_bills"); see("go_goals"); see("go_debts"); shot("w1_after"); tapDown("go_bills"); see("bills"); shot("w2_bills"); tapDown("tab_ME"); tap("tab_MONEY")
+        tap("tab_MONEY"); see("money"); see("go_bills"); see("go_goals"); see("go_debts"); shot("w1_after"); aside(); tapDown("go_bills"); see("bills"); shot("w2_bills"); tap("money_back")
         now = ms("2027-01-27T17:00:00"); runBlocking { app.prefs { it } }; see("money"); tapDown("salary_late"); see("salary_sheet"); type("salary_amount", "7500"); tapDown("month_start"); see("yes"); shot("w3_begin"); tap("yes")
         until("counts from the salary") { m -> m.months.size == 1 && m.month!!.salary == 7_500_00L && m.carried(m.month!!) == 0L && m.month!!.nextPay == java.time.LocalDate.of(2027, 2, 27).toEpochDay() && lists(m) }
     }
