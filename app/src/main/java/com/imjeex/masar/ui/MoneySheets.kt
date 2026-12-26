@@ -64,7 +64,9 @@ fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(GAP)) {
         MoneyField(salary, { salary = it }, if (rest) "كم باقي معك الحين؟" else "كم نزل راتبك؟", "salary_amount", big = true)
         if (first) Text(if (rest) (if (all.prefs.salary > 0) "راتبك ${money(all.prefs.salary * 100)} محفوظ. " else "") + "وقته قرّب، فنبدأ باللي بقي معك. ولما ينزل سجّله من «نزل الراتب»." else "لو صرفت منه، اكتب اللي باقي معك الحين.", style = t.bodyMedium, color = c.onSurfaceVariant)
-        PayDays(from, calendar, all.prefs.payday, next) { next = it }
+        // only the first time asks when: afterwards the next payday follows from his day, and «راتب هالشهر» changes it if it moved
+        if (first) PayDays(from, calendar, all.prefs.payday, next) { next = it }
+        else Text("راتبك الجاي ${Days.dayDate(next)}، بعد ${days((next - calendar).toInt())}", Modifier.testTag("next_pay"), style = t.bodyMedium, color = c.onSurfaceVariant)
         if (first) {
             Text("من متى نحسب؟", style = t.titleSmall, color = c.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("احسب من الحين", !trial, Modifier.testTag("real_now")) { trial = false }; Chip("أجرّب لين ينزل راتبي", trial, Modifier.testTag("trial_on")) { trial = true } }
