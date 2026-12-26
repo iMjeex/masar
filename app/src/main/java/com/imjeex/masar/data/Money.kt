@@ -24,7 +24,7 @@ data class Month(@PrimaryKey val id: Long, val startedAt: Long, val salary: Long
 data class Income(@PrimaryKey val id: Long, val month: Long, val amount: Long, val source: String, val at: Long)
 
 /** Something this month's salary owes: a bill, or this month's part of a goal or a debt ([plan]). Held back until it is paid.
- *  [month] below 0: a bill that begins with the salary after that month. */
+ *  [month] below 0: a bill that begins with the salary after that month; [Money.KEPT]: with the first one. */
 @Entity(tableName = "money_due", indices = [Index("month")])
 data class Due(@PrimaryKey val id: Long, val month: Long, val kind: Int, val plan: Long, val name: String, val amount: Long, val monthly: Boolean, val paidAt: Long? = null) {
     val paid get() = paidAt != null
@@ -137,6 +137,11 @@ data class Money(
         .map { (a, _) -> if (a.name.isNotBlank()) a else a.copy(name = nameOf(a.category, a.item)) }
     /** "السيارة: بنزين". */
     fun placeOf(category: Long, item: Long): String = everyCategory.firstOrNull { it.id == category }?.name.orEmpty() + (everyItem.firstOrNull { it.id == item }?.let { ": ${it.name}" } ?: "")
+    /** Bills that are kept while no month is open: they begin with the next one. */
+    val kept: List<Due> get() = dues.filter { it.month == KEPT }
+    /** His list of bills as he set it up, each once and none of it paid: what stays when the numbers go. */
+    fun bills(): List<Due> = ((month ?: months.lastOrNull())?.let { duesOf(it) + waiting(it) }.orEmpty().filter { it.kind == Due.BILL } + kept)
+        .sortedBy { it.late }.map { it.copy(month = KEPT, name = bare(it.name), paidAt = null) }.distinctBy { it.name }
     /** A bill of this month that these words speak of: it is held already, and must not be counted twice. */
     fun billIn(m: Month, words: String): Due? { val said = QuickAdd.same(words).split(' '); return duesOf(m).filter { it.kind == Due.BILL }.firstOrNull { d -> QuickAdd.same(bare(d.name)).split(' ').filter { it != "فاتوره" && it.isNotEmpty() }.let { it.isNotEmpty() && said.containsAll(it) } } }
     fun nameOf(category: Long, item: Long): String = everyItem.firstOrNull { it.id == item }?.name ?: everyCategory.firstOrNull { it.id == category }?.name.orEmpty()
@@ -145,7 +150,7 @@ data class Money(
     fun next(id: Long, now: Long): List<Due> {
         val old = month ?: months.lastOrNull(); val bills = old?.let(::duesOf).orEmpty().filter { it.kind == Due.BILL }
         return bills.filter { !it.paid }.map { it.copy(id = Ids.next(), month = id, name = lateName(it.name, it, old!!), monthly = false) } +
-            (bills.filter { it.monthly } + old?.let(::waiting).orEmpty()).map { it.copy(id = Ids.next(), month = id, paidAt = null) } +
+            (bills.filter { it.monthly } + old?.let(::waiting).orEmpty() + kept).map { it.copy(id = Ids.next(), month = id, paidAt = null) } +
             plans.filter { !it.hidden }.flatMap { p ->
                 val owed = if (p.kind != Due.DEBT || old == null) 0 else minOf(duesOf(old).filter { it.kind == Due.DEBT && it.plan == p.id && !it.paid }.sumOf { it.amount }, p.target - reached(p)).coerceAtLeast(0)
                 // the oldest month it is owed from is the one that is said
@@ -185,6 +190,7 @@ data class Money(
     fun part(p: Plan, month: Long, late: Long = lateOf(p, month)): Due? { val a = minOf(p.monthly, p.target - reached(p) - late); return if (a <= 0) null else Due(Ids.next(), month, p.kind, p.id, p.name, a, true) }
 
     companion object {
+        const val KEPT = 0L
         /** Instalments gone since it began: the start month counts, this month's not yet. */
         fun monthsSince(month: Int?, year: Int?, today: LocalDate): Int? {
             if (month == null || month !in 1..12 || year == null || year !in 1970..today.year) return null
