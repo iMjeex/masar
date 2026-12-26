@@ -79,6 +79,7 @@ class MoneyTest {
         val today = LocalDate.parse("2026-12-26"); assertEquals(48, Money.monthsSince(12, 2022, today)); assertEquals(0, Money.monthsSince(12, 2026, today)); assertNull(Money.monthsSince(1, 2027, today)); assertNull(Money.monthsSince(13, 2022, today)); assertNull(Money.monthsSince(null, 2022, today))
     }
     @Test fun paydays() {
+        listOf("2026-12-26", "2026-12-27", "2026-12-29").forEach { assertEquals("salary on $it", day("2027-01-27"), Money.nextPay(day(it), 27)) }
         assertEquals(listOf(day("2026-12-27"), day("2027-01-27")), Money.paydays(day("2026-12-24"), 27)); assertEquals(listOf(day("2027-01-27"), day("2027-02-27")), Money.paydays(day("2026-12-27"), 27))
         assertEquals("the 31st of a short month is its last day", listOf(day("2027-02-28"), day("2027-03-31")), Money.paydays(day("2027-01-31"), 31))
     }

@@ -52,12 +52,8 @@ private fun PayDays(from: Long, today: Long, payday: Int, now: Long, onPick: (Lo
 @Composable
 fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
     val calendar = Days.of(m.now, 0); val first = all.money.months.isEmpty(); val open = all.money.month; val trying = all.prefs.trial && open != null
-    // the salary that is entered before its day is that day's: the next one is a month after it
-    val early = open != null && !trying && calendar < open.nextPay
-    val from = if (early) open!!.nextPay + 14 else calendar
-    val two = Money.paydays(from, all.prefs.payday)
     var trial by rememberSaveable { mutableStateOf(false) }; var ask by remember { mutableStateOf(false) }
-    var next by rememberSaveable { mutableLongStateOf(if (first || two[0] - calendar >= 15) two[0] else two[1]) }
+    var next by rememberSaveable { mutableLongStateOf(if (first) Money.paydays(calendar, all.prefs.payday)[0] else Money.nextPay(calendar, all.prefs.payday)) }
     // beginning late in the month, the salary is mostly gone: what counts is what is left of it
     val rest = first && next - calendar < 15; var salary by rememberSaveable { mutableStateOf(if (all.prefs.salary > 0 && !rest) "${all.prefs.salary}" else "") }
     val sums = rememberSaveable(saver = texts) { mutableStateListOf() }; val names = rememberSaveable(saver = texts) { mutableStateListOf() }; var saved by remember { mutableStateOf(false) }
@@ -65,7 +61,7 @@ fun SalaryForm(all: All, m: Moment, app: App, onDone: () -> Unit) {
         MoneyField(salary, { salary = it }, if (rest) "كم باقي معك الحين؟" else "كم نزل راتبك؟", "salary_amount", big = true)
         if (first) Text(if (rest) (if (all.prefs.salary > 0) "راتبك ${money(all.prefs.salary * 100)} محفوظ. " else "") + "وقته قرّب، فنبدأ باللي بقي معك. ولما ينزل سجّله من «نزل الراتب»." else "لو صرفت منه، اكتب اللي باقي معك الحين.", style = t.bodyMedium, color = c.onSurfaceVariant)
         // only the first time asks when: afterwards the next payday follows from his day, and «راتب هالشهر» changes it if it moved
-        if (first) PayDays(from, calendar, all.prefs.payday, next) { next = it }
+        if (first) PayDays(calendar, calendar, all.prefs.payday, next) { next = it }
         else Text("راتبك الجاي ${Days.dayDate(next)}، بعد ${days((next - calendar).toInt())}", Modifier.testTag("next_pay"), style = t.bodyMedium, color = c.onSurfaceVariant)
         if (first) {
             Text("من متى نحسب؟", style = t.titleSmall, color = c.onSurfaceVariant)

@@ -200,6 +200,8 @@ data class Money(
         fun starterCategories() = starters.mapIndexed { i, (n, k) -> Category(Ids.next(), n, k, i, i, example = true) }
         fun starterItems(car: Category) = listOf("بنزين", "غسيل سيارة", "تغيير زيت", "كفرات", "صيانة").map { Item(Ids.next(), car.id, it) }
 
+        /** The payday after a salary that came on [day], counted from that day alone. One that came shortly before its payday is that payday's, so the next is a month later. */
+        fun nextPay(day: Long, payday: Int): Long = paydays(day, payday).let { (a, b) -> if (a - day >= 15) a else b }
         /** The next two days a salary falls on, after [day]. The 31st of a short month is its last day. */
         fun paydays(day: Long, payday: Int): List<Long> {
             var y = YearMonth.from(LocalDate.ofEpochDay(day)); val l = ArrayList<Long>()
