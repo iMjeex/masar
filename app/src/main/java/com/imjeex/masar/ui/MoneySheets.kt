@@ -75,7 +75,7 @@ fun SalarySheet(all: All, mo: Month, m: Moment, app: App, onUndo: () -> Unit, cl
     val p = all.prefs; val running = mo.salary > 0; val began = Days.of(mo.startedAt, 0)
     var salary by rememberSaveable { mutableStateOf(if (running) plain(mo.salary) else if (p.salary > 0) "${p.salary}" else "") }; var day by rememberSaveable { mutableIntStateOf(p.payday) }; var limit by rememberSaveable { mutableStateOf(if (p.budget > 0) "${p.budget}" else "") }
     MoneyField(salary, { salary = it }, "الراتب كامل", "salary_edit", big = true); Stepper("يوم نزول الراتب", day, "يوم $day", 1..31, 1, "payday") { day = it }
-    MoneyField(limit, { limit = it }, "حد المصاريف بالشهر (اختياري)", "budget"); Text("حد اليوم يمشي عليه، وما يعدّيه.", style = t.bodySmall, color = c.onSurfaceVariant)
+    MoneyField(limit, { limit = it }, "حد المصاريف بالشهر (اختياري)", "budget"); Text("إذا كتبته، ينحسب حد اليوم منه بدل الراتب كامل.", style = t.bodySmall, color = c.onSurfaceVariant)
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("month_save"), enabled = amount(salary) > 0) { app.saveSalary(amount(salary), day, amount(limit) / 100); close() }
     // for a salary entered by mistake; later there is too much in it to throw away
     if (running && all.money.months.size > 1 && Days.of(m.now, 0) - began < 7) Remove("تراجع عن هالشهر", "month_undo", "التراجع عن هالشهر", "ينحذف كل اللي سجلته من ${Days.date(mo.startedAt)}: الراتب والمصاريف والفواتير الجديدة. ويرجع شهرك اللي قبله مفتوح مثل ما كان.") { app.undoMonth(); onUndo() }
