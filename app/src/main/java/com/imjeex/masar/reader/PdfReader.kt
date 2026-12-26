@@ -113,7 +113,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
     val ctx = LocalContext.current; val texts by produceState<List<String>?>(null, book.text) { value = if (book.hasText) app.library.texts(s.id) else null }
     val words = remember { PageWords(ctx.applicationContext, app.library.pdf(s.id)) }; DisposableEffect(words) { onDispose { words.close() } }
     val speaking by Voice.state.collectAsState()
-    var marker by remember { mutableStateOf(nav.wish == Nav.Wish.MARK) }; var editing by remember { mutableStateOf<Highlight?>(null) }; nav.wish = null
+    var marker by remember { mutableStateOf((nav.wish == Nav.Wish.MARK).also { nav.wish = null }) }; var editing by remember { mutableStateOf<Highlight?>(null) }
     val chapters = rememberChapters(book)
     val ltr = book.language == "en"
     val nail = book.nail
