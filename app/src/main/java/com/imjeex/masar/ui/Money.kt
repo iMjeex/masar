@@ -147,7 +147,7 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
         QuickCard(b, mo, m.today, all.prefs.dayStart, app, say, open)
         QuietButton("مصدر دخل إضافي", Modifier.fillMaxWidth().testTag("extra_income"), Icons.Plus) { open(MoneySheet.Extra) }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
-            DailyCard(b.daily(mo, m.today, all.prefs.dayStart, all.prefs.budget * 100), Modifier.weight(1f).fillMaxHeight())
+            DailyCard(if (none) null else b.daily(mo, m.today, all.prefs.dayStart, all.prefs.budget * 100), Modifier.weight(1f).fillMaxHeight())
             Card(Modifier.weight(1f).fillMaxHeight(), pad = 14) {
                 val spent = b.spent(mo); val budget = all.prefs.budget * 100
                 Text(if (budget > 0) "ميزانيتك" else "صرفت هالشهر", style = t.titleSmall, color = c.onSurfaceVariant); Text(money(spent), Modifier.testTag("spent"), style = number, color = c.secondary, maxLines = 1)
@@ -305,7 +305,9 @@ fun Round(icon: String, color: Int, size: Int = 40, pale: Boolean = false) = Box
 fun heat(share: Float, green: Color, amber: Color, red: Color): Color { val s = share.coerceIn(0f, 1f); return if (s < .5f) lerp(green, amber, s * 2) else lerp(amber, red, s * 2 - 1) }
 
 @Composable
-private fun DailyCard(d: Money.Daily, modifier: Modifier) = Card(modifier.testTag("daily"), pad = 14) {
+private fun DailyCard(day: Money.Daily?, modifier: Modifier) = Card(modifier.testTag("daily"), pad = 14) {
+    // before the first salary there is no limit to keep or to pass
+    val d = day ?: return@Card run { Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(secret(0), Modifier.testTag("daily_left"), style = number, color = c.secondary); Text("يبدأ مع نزول الراتب", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
     // in words as well as in colour
     val step = when { d.share < .5f -> 0; d.share < .75f -> 1; d.share < 1f -> 2; else -> 3 }; val color by animateColorAsState(heat(d.share, c.tertiary, moneyColor(4), if (dark) Color(0xFFE8614C) else c.error), label = "daily")
     Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); val covered = LocalCovered.current; Text(secret(d.left), Modifier.testTag("daily_left"), style = number, color = if (d.left < 0 && !covered) c.error else c.secondary, maxLines = 1)
