@@ -90,6 +90,11 @@ class MoneyScreensTest {
         tapDown("go_bills"); see("later_قرض عقاري"); shot("t2_bills"); tap("money_back")
         now = ms("2026-12-27T17:00:00"); runBlocking { app.prefs { it } }; tapDown("salary"); see("salary_sheet"); see("trial_ends"); type("salary_amount", "7500"); tapDown("month_start"); see("yes"); shot("t3_confirm"); tap("yes"); until("real") { m -> m.months.size == 1 && m.spends.isEmpty() && m.month!!.salary == 7_500_00L && m.carried(m.month!!) == 0L && m.duesOf(m.month!!).map { it.name }.toSet() == setOf("إيجار", "قرض عقاري") && m.duesOf(m.month!!).none { it.paid } }
     }
+    /** Recorded twice, or long before the open month's day: the next payday is still counted from today. */
+    @Test fun aSecondPressDoesNotJumpAMonth() {
+        lived(); open("2026-12-28T16:00:00"); tap("tab_MONEY"); see("money"); tapDown("salary"); see("next_pay"); shot("b2b_twice"); tapDown("month_start"); see("yes"); tap("yes")
+        until("still 27 January") { it.months.size == 3 && it.month?.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() }
+    }
     @Test fun moneyStartsOverOnlyWhenHeSaysSo() {
         lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); see("me"); tapDown("money_wipe"); see("yes"); shot("w0_sure")
         val before = runBlocking { app.dao.categoryList().size }; tap("yes"); until("wiped") { it.months.isEmpty() && it.spends.isEmpty() && it.dues.isEmpty() && it.incomes.isEmpty() && it.plans.isEmpty() }
