@@ -206,7 +206,7 @@ class BooksTest {
     @Test fun aLabelThatSlippedIsTakenOff() {
         val c = "BT\n/Span<</ActualText <FEFF0641> >> BDC\n/F4 20 Tf\n<0133> Tj\nEMC\n/Span<</ActualText (a\\)b) >> BDC\n<148E> Tj\nEMC\nET"; val plain = "BT\n/Span BMC\n/F4 20 Tf\n<0133> Tj\nEMC\n/Span BMC\n<148E> Tj\nEMC\nET"
         assertEquals(plain, String(com.imjeex.masar.pdf.PlainCopy.strip(c.toByteArray())!!)); assertNull(com.imjeex.masar.pdf.PlainCopy.strip(plain.toByteArray()))
-        val z = java.io.ByteArrayOutputStream().also { o -> java.util.zip.DeflaterOutputStream(o).use { it.write(c.toByteArray()) } }.toByteArray(); val from = java.io.File.createTempFile("a", ".pdf"); val to = java.io.File.createTempFile("b", ".pdf")
+        val z = java.io.ByteArrayOutputStream().also { o -> java.util.zip.DeflaterOutputStream(o).use { it.write(c.toByteArray()) } }.toByteArray(); val from = java.io.File.createTempFile("from", ".pdf"); val to = java.io.File.createTempFile("into", ".pdf")
         from.writeBytes("%PDF-1.4\n4 0 obj\n<</Filter /FlateDecode /Length ${z.size}>> stream\n".toByteArray() + z + "\nendstream\nendobj\n%%EOF".toByteArray()); assertTrue(com.imjeex.masar.pdf.PlainCopy.make(from, to)); assertEquals("nothing in the file moves", from.length(), to.length())
         val b = to.readBytes(); val at = String(b, Charsets.ISO_8859_1).indexOf("stream\n") + 7; assertEquals(plain, String(java.util.zip.InflaterInputStream(b.inputStream(at, b.size - at)).readBytes())); from.delete(); to.delete()
     }

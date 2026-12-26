@@ -84,7 +84,7 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
                 if (over && b.page in 2 until b.pages && all.life.readings.any { it.book == id && it.day > b.doneDay }) TextButton({ nav.open(b) }, Modifier.fillMaxWidth().testTag("read_again_on")) { Text("أو كمّل قراءتك الجديدة، صفحة ${b.page}", style = t.titleSmall, color = c.secondary) }
                 if (b.text == Book.TAKING || b.text == Book.NOT_LOOKED) Text("أطلّع نص الكتاب من ملفه، ثواني ويجهز للتظليل وتكبير الخط.", Modifier.padding(top = 10.dp), style = t.bodySmall, color = c.onSurfaceVariant)
                 if (b.text == Book.PICTURES) Text((if (remember(b.id, b.text) { app.library.gaveUp(id).exists() }) "ما قدرت أقرا نص الملف، فتقرا صفحاته مثل ما هي" else "ما لقيت نص في ملف الكتاب، فتقرا صفحاته مثل ما هي") + "، ومعها المسمار ولون الصفحة. الصوت والتظليل وحجم الخط تحتاج كتاب نصّي.", Modifier.padding(top = 10.dp).testTag("pictures"), style = t.bodySmall, color = c.onSurfaceVariant)
-                if (b.text == Book.PICTURES) TextButton({ app.shelve { tryAgain(id) }.invokeOnCompletion { app.takeTexts() } }, Modifier.testTag("text_again")) { Text("كتابك نصّي؟ افحصه مرة ثانية", style = t.titleSmall, color = c.secondary) }
+                if (b.text == Book.PICTURES) TextButton({ app.shelve { tryAgain(id) }.invokeOnCompletion { app.takeTexts() } }, Modifier.testTag("text_again")) { Text("افحص نص الكتاب مرة ثانية", style = t.titleSmall, color = c.secondary) }
             }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) { stateNames.forEach { (k, name) -> Chip(name, b.state == k, Modifier.testTag("set_$k")) { app.shelve { setState(id, k, m.today) } } } }
             val nail = b.nail
@@ -109,7 +109,7 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
     }
     if (editing) EditBook(b, lib, app) { editing = false }
     if (ending) DayDialog(b.doneDay, { ending = false }) { d -> app.shelve { updateBook(id) { it.copy(doneDay = minOf(d, m.today)) } } }
-    if (deleting) Ask("تحذف «${b.title}»؟", "ينحذف من التطبيق مع تظليلاته ومفرداته. الملف الأصلي في جوالك ما ينلمس، وأيام قراءتك تبقى محسوبة.", "احذفه", { deleting = false }) { nav.forget(id); app.shelve { deleteBook(id) }; tell("انحذف «${b.title}»") }
+    if (deleting) Ask("حذف «${b.title}»", "ينحذف من التطبيق مع تظليلاته ومفرداته. الملف الأصلي في جوالك ما ينلمس، وأيام قراءتك تبقى محسوبة.", "احذفه", { deleting = false }) { nav.forget(id); app.shelve { deleteBook(id) }; tell("انحذف «${b.title}»") }
     if (list) ChaptersSheet(b, chapters, b.lastPage, b.lastOffset, { list = false }) { ch -> list = false; nav.goTo(b, ch.page, ch.offset) }
 }
 

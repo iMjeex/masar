@@ -27,8 +27,8 @@ class PhoneTest {
     private fun open() { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)) }
 
     @Test fun a_firstDay() {
-        open(); find("التالي"); Thread.sleep(2500); shot("01_welcome"); find("التالي").click(); find("متى يبدأ يومك؟"); find("التالي").click()
-        find("قراءة").click(); find("مشي").click(); find("التالي").click(); find("وش تبي تتعلم؟"); find("إكسل").click(); find("التالي").click(); find("الراتب والميزانية"); find("ندخل القرية").click()
+        open(); find("التالي"); Thread.sleep(2500); shot("01_welcome"); find("التالي").click(); find("بداية يومك"); find("التالي").click()
+        find("قراءة").click(); find("مشي").click(); find("التالي").click(); find("المجالات اللي تتعلمها"); find("إكسل").click(); find("ندخل القرية").click()
         find("عادات اليوم"); Thread.sleep(1500); shot("02_today"); find("قراءة").click(); find("1 من 2"); Thread.sleep(1500); shot("03_done")
         // it draws while nobody touches it, and quickly enough
         ui.executeShellCommand("dumpsys gfxinfo ${ctx.packageName} reset"); Thread.sleep(6000)
@@ -73,7 +73,7 @@ class PhoneTest {
     /** The money pages with a real keyboard: a first salary, a line read and kept, and a bill. */
     @Test fun c_money() {
         runBlocking { app.prefs { Prefs(true, "مجيد", fields = listOf("إكسل"), salary = 7500, payday = java.time.LocalDate.now().plusDays(20).dayOfMonth) } }     // the salary has just come
-        open(); find("الميزانية").click(); find("كم نزل راتبك؟"); Thread.sleep(1500); shot("08_salary"); find("ابدأ الشهر").click(); find("آمن للصرف لين الراتب"); Thread.sleep(1500); shot("09_money")
+        open(); find("الميزانية").click(); find("نزل الراتب"); Thread.sleep(1500); shot("08_salary"); find("نزل الراتب").click(); find("تأكيد"); Thread.sleep(800); shot("08b_sure"); find("تأكيد").click(); find("آمن للصرف لين الراتب"); Thread.sleep(1500); shot("09_money")
         find("اكتب مثل: قهوة 15 وبنزين 50").click(); Thread.sleep(3000); ui.wait(Until.findObject(By.focused(true)), 5000).text = "قهوة 15 وبنزين 50"; find("سجّلها كلها"); Thread.sleep(1500); shot("10_quick"); find("سجّلها كلها").click()
         find("7,435"); assertEquals(2, runBlocking { app.dao.spendList() }.size); Thread.sleep(1500); shot("11_kept")
         // the month as a file in the phone's own downloads; taken out again it is the same file, and not a second one

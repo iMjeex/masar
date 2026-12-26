@@ -57,12 +57,14 @@ data class Prefs(
     val h24: Boolean = false,
     /** He is trying the money out until the first salary is entered; then what was tried is thrown away, once. */
     val trial: Boolean = false,
+    /** The salary and what is left of it are covered, as banks do. */
+    val hide: Boolean = false,
 ) {
     fun rows(): List<Setting> = listOf(
         Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
         Setting("sessionMinutes", "$sessionMinutes"), Setting("fields", JSONArray(fields).toString()),
         Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"), Setting("kinds", "$kinds"), Setting("scene", "$scene"), Setting("asleepAt", "$asleepAt"),
-        Setting("ver", "$ver"), Setting("medals", medals?.let { JSONArray(it.sorted()).toString() } ?: ""), Setting("quiet", "$quiet"), Setting("quietFrom", "$quietFrom"), Setting("quietTo", "$quietTo"), Setting("summed", "$summed"), Setting("since", "$since"), Setting("later", later.joinToString(";") { "${it.event},${it.start},${it.at},${if (it.told) 1 else 0}" }), Setting("turn", "$turn"), Setting("summary", "$summary"), Setting("h24", "$h24"), Setting("trial", "$trial"),
+        Setting("ver", "$ver"), Setting("medals", medals?.let { JSONArray(it.sorted()).toString() } ?: ""), Setting("quiet", "$quiet"), Setting("quietFrom", "$quietFrom"), Setting("quietTo", "$quietTo"), Setting("summed", "$summed"), Setting("since", "$since"), Setting("later", later.joinToString(";") { "${it.event},${it.start},${it.at},${if (it.told) 1 else 0}" }), Setting("turn", "$turn"), Setting("summary", "$summary"), Setting("h24", "$h24"), Setting("trial", "$trial"), Setting("hide", "$hide"),
         Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
     )
 
@@ -78,7 +80,7 @@ data class Prefs(
                 runCatching { JSONArray(m["run"]).let { a -> Run(a.getLong(0), a.getString(1), a.getInt(2), a.getLong(3), a.getInt(4).takeIf { it >= 0 }) } }.getOrNull(), int("payday", d.payday, 1..31), int("kinds", 1, 1..9), int("scene", 0, 0..5), m["asleepAt"]?.toLongOrNull() ?: 0,
                 int("ver", 0, 0..99), m["medals"]?.takeIf { it.isNotEmpty() }?.let { runCatching { JSONArray(it).let { a -> List(a.length()) { i -> a.getString(i) }.toSet() } }.getOrNull() },
                 m["quiet"] == "true", int("quietFrom", d.quietFrom, 0..1439), int("quietTo", d.quietTo, 0..1439), m["summed"]?.toLongOrNull() ?: 0, m["since"]?.toLongOrNull() ?: 0,
-                m["later"].orEmpty().split(";").mapNotNull { x -> x.split(",").mapNotNull { it.toLongOrNull() }.takeIf { it.size == 4 }?.let { Later(it[0], it[1], it[2], it[3] == 1L) } }, m["turn"]?.toLongOrNull() ?: 0, m["summary"]?.toLongOrNull() ?: 0, m["h24"] == "true", m["trial"] == "true",
+                m["later"].orEmpty().split(";").mapNotNull { x -> x.split(",").mapNotNull { it.toLongOrNull() }.takeIf { it.size == 4 }?.let { Later(it[0], it[1], it[2], it[3] == 1L) } }, m["turn"]?.toLongOrNull() ?: 0, m["summary"]?.toLongOrNull() ?: 0, m["h24"] == "true", m["trial"] == "true", m["hide"] == "true",
             )
         }
     }
