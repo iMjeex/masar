@@ -199,7 +199,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: PdfPages, all: Shelves, nav: Nav, t
         }
         ModeHint(if (nailing) "المس المكان اللي وقفت عنده" else null, "إلغاء", "nail_cancel") { nailing = false }
         ModeHint(if (marker) "مرّر إصبعك على السطر عشان تظلّله" else null, "خلصت", "marker_done") { marker = false }
-        LookOverPage(look, p, { look = false }, Original(book.hasText, ::inHisLetter))
+        LookOverPage(look, p, Original(book.hasText, ::inHisLetter)) { look = false }
     }
     editing?.let { h -> MarkSheet(h, { editing = null }, tell) }
 
