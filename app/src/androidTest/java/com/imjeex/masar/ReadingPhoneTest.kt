@@ -73,6 +73,8 @@ class ReadingPhoneTest {
 
     /** A book of pictures opens as its own pages: it is zoomed, turned and nailed. */
     @Test fun b_aBookOfPictures() {
+        // a typeset book that was once taken for pictures gets its words with the update; a scanned one stays as it is
+        val x = add(asset("sample_ar.pdf")); until("its words", 90) { book(x.id).text == Book.TEXT }; runBlocking { lib.dao.dropPages(x.id); lib.updateBook(x.id) { it.copy(text = Book.PICTURES) }; app.prefs { it.copy(ver = 6) }; app.back().join() }; until("found again", 90) { book(x.id).text == Book.TEXT && runBlocking { lib.dao.pagesOf(x.id) } > 0 }
         val b = add(asset("scan_ar.pdf")); until("looked at", 60) { book(b.id).text == Book.PICTURES }
         page(b.id) {
             see("pictures"); tap("book3d"); see("pdf_page_0"); rest(900); shot("30_pictures"); listOf("pdf_mark", "pdf_listen", "to_text").forEach { assertTrue(it, rule.onAllNodesWithTag(it).fetchSemanticsNodes().isEmpty()) }; tap("pin_btn"); see("nail_cancel"); rule.onNodeWithTag("pdf_pager").performTouchInput { click(Offset(width / 2f, height * .4f)) }; until("a nail") { book(b.id).nail != null }; assertTrue("at ${book(b.id).nail}", book(b.id).nail!!.fraction in .15f..(.5f))

@@ -290,14 +290,13 @@ class TextLayer(ctx: Context, file: File) : Closeable {
             return counts.filter { it.value >= min }.keys
         }
 
-        /** True when most of a sample of the book's pages hold real, unbroken text. */
-        fun bookHasText(ctx: Context, file: File): Boolean = runCatching {
-            TextLayer(ctx, file).use { l ->
-                val n = l.count; if (n <= 0) return false
-                val sample = (0 until minOf(8, n)).map { it * n / minOf(8, n) }.distinct()
-                sample.count { p -> hasText(runCatching { l.lines(p) }.getOrDefault(emptyList())) } * 2 >= sample.size
-            }
-        }.getOrDefault(false)
+        /** True when most of a sample of the book's pages hold real, unbroken text. A file that cannot be read throws: that is not the same as having no text. */
+        fun bookHasText(ctx: Context, file: File): Boolean = TextLayer(ctx, file).use { l ->
+            val n = l.count; if (n <= 0) return false
+            val sample = (0 until minOf(8, n)).map { it * n / minOf(8, n) }.distinct().map { p -> runCatching { l.lines(p) } }
+            if (sample.all { it.isFailure }) throw sample.first().exceptionOrNull()!!
+            sample.count { hasText(it.getOrDefault(emptyList())) } * 2 >= sample.size
+        }
 
         /** "ar" or "en" by the letters on a sample of the pages; null when there are too few to tell. */
         fun language(ctx: Context, file: File): String? = runCatching {
