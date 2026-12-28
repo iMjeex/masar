@@ -18,4 +18,16 @@ For every screen, and every line, button and number on it, ask:
 
 Then walk through the daily paths in the emulator pictures: open, tick a habit, write the day, start a session, read and listen, add an appointment, enter a spending.
 
+## What always holds, on every screen
+Checked by tests that walk the whole app, not one screen, before every version. A failure stops the delivery.
+1. **Back** goes one step, to the very place he came from, at the same scroll position, and never to a screen he did not pass. Both the phone's back and the arrow.
+2. **Every touch shows** in each number that depends on it, on every screen that shows that number.
+3. **Undo is whole:** a tick taken off, or a thing deleted, leaves everything as if it had not been.
+4. **A sum matches its title:** it counts what stands under it and nothing else.
+5. **A feature works where it stands,** without moving him to another view.
+6. **With the app closed** reminders and the end of a session arrive on time. The emulator does not show what a maker's battery saver does: say so when delivering.
+7. **No machine words:** file names, tags or codes never reach the screen, whatever a file holds.
+8. **Any input:** new names, empty lists, long texts and files from other programs, not only the example he sent.
+9. **A full bar or chart** has a real limit or total behind it.
+
 Report: at most ten findings, the worst first; each with the screen, what confuses, and the smallest fix. Change nothing before the owner agrees, except plain bugs in the work in hand.

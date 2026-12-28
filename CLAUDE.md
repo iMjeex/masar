@@ -9,7 +9,9 @@ Native Android life planner: Kotlin, Jetpack Compose, Material 3, Room. Arabic, 
 2. **Only what was asked.** Anything else that turns out to be needed is said first. More than one sensible way: ask which.
 3. **Collected notes** are written down, not fixed, until he says to start.
 4. A bug report is checked on the real file or screen first, then in code. Every fix gets a test that fails before it and passes after.
-5. Nothing is called done before the build is green and the changed screens were looked at.
+5. Before the code: write what he expects of each note, and look for every other place like it. The fix is general, never for the one file or screen he showed.
+6. No version is handed over until «What always holds» in `/review-screens` passes on the whole app.
+7. Nothing is called done before the build is green and the changed screens were looked at.
 
 ## Every thing on screen must earn its place
 - A new user understands what it is, why it is there and what a touch does, without help. If it needs explaining, reword it or remove it.
