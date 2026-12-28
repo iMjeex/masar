@@ -146,11 +146,11 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             if (sure) Ask("مسح أرقام الميزانية", "تنمسح الرواتب والمصاريف والدفعات، وتبقى قوائم الفواتير والديون والادخار. الممسوح ما يرجع إلا من نسخة احتياطية. لو تبغى ترجع لها بعدين، احفظ نسخة أول.", "امسح الأرقام", { sure = false }) { app.wipeMoney(); say("تصفّرت الأرقام، وقوائمك باقية", null) {} }
         }
         Card(Modifier.fillMaxWidth()) {
-            var kept by remember(all) { mutableLongStateOf(app.keptAt()) }; var sure by remember { mutableStateOf(false) }
+            var looked by remember { mutableIntStateOf(0) }; val kept = remember(all, looked) { app.keptAt() }; var sure by remember { mutableStateOf(false) }
             CardTitle("تصفير التقدم"); Text("اختر وش تبغاه يبدأ من جديد. عاداتك ومجالاتك ومواعيدك وكتبك وميزانيتك تبقى مثل ما هي.", style = t.bodyMedium, color = c.onSurfaceVariant)
             QuietButton("اختر وش يتصفّر", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("anew")) { open = "anew" }
             if (kept > 0) TextButton({ sure = true }, Modifier.fillMaxWidth().testTag("take_back")) { Icon(Icons.Undo2, null, Modifier.size(18.dp), tint = c.tertiary); Spacer(Modifier.width(8.dp)); Text("تراجع عن آخر تصفير", style = t.titleSmall, color = c.tertiary) }
-            if (sure) Ask("التراجع عن التصفير", "يرجع التطبيق كله مثل ما كان ${Days.date(kept)} قبل التصفير، وكل شي سجلته بعده ينشال.", "رجّعه", { sure = false }) { scope.launch { val ok = app.takeBack(); kept = app.keptAt(); say(if (ok) "رجع كل شي مثل ما كان" else "ما قدرت أقرا النسخة المحفوظة", null) {} } }
+            if (sure) Ask("التراجع عن التصفير", "يرجع التطبيق كله مثل ما كان ${Days.date(kept)} قبل التصفير، وكل شي سجلته بعده ينشال.", "رجّعه", { sure = false }) { scope.launch { val ok = app.takeBack(); looked++; say(if (ok) "رجع كل شي مثل ما كان" else "ما قدرت أقرا النسخة المحفوظة", null) {} } }
         }
         Card(Modifier.fillMaxWidth()) {
             CardTitle("النسخة الاحتياطية"); Text("بياناتك على جوالك بس. احفظ نسخة في مكان ثاني عشان ما تضيع لو تغيّر الجوال. ملفات الكتب نفسها ما تدخل في النسخة، بس تظليلاتك ومكانك فيها.", style = t.bodyMedium, color = c.onSurfaceVariant)
