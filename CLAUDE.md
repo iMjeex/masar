@@ -22,6 +22,9 @@ Native Android life planner: Kotlin, Jetpack Compose, Material 3, Room. Arabic, 
 - Calm warnings, in clear words, not in alarm red.
 - One digit system (0-9). No letter spacing and no italics on Arabic. Touch targets 48dp, text contrast 4.5:1.
 - Pictures come from an image tool, never drawn by code.
+- A screen has one job. The same things keep the same spacing (4dp grid) on every screen, and one strong colour is kept for what matters most.
+- Light and dark are both looked at.
+- The main button of a screen is within the thumb's reach, in its lower part, unless it belongs to the one card it acts on.
 
 ## Stored data: his real data is in the installed app
 - An update never loses anything. No destructive migration.
@@ -38,4 +41,4 @@ Native Android life planner: Kotlin, Jetpack Compose, Material 3, Room. Arabic, 
 ## Build
 There is no Android SDK in cloud sessions. Every push to `main` builds and tests on GitHub Actions; results go to the branch `ci-results`. `[phone]` in the commit message also runs the emulator (`ci-phone`). `[skip ci]` for changes that do not touch the app. After cloning, once: `git config core.hooksPath tools/hooks`.
 
-Skills: `/build-apk`, `/review-screens`.
+Skills: `/build-apk`, `/review-screens`, `/microinteractions` (what a touch does: its feedback, its undo, its end; from [wondelai/skills](https://github.com/wondelai/skills), MIT, commit 5702729. Its numbers are for the web: the rules above win).
