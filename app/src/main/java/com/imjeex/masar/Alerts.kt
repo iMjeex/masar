@@ -42,7 +42,7 @@ class SessionService : Service() {
         live = this; val r = now
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("session_on", "جلسة شغالة", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 9, Intent(this, MainActivity::class.java).putExtra("tab", "LEARN"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(this, "session_on").setSmallIcon(R.drawable.ic_flame).setContentTitle(if (r == null) "جلسة تعلّم" else "جلسة ${r.field}").setOngoing(true).setContentIntent(open).setCategory(NotificationCompat.CATEGORY_PROGRESS)
+        val n = NotificationCompat.Builder(this, "session_on").setSmallIcon(R.drawable.ic_flame).setContentTitle(if (r == null) "جلسة تعلّم" else "جلسة ${r.field}").setOngoing(true).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).setContentIntent(open).setCategory(NotificationCompat.CATEGORY_PROGRESS)
         if (r != null) n.setContentText("تخلص الساعة ${Days.clock(Clock.minuteOfDay(r.endAt))}").setWhen(r.endAt).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
         runCatching { ServiceCompat.startForeground(this, 9, n.build(), if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0) }
         // over already, or stopped before it stood here

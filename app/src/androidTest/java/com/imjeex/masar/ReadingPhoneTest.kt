@@ -58,7 +58,7 @@ class ReadingPhoneTest {
             tap("reader_more"); tap("jump_row"); see("jump_field"); rule.onNodeWithTag("jump_field").performTextInput("7"); rest(1200); tap("jump_go"); rest(1500); until("page 7") { book(b.id).page == 7 }
             tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.isEmpty()) { ui.swipe(w * 9 / 10, y + down * 60, w / 4, y + down * 60, 40); rest(700) }; until("a highlight") { runBlocking { lib.dao.highlightList() }.isNotEmpty() }; tap("marker_done"); rest(700); shot("24_marked")
             // a long press takes a word, and the finger goes on to take more
-            ui.swipe(w / 2, y + 260, w / 2 + 2, y + 260, 250); rest(1200); see("held_bar"); shot("25_held"); tap("held_close"); rest(500)
+            rule.onNodeWithTag("pdf_page_6").performTouchInput { longClick(Offset(width * .5f, height * .5f)) }; rest(1200); see("held_bar"); shot("25_held"); tap("held_close"); rest(500)
             tap("pin_btn"); see("nail_cancel"); ui.click(w / 2, y + 260); until("the nail, on a word") { book(b.id).nail?.inText == true }
             // the same page larger, its own words laid anew, and marked there too
             runBlocking { lib.prefs { it.copy(size = 1.5f) } }; see("laid_page_6"); rest(1500); shot("26_larger"); val had = runBlocking { lib.dao.highlightList() }.size; tap("marker_btn"); see("marker_done"); for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.size == had) { ui.swipe(w * 8 / 10, y + 300 + down * 70, w / 4, y + 300 + down * 70, 40); rest(700) }; shot("26b_marked_larger"); tap("marker_done"); until("marked on the larger page") { runBlocking { lib.dao.highlightList() }.size > had }
