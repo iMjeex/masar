@@ -51,7 +51,7 @@ class ScreensTest {
     private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
     private fun tapDown(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performClick(); rule.waitForIdle() }
     private fun type(tag: String, s: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performTextReplacement(s); rule.waitForIdle() }
-    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(250); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
+    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(250); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png"); rule.oneLine(name) }
     private fun until(what: String, f: (All) -> Boolean) { try { rule.waitUntil(10_000) { f(app.all.value) } } catch (e: Throwable) { throw AssertionError("$what: ${app.all.value}", e) }; rule.waitForIdle() }
     private fun down(tag: String, by: Float) { rule.onNodeWithTag(tag).performTouchInput { swipeUp(startY = height * .8f, endY = height * (.8f - by)) }; rule.waitForIdle() }
 
