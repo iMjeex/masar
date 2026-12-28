@@ -12,7 +12,7 @@ import com.imjeex.masar.pdf.*
 class PaperBook(private val texts: List<String>) : BookPages, BookWords {
     override val count get() = texts.size
     private val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply { textSize = 34f; color = Color.BLACK }
-    private fun lay(i: Int) = StaticLayout.Builder.obtain(texts[i], 0, texts[i].length, paint, W - 2 * EDGE).setLineSpacing(14f, 1f).build()
+    private fun lay(i: Int) = StaticLayout.Builder.obtain(texts[i], 0, texts[i].length, paint, W - 2 * EDGE).setLineSpacing(14f, 1f).setTextDirection(android.text.TextDirectionHeuristics.ANYRTL_LTR).build()
     override suspend fun render(index: Int, width: Int, crop: Boolean): PageImage {
         val b = Bitmap.createBitmap(width, width * H / W, Bitmap.Config.ARGB_8888); val k = width / W.toFloat()
         Canvas(b).apply { drawColor(Color.WHITE); scale(k, k); if (texts[index].isEmpty()) drawCircle(W / 2f, H / 2f, 180f, paint) else { translate(EDGE.toFloat(), EDGE.toFloat()); lay(index).draw(this) } }

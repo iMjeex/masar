@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -66,7 +67,7 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(if (over) "قريته كامل" else if (b.started) "صفحة ${b.page} من ${b.pages}" else pagesCount(b.pages), Modifier.testTag("book_where"), style = t.titleMedium)
-                        Text(if (over) (if (b.doneDay > 0) "خلصته ${com.imjeex.masar.logic.Days.dayDate(b.doneDay)}، " else "") + pagesCount(b.pages) else if (b.started) (if (left == 0) "وصلت آخره" else "باقي ${pagesCount(left)}") + (if (at >= 0) "، ${chapters!![at].title}" else "") else "ما بديت فيه للحين", style = t.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (over) (if (b.doneDay > 0) "خلصته ${com.imjeex.masar.logic.Days.dayDate(b.doneDay)}، " else "") + pagesCount(b.pages) else if (b.started) (if (left == 0) "وصلت آخره" else "باقي ${pagesCount(left)}") + (if (at >= 0 && chapters!![at].title.isNotEmpty()) "، ${chapters[at].title}" else "") else "ما بديت فيه للحين", style = t.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(percent(b.percent), Modifier.testTag("book_percent"), style = t.headlineSmall, color = c.secondary)
                 }
@@ -146,6 +147,14 @@ private fun EditBook(b: Book, lib: Shelves, app: App, close: () -> Unit) {
 }
 
 /** Every chapter with how much of it is read; the one he is in is marked. [page], [offset]: where he is. */
+/** A small picture of one page of the book. */
+@Composable
+private fun PagePicture(b: Book, page: Int, modifier: Modifier) {
+    val app = LocalContext.current.app; val w = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.roundToPx() }
+    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, b.id, page) { value = runCatching { com.imjeex.masar.pdf.Opening.pages(app.library.pdf(b.id)).use { it.render(page, w * 2).bitmap.asImageBitmap() } }.getOrNull() }
+    Box(modifier.aspectRatio(.72f).clip(MaterialTheme.shapes.extraSmall).background(Color.White)) { img?.let { androidx.compose.foundation.Image(it, "صفحة ${page + 1}", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit) } }
+}
+
 @Composable
 fun ChaptersSheet(b: Book, list: List<Chapter>?, page: Int, offset: Int, close: () -> Unit, onGo: (Chapter) -> Unit) = Sheet(close, "chapters_sheet", "الفصول", scroll = false) {
     if (list == null) Text("أدوّر فصول الكتاب…", Modifier.padding(vertical = 16.dp), color = c.onSurfaceVariant)
@@ -156,8 +165,10 @@ fun ChaptersSheet(b: Book, list: List<Chapter>?, page: Int, offset: Int, close: 
             val pct = if (b.state == Book.DONE) 100 else if (b.started) Chapters.percent(list, i, page, offset, b.pages) else 0
             Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(if (i == cur) c.surfaceContainer else Color.Transparent).clickable(role = Role.Button) { onGo(ch) }.padding(16.dp, 10.dp).testTag("chapter_$i"), Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // a title that is drawn as a picture is shown as it is drawn
+                    if (ch.title.isEmpty()) PagePicture(b, ch.page, Modifier.width(64.dp).testTag("chapter_picture_$i"))
                     Column(Modifier.weight(1f)) {
-                        Text(ch.title, style = t.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); if (ch.about.isNotEmpty()) Text(ch.about, style = t.bodyMedium, color = c.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis); Text("صفحة ${ch.page + 1}", style = t.bodySmall, color = c.onSurfaceVariant)
+                        if (ch.title.isEmpty()) Text("عنوان الفصل مرسوم كصورة في الكتاب", style = t.bodyMedium, color = c.onSurfaceVariant) else Text(ch.title, style = t.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); if (ch.about.isNotEmpty()) Text(ch.about, style = t.bodyMedium, color = c.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis); Text("صفحة ${ch.page + 1}", style = t.bodySmall, color = c.onSurfaceVariant)
                     }
                     if (pct == 100) Icon(Icons.Check, "مقروء", tint = c.tertiary) else if (i == cur) Text(percent(pct), style = t.titleSmall, color = c.secondary)
                 }

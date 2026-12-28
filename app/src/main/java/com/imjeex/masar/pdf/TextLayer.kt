@@ -346,7 +346,8 @@ class TextLayer(ctx: Context, file: File) : Closeable {
         /** True when most of a sample of the book's pages hold real, unbroken text. A file that cannot be read throws: that is not the same as having no text. */
         fun bookHasText(ctx: Context, file: File): Boolean = TextLayer(ctx, file).use { l ->
             val n = l.count; if (n <= 0) return false
-            val sample = (0 until minOf(8, n)).map { it * n / minOf(8, n) }.distinct().map { p -> runCatching { l.lines(p) } }
+            // looked at from its first page to its last, not at its cover: a book of pictures may have a page of text, and one of text many a picture
+            val many = minOf(32, n); val sample = (0 until many).map { (it * 2 + 1) * n / (many * 2) }.distinct().map { p -> runCatching { l.lines(p) } }
             if (sample.all { it.isFailure }) throw sample.first().exceptionOrNull()!!
             sample.count { hasText(it.getOrDefault(emptyList())) } * 2 >= sample.size
         }

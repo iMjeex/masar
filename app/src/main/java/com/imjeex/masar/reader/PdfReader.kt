@@ -205,7 +205,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
         SystemIcons((if (quiet) c.background else paper).luminance() < 0.4f)
         val chapter = chapters?.let { Chapters.current(it, cur, Int.MAX_VALUE) } ?: -1
         val nailHere = nail?.page == cur
-        ReaderTop(quiet, book.title, chapters?.getOrNull(chapter)?.title, { nav.back() }) {
+        ReaderTop(quiet, book.title, chapters?.getOrNull(chapter)?.title?.ifEmpty { null }, { nav.back() }) {
             if ("pin" !in hidden) ToolIcon(if (nailHere) Icons.PinOff else Icons.Pin, if (nailHere) "شيل المسمار" else "ثبّت المسمار", false, "pin_btn") { if (nailHere) pullNail() else nailing = true }
             if (book.hasText && "marker" !in hidden) ToolIcon(Icons.Highlighter, "قلم التظليل", false, "marker_btn") { marker = true }
             ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { open = Open.MORE }

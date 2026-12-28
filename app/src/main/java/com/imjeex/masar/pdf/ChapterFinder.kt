@@ -24,8 +24,8 @@ class ChapterFinder(private val ctx: Context, private val lib: Library) {
         return if (book.hasText) Chapters.settle(placed, texts) else placed
     }
 
-    private fun look(book: Book, pdf: File, texts: List<String>): List<Chapter> {
-        Chapters.outline(ctx, pdf, book.pages).takeIf { it.isNotEmpty() }?.let { return it }
+    private suspend fun look(book: Book, pdf: File, texts: List<String>): List<Chapter> {
+        Chapters.outline(ctx, pdf, book.pages).takeIf { it.isNotEmpty() }?.let { l -> return if (l.all { it.title.isNotEmpty() }) l else named(l, pdf, texts) }
         val layer = typeset(pdf); if (layer == null && texts.isEmpty()) return emptyList()
         val lines = List(book.pages) { p -> if (layer != null) layer.getOrNull(p).orEmpty().map { it.text } else texts.getOrElse(p) { "" }.lines().map { it.trim() }.filter { it.isNotEmpty() } }
         val tops by lazy { lines.map { l -> l.take(8).map(Contents::norm) } }
@@ -35,6 +35,14 @@ class ChapterFinder(private val ctx: Context, private val lib: Library) {
         val pages = texts.ifEmpty { lines.map { it.joinToString("\n") } }
         val named = Chapters.headings(pages).let { h -> if (h.any { !Chapters.NAMED.matches(it.title) }) h else (h + Chapters.numbered(lines.map { it.firstOrNull() }, book.language == "en")).sortedBy { it.page } }
         return if (named.size >= 2 || layer == null) named else Chapters.large(layer).ifEmpty { named }
+    }
+
+    /** An entry without a name takes the title that is written on its page. When that is drawn as a picture it stays without one, and a page with nothing on it begins no chapter. */
+    private suspend fun named(l: List<Chapter>, pdf: File, texts: List<String>): List<Chapter> = runCatching { Opening.pages(pdf) }.getOrNull().use { pages ->
+        l.mapNotNull { ch -> val text = texts.getOrElse(ch.page) { "" }
+            if (ch.title.isNotEmpty()) ch else Chapters.titleOn(text).let { t -> if (t.isNotEmpty() || text.isNotBlank()) ch.copy(title = t) else if (pages == null || runCatching { PdfPages.contentRect(pages.render(ch.page, 240).bitmap) }.getOrNull() == null) null else ch } }
+            // two entries on one page are one chapter: the one with a name
+            .groupBy { it.page }.values.flatMap { a -> a.filter { it.title.isNotEmpty() }.ifEmpty { a.take(1) } }
     }
 
     /** The lines stored in the file, mended as its text is; null when it is a book of pictures. */
@@ -60,5 +68,5 @@ class ChapterFinder(private val ctx: Context, private val lib: Library) {
     private fun mark(b: Book) = "${b.hasText}:${b.language}"
 
     /** Raised when chapters are found in a better way. */
-    private companion object { const val VERSION = 2 }     // 2: titles as they are read now
+    private companion object { const val VERSION = 3 }     // 3: no names of files and tags
 }

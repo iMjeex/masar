@@ -229,9 +229,11 @@ object PlacedText {
         while (parts.isNotEmpty() && parts.last().item == null) parts.removeAt(parts.lastIndex)
         if (rtl) { val l = decode(parts.map { it.item }, sure, either); parts.clear(); l.forEach { parts.add(Part(it, 0f)) } }
 
-        // a tanween ends its word: of letters drawn as one it is the last one's
-        if (rtl) for (i in 0 until parts.size - 1) { val a = parts[i].item; val b = parts[i + 1].item
-            if (a != null && b != null && a.l == b.l && a.r == b.r) { val t = a.marks.filter { it in "\u064C\u064D" }; if (t.isNotEmpty()) { if ('\u0651' in a.marks) { a.marks.remove('\u0651'); b.marks.add('\u0651') }; a.marks.removeAll(t); b.marks.addAll(t); b.over.putAll(a.over) } } }
+        // a tanween ends its word: wherever it is drawn, it is the last letter's, and a shadda drawn with it goes with it
+        if (rtl) { var from = 0; for (i in 0..parts.size) if (i == parts.size || parts[i].item.let { it == null || it.c !in '\u0621'..'\u064A' }) { val word = parts.subList(from, i).map { it.item!! }; from = i + 1
+            val last = word.lastOrNull() ?: continue
+            for (x in word.dropLast(1)) { val t = x.marks.filter { it in "\u064B\u064C\u064D" }; if (t.isEmpty() || t[0] != '\u064B' && last.c == 'ا') continue
+                if ('\u0651' in x.marks && x.l == last.l && x.r == last.r) { x.marks.remove('\u0651'); last.marks.add('\u0651') }; x.marks.removeAll(t); last.marks.addAll(t); last.over.putAll(x.over) } } }
         val order = if (rtl) turned(parts.map { it.item }) else parts.map { it.item }
         val sb = StringBuilder(); val boxes = ArrayList<FloatArray?>()
         fun put(c: Char, x: Item?) { sb.append(c); val m = x?.over?.get(c); boxes.add(if (m != null && m.r > m.l) floatArrayOf(m.l, m.r, m.bot, m.top) else x?.let { floatArrayOf(it.l, it.r, it.bot, it.top) }) }

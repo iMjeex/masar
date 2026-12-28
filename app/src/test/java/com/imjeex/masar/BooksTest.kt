@@ -186,6 +186,13 @@ class BooksTest {
         assertTrue(Chapters.about(listOf(ch("الفصل الأول", 0), ch("الفصل الثاني", 1), ch("الفصل الثالث", 2)), listOf("الفصل الأول\n\nوداعاً يا صديقي القديم.\n\n$body", "الفصل الثاني\n\n$body", "الفصل الثالث\n\n$body")).all { it.about.isEmpty() })
     }
 
+    /** What a program left in a book's list is no name: the page is kept, and its own title is taken. */
+    @Test fun namesOfFilesAreNoChapterNames() {
+        listOf("Chapter-11.xhtml", "/p>", "</p>", "<h1></h1>", "text/part0007_split_001.html", "index_split_004", "&nbsp;", "OEBPS/Text/ch01.xhtml#id3", "cover.jpg").forEach { assertEquals(it, "", Chapters.name(it)) }
+        assertEquals("متعة الملاحظة", Chapters.name("<b>متعة الملاحظة</b>")); assertEquals("قِفْ", Chapters.name("قِفْ")); assertEquals("Part 2: The Road", Chapters.name("Part 2: The Road")); assertEquals("مقطوعة (٤دقائق و ٣٣ ثانية)", Chapters.name("مقطوعة (٤دقائق و ٣٣ ثانية)"))
+        val body = "كلام طويل ".repeat(20); assertEquals("انظر كمؤرخ", Chapters.titleOn("انظر كمؤرخ\n\n$body")); assertEquals("", Chapters.titleOn(body)); assertEquals("", Chapters.titleOn("")); assertEquals("a line that goes on is no title", "", Chapters.titleOn("كان يوماً طويلاً،\n$body"))
+    }
+
     @Test fun chaptersThatAreOnlyNumbers() {
         assertEquals(listOf(false, false, false, false, true, true, true), listOf("11111222333", "www.alexandra.com", "alexandra.com", "part.pdf", "12", "البداية", "Chapter 2: ASP.NET Basics").map(Chapters::named))
         assertEquals(listOf("الفصل 1" to 5, "الفصل 2" to 17), Chapters.numbered(List(60) { p -> if (p % 12 == 5) "${p / 12 + 1}" else "كلام" }, false).take(2).map { it.title to it.page })
