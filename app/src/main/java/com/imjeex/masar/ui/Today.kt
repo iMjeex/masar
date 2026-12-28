@@ -130,13 +130,12 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                 // for a week after a month is over, until he has looked at it
                 val before = remember(m.today) { LocalDate.ofEpochDay(monthOf(m.today)).minusMonths(1).toEpochDay() }; val sum = remember(all, m.today) { if (all.prefs.summary >= before || m.today - monthOf(m.today) >= 7) null else report(all, before, m.today) }; var look by remember { mutableStateOf<Report?>(null) }
                 if (sum != null) Card(Modifier.fillMaxWidth().testTag("month_ready"), { look = sum; app.write { prefs { it.copy(summary = sum.month) } } }) { Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.ChartColumn, null, Modifier.size(28.dp), tint = c.tertiary); Column(Modifier.weight(1f)) { Text("ملخص ${Days.month(sum.month)} جاهز", style = t.titleMedium); Text("مزاجك ونومك، وشي واحد تجربه الشهر هذا", style = t.bodySmall, color = c.onSurfaceVariant) }; Icon(Icons.ChevronLeft, null, Modifier.size(18.dp), tint = c.outline)
+                    Icon(Icons.ChartColumn, null, Modifier.size(28.dp), tint = c.tertiary); Column(Modifier.weight(1f)) { Text("ملخص ${Days.month(sum.month)} جاهز", style = t.titleMedium); Text("مزاجك وإنجازك، وشي واحد تجربه الشهر هذا", style = t.bodySmall, color = c.onSurfaceVariant) }; Icon(Icons.ChevronLeft, null, Modifier.size(18.dp), tint = c.outline)
                 } }
                 look?.let { MonthSheet(it, all, true) { look = null } }
                 HabitsCard(all, m, app, onHabits)
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { SafeTile(all, m, Modifier.weight(1f).fillMaxHeight(), onMoney); BookTile(all, Modifier.weight(1f).fillMaxHeight(), onBook) }
                 SayingCard(m.today)
-                FocusCard(all, m, app)
                 EventsCard(all, m, app, say) { onMe("week") }
                 LearnCard(all, m, onLearn)
                 MoodCard(all, m, app) { onMe("diary") }
@@ -204,15 +203,14 @@ private fun LearnCard(all: All, m: Moment, onLearn: () -> Unit) = Card(Modifier.
     MainButton(if (run != null) "ارجع للجلسة" else "افتح التعلّم", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("learn_go"), Icons.Flame, onClick = onLearn)
 }
 
-/** What he may spend until the salary, as the money part counts it. */
+/** What is left of the day's limit, and what is safe until the salary: both as the money part counts them. */
 @Composable
 private fun SafeTile(all: All, m: Moment, modifier: Modifier, onMoney: () -> Unit) = Card(modifier.testTag("today_safe"), onMoney, 14) {
-    val b = all.money; val mo = b.month; Text("آمن للصرف", style = t.titleSmall, color = c.onSurfaceVariant)
-    if (mo == null || mo.salary == 0L) Text(if (all.prefs.salary > 0) "سجّل نزول الراتب، ويطلع لك هنا المتبقي للصرف." else "أضف راتبك، ويطلع لك هنا المتبقي للصرف.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant)
+    val b = all.money; val mo = b.month
+    if (mo == null || mo.salary == 0L) { Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(if (all.prefs.salary > 0) "سجّل نزول الراتب، ويطلع لك هنا حد اليوم." else "أضف راتبك، ويطلع لك هنا حد اليوم.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
     else {
-        val left = b.daysLeft(mo, m.today); val free = b.free(mo)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Text(secret(free.coerceAtLeast(0)), Modifier.testTag("today_free"), style = t.headlineSmall, color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
-        Text(if (free < 0) "التزاماتك وصرفك أكثر من دخلك" else if (Days.of(m.now, 0) >= mo.nextPay) "وصل موعد راتبك" else "باقي ${days(left)} على الراتب", style = t.bodySmall, color = if (free < 0) c.error else c.onSurfaceVariant)
+        DayLeft(b.daily(mo, m.today, all.prefs.dayStart, all.prefs.budget * 100), "today_")
+        Text("آمن للصرف لين الراتب", Modifier.padding(top = 2.dp), style = t.bodySmall, color = c.onSurfaceVariant); Text("${secret(b.free(mo).coerceAtLeast(0))} ريال", Modifier.testTag("today_free"), style = t.titleSmall, color = c.onSurface, maxLines = 1)
     }
 }
 

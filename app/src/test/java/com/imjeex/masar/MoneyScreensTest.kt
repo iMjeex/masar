@@ -123,6 +123,21 @@ class MoneyScreensTest {
         assertTrue(rule.onNodeWithTag("daily_left", true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("").contains(Regex("[-−]")))
         now = ms("2026-12-29T16:00:00"); scene.recreate(); tap("tab_MONEY"); see("daily"); rule.onNodeWithTag("daily").performScrollTo(); rule.waitForIdle(); shot("d9")
     }
+    /** Every touch on a bill or a debt, and the whole way back from it. */
+    @Test fun whatIsUndoneLeavesNoTrace() {
+        lived(); open("2027-01-05T17:00:00"); val today = java.time.LocalDate.of(2027, 1, 5).toEpochDay(); fun n(m: Money) = m.month!!.let { mo -> listOf(m.free(mo), m.inHand(mo), m.counted(mo).filter { it.paid }.sumOf { it.amount }, m.daily(mo, today, 900, 0).limit) }
+        val was = n(app.all.value.money); see("in_hand"); text("paid_of", "2,300 من 3,969"); rule.onNodeWithTag("in_hand").performScrollTo(); shot("x0_in_hand")
+        // ticked by mistake, then the tick taken away
+        tapDown("go_bills"); see("bills"); text("left_الفواتير", "باقي 569 من 2,369 ريال"); shot("x1_dues"); tapDown("pay_فاتورة زين"); until("paid") { n(it) == listOf(was[0], was[1] - 349_00, was[2] + 349_00, was[3]) }; text("left_الفواتير", "باقي 220 من 2,369 ريال"); tapDown("pay_فاتورة زين"); until("as it was") { n(it) == was }
+        // ticked, then deleted: what was held and what was paid are both free again
+        tapDown("pay_فاتورة زين"); until("paid") { n(it)[2] == was[2] + 349_00 }; tapDown("bill_فاتورة زين"); see("bill_stop"); tapDown("bill_remove"); see("yes"); shot("x2_sure"); tap("yes"); until("no trace") { m -> n(m).let { it[0] == was[0] + 349_00 && it[1] == was[1] && it[2] == was[2] && it[3] > was[3] } }; tap("money_back")
+        // a debt: its month paid, then what is left of it set right, then forgotten altogether
+        tapDown("go_debts"); tapDown("part_قرض السيارة"); until("its part is paid") { n(it)[2] == was[2] + 800_00 }; val debt = app.all.value.money.plans.first { it.id == 62L }
+        fun mend(target: Long) = runBlocking { app.savePlan(debt, Due.DEBT, debt.name, target, debt.start, debt.monthly).join() }
+        fun part(m: Money) = m.duesOf(m.month!!).filter { it.plan == 62L && it.kind == Due.DEBT }.map { it.amount to it.paid }
+        mend(6_300_00); until("only 300 were left") { part(it) == listOf(300_00L to true) && n(it)[0] == was[0] + 349_00 + 500_00 }; mend(12_000_00); until("and back") { part(it) == listOf(800_00L to true) && n(it)[0] == was[0] + 349_00 }
+        runBlocking { app.dropPlan(app.all.value.money.plans.first { it.id == 62L }).join() }; until("forgotten") { m -> part(m).isEmpty() && n(m)[0] == was[0] + 349_00 + 800_00 && n(m)[1] == was[1] && n(m)[2] == was[2] }
+    }
     @Test fun billsGoalsDebts() {
         open("2026-12-27T16:30:00"); tapDown("salary_late"); see("yes"); tap("yes"); see("money"); until("next month's salary") { it.month?.nextPay == java.time.LocalDate.of(2027, 1, 27).toEpochDay() }
         val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); assertNull("nothing to remind of", alarm.peekNextScheduledAlarm())

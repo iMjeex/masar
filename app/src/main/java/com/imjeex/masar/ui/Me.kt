@@ -50,7 +50,7 @@ fun MeScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say
         "diary" -> DiaryPage(all, m, app, home)
         "habits" -> HabitsScreen(all, m, app, home, say)
         "aims" -> AimsPage(all, m, app, home, say)
-        "care" -> CarePage(all, m, app, home, say)
+        "care" -> CarePage(home)
         "tree" -> TreePage(all, m, home)
         "medals" -> MedalsPage(all, home)
         "view" -> ViewPage(all, m, app, home)
@@ -109,7 +109,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("الأسبوع", if (coming > 0) "عندك اليوم ${eventsCount(coming)}" else if (l.on(today).isEmpty()) "اليوم فاضي" else "خلصت أنشطة اليوم", R.drawable.thing_week, "go_week", Modifier.weight(1f)) { go("week") }
-            Door("النوم والتنفس", if (all.prefs.asleepAt > 0) "نايم الحين" else l.sleeps.maxByOrNull { it.start }?.let { "نمت ${hours(it.minutes)}" } ?: "خذ لك نفس", R.drawable.thing_sleep, "go_care", Modifier.weight(1f)) { go("care") }
+            Door("التنفس", "خذ لك نفس", R.drawable.thing_care, "go_care", Modifier.weight(1f)) { go("care") }
         }
         Group("على المدى البعيد")
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
@@ -164,7 +164,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         "alerts" -> AlertsSheet(close)
         "look" -> Sheet(close, "look_sheet", "الألوان") { looks.forEachIndexed { i, l -> Chip(l, p.look == i, Modifier.fillMaxWidth().testTag("look_$i"), listOf(Icons.Sunrise, Icons.Sun, Icons.Moon)[i]) { set { it.copy(look = i) } } } }
     }
-    found?.let { b -> Ask("استرجاع النسخة", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}، ${b.courses.count { it.goneDay == 0L }.let { if (it == 0) "بدون كورسات" else if (it == 1) "كورس واحد" else if (it == 2) "كورسين" else if (it % 100 in 3..10) "$it كورسات" else "$it كورس" }}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها بيانات الميزانية، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + (if (b.life == Life() && all.life != Life()) " وما فيها أسبوعك وكتبك ويومياتك وأهدافك ونومك، فبتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
+    found?.let { b -> Ask("استرجاع النسخة", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}، ${b.courses.count { it.goneDay == 0L }.let { if (it == 0) "بدون كورسات" else if (it == 1) "كورس واحد" else if (it == 2) "كورسين" else if (it % 100 in 3..10) "$it كورسات" else "$it كورس" }}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها بيانات الميزانية، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + (if (b.life == Life() && all.life != Life()) " وما فيها أسبوعك وكتبك ويومياتك وأهدافك، فبتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
 }
 val looks = listOf("مع الشمس", "فاتح", "داكن")
 

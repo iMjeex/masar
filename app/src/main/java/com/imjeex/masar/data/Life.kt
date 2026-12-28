@@ -130,13 +130,6 @@ fun bitOf(day: Long): Int = 1 shl Math.floorMod(day - 3, 7L).toInt()
 fun weekOf(day: Long): Long = day - Math.floorMod(day - 3, 7L)     // 1970-01-04 was a Sunday
 fun eventMs(day: Long, minute: Int): Long = LocalDate.ofEpochDay(day).atStartOfDay(Clock.zone).plusMinutes(minute.toLong()).toInstant().toEpochMilli()
 
-/** How he usually sleeps, when there are enough nights to say it. */
-data class Nights(val minutes: Int, val from: Int, val to: Int)
-fun nights(l: List<Sleep>): Nights? {
-    val last = mainNights(l).takeLast(14); if (last.size < 5) return null
-    return Nights(last.sumOf { it.minutes } / last.size, clockMean(last.map { Clock.minuteOfDay(it.start) }), clockMean(last.map { Clock.minuteOfDay(it.stop) }))
-}
-
 /** What the year has held until today. */
 data class YearSoFar(val active: Int, val books: Int, val pages: Int, val learned: Int, val lines: Int, val habits: Int)
 fun yearSoFar(all: All, today: Long): YearSoFar {

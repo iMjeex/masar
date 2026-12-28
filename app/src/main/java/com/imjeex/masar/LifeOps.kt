@@ -29,21 +29,13 @@ fun App.dropEvent(e: Event) = write { dao.dropEvent(e.id); hush(e); ringEvents()
 fun App.swap(old: Series, new: Series) = write { db.swap(old, new); old.events.forEach { hush(it) }; ringEvents() }
 fun App.toggleEvent(e: Event, day: Long) = write { if (dao.undoEvent(e.id, day) == 0) dao.putEventsDone(listOf(EventDone(e.id, day))); hush(e); ringEvents() }
 
-fun App.saveFocus(f: Focus) = write { dao.putFocus(listOf(f)) }
-/** Three a day, and none twice. */
-fun App.carryFocus(text: String, day: Long) = write { val l = dao.focusList().filter { it.day == day }; if (l.size < 3 && l.none { it.text == text }) dao.putFocus(listOf(Focus(Ids.next(), day, text))) }
-fun App.dropFocus(f: Focus) = write { dao.dropFocus(f.id) }
 fun App.saveReview(r: Review) = write { dao.putReviews(listOf(r)) }
 
-// ---------------------------------------------------------------- journal, goals, sleep
+// ---------------------------------------------------------------- journal and goals
 fun App.saveJournal(j: Journal) = write { if (j.empty) dao.dropJournal(j.day) else dao.putJournal(listOf(j)) }
 fun App.saveAim(a: Aim, steps: List<Step>) = write { dao.putAims(listOf(a)); val keep = steps.map { it.id }.toSet(); dao.stepList().filter { it.aim == a.id && it.id !in keep }.forEach { dao.dropStep(it.id) }; dao.putSteps(steps.map { it.copy(aim = a.id) }) }
 fun App.hideAim(a: Aim, hidden: Boolean) = write { dao.putAims(listOf(a.copy(hidden = hidden))) }
 fun App.tickStep(s: Step) = write { dao.putSteps(listOf(s.copy(done = !s.done))) }
-fun App.goToSleep() = write { prefs { it.copy(asleepAt = Clock.now()) } }
-fun App.wakeUp(save: Boolean = true) = write { val from = prefsNow().asleepAt; val now = Clock.now(); if (save && from > 0 && now - from >= 60_000) dao.putSleeps(listOf(Sleep(from, now))); prefs { it.copy(asleepAt = 0) } }
-fun App.saveSleep(old: Sleep?, new: Sleep) = write { if (old != null && old.start != new.start) dao.dropSleep(old.start); dao.putSleeps(listOf(new)) }
-fun App.dropSleep(s: Sleep) = write { dao.dropSleep(s.start) }
 
 // ---------------------------------------------------------------- before an appointment: half an hour, 20 minutes, 10, and one
 val LEADS = listOf(30, 20, 10, 1)

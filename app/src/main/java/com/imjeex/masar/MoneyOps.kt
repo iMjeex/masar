@@ -95,9 +95,13 @@ fun App.dropDue(d: Due) = change { dao.dropDue(d.id) }
 fun App.stopBill(d: Due) = change { dao.putDues(listOf(d.copy(monthly = false))) }
 fun App.pay(d: Due) = change { m -> m.dues.firstOrNull { it.id == d.id }?.let { dao.putDues(listOf(it.copy(paidAt = if (it.paid) null else Clock.now()))) } }
 
-/** This month's part set anew by what is left, unless it is paid. */
-private suspend fun App.setPart(p: Plan, month: Long, now: Boolean) {
-    val m = moneyNow(); val mine = m.dues.filter { it.month == month && it.kind == p.kind && it.plan == p.id && it.monthly }; if (mine.any { it.paid }) return
+/** This month's part set anew by what is left. One that is paid stays as he paid it, but never more than what was owed; [again]: the debt itself was set right, so its instalment is too. */
+private suspend fun App.setPart(p: Plan, month: Long, now: Boolean, again: Boolean = false) {
+    val m = moneyNow(); val mine = m.dues.filter { it.month == month && it.kind == p.kind && it.plan == p.id && it.monthly }
+    mine.firstOrNull { it.paid }?.let { d ->
+        val a = minOf(if (again && p.monthly > 0) p.monthly else d.amount, p.target - (m.reached(p) - d.amount) - m.lateOf(p, month))
+        if (a <= 0) dao.dropDue(d.id) else if (a != d.amount) dao.putDues(listOf(d.copy(amount = a))); return
+    }
     mine.forEach { dao.dropDue(it.id) }
     // the debt itself was made smaller than what is late of it
     val rest = (p.target - m.reached(p)).coerceAtLeast(0); if (m.lateOf(p, month) > rest) { m.dues.filter { it.month == month && it.plan == p.id && it.kind == p.kind && it.late && !it.paid }.forEach { if (rest > 0) dao.putDues(listOf(it.copy(amount = rest))) else dao.dropDue(it.id) }; return }
@@ -106,10 +110,10 @@ private suspend fun App.setPart(p: Plan, month: Long, now: Boolean) {
 /** Saves a goal or a debt. [now]: its part is held from this salary too. */
 fun App.savePlan(p: Plan?, kind: Int, name: String, target: Long, start: Long, monthly: Long, now: Boolean = true) = change { m ->
     val new = p?.copy(name = name, target = target, start = start, monthly = monthly) ?: Plan(Ids.next(), kind, name, target, start, monthly)
-    dao.putPlans(listOf(new)); m.month?.let { setPart(new, it.id, now) }
+    dao.putPlans(listOf(new)); m.month?.let { setPart(new, it.id, now, p != null && p.monthly == monthly) }
 }
-/** What was put into it stays counted; what was still to be put this month is free again. */
-fun App.dropPlan(p: Plan) = change { m -> dao.putPlans(listOf(p.copy(hidden = true))); m.month?.let { mo -> m.duesOf(mo).filter { it.kind == p.kind && it.plan == p.id && !it.paid }.forEach { dao.dropDue(it.id) } } }
+/** This month is as if it had never been: what was held for it, and what was marked as paid. What was paid in months that are over stays in them. */
+fun App.dropPlan(p: Plan) = change { m -> dao.putPlans(listOf(p.copy(hidden = true))); m.month?.let { mo -> m.duesOf(mo).filter { it.kind == p.kind && it.plan == p.id }.forEach { dao.dropDue(it.id) } } }
 /** Something more, beside the month's part; when little is left, that part becomes smaller. */
 fun App.addToPlan(p: Plan, extra: Due) = change { m -> dao.putDues(listOf(extra)); if (m.dues.any { it.month == extra.month && it.kind == p.kind && it.plan == p.id && it.monthly }) setPart(p, extra.month, true) }
 fun App.dropExtra(p: Plan, extra: Due) = change { m -> dao.dropDue(extra.id); if (m.reached(p) >= p.target || m.dues.any { it.month == extra.month && it.kind == p.kind && it.plan == p.id && it.monthly }) setPart(p, extra.month, true) }
