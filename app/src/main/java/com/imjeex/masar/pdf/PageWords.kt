@@ -84,7 +84,7 @@ class PageWords(private val ctx: Context, private val file: File) : BookWords {
             if (closed) return@runCatching null
             if (!opened) { opened = true; layer = TextLayer(ctx, file); if (PlainCopy.make(file, copy)) plain = runCatching { TextLayer(ctx, copy) }.getOrNull() }
             val l = layer ?: return@runCatching null
-            val words = l.words(page, TextLayer.best(l, plain, page)); val arabic = words.any { it.rtl }
+            val words = whole(l.words(page, TextLayer.best(l, plain, page)), text); val arabic = words.any { it.rtl }
             PageSeen(words, PageMap(text, words.map { Triple(it.text, it.line, it.spot) }), !TextLayer.garbled(text) && (!arabic || Lexicon.strange(words.map { it.text }) < .12)).also { seen.put(key, it) }.takeIf { !it.map.empty }
         }.getOrNull() } }
     }

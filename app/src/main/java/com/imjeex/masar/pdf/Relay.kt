@@ -5,6 +5,20 @@ import kotlin.math.abs
 /** A word where it stands on its page: its line, its place (as high as the line), and the places of its letters. */
 class WordAt(val text: String, val line: Int, val spot: Spot, val letters: List<Spot>, val rtl: Boolean, /** where the line's letters stand */ val base: Float = spot.bottom)
 
+/** The words of a page as its text has them: a word that stands in pieces on the paper, by its marks or a wide drawn letter, is one again. */
+fun whole(words: List<WordAt>, text: String): List<WordAt> {
+    fun bare(s: String) = s.filter { it.isLetterOrDigit() }
+    val keys = words.map { bare(it.text) }; val many = IntArray(words.size) { 1 }; var j = 0
+    for (m in Regex("\\S+").findAll(text)) {
+        val k = bare(m.value); if (k.isEmpty()) continue; val near = j until minOf(words.size, j + 14)
+        val at = near.firstOrNull { keys[it] == k }; if (at != null) { j = at + 1; continue }
+        for (i in near) { val z = (2..5).firstOrNull { z -> i + z <= words.size && words[i + z - 1].line == words[i].line && (i until i + z).joinToString("") { keys[it] } == k } ?: continue; many[i] = z; j = i + z; break }
+    }
+    val out = ArrayList<WordAt>(); var i = 0
+    while (i < words.size) { val l = words.subList(i, i + many[i]); out.add(if (l.size == 1) l[0] else WordAt(l.joinToString("") { it.text }, l[0].line, l.map { it.spot }.reduce { a, b -> a.with(b) }, l.flatMap { it.letters }, l[0].rtl, l[0].base)); i += l.size }
+    return out
+}
+
 class Box(val l: Int, val t: Int, val r: Int, val b: Int) { val w get() = r - l; val h get() = b - t
     fun with(o: Box) = Box(minOf(l, o.l), minOf(t, o.t), maxOf(r, o.r), maxOf(b, o.b)) }
 
