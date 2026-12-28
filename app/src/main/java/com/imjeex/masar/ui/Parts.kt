@@ -58,7 +58,15 @@ val habitIcons: List<Pair<String, ImageVector>> = listOf(
     "walk" to Icons.Footprints, "gym" to Icons.Dumbbell, "moon" to Icons.Moon, "phone" to Icons.Smartphone, "home" to Icons.House, "pen" to Icons.PenLine,
     "money" to Icons.Wallet, "family" to Icons.HeartHandshake, "leaf" to Icons.Leaf, "target" to Icons.Target,
 )
-fun habitIcon(name: String): ImageVector = habitIcons.firstOrNull { it.first == name }?.second ?: Icons.Target
+/** And the signs only what is learned has, as [com.imjeex.masar.logic.Subjects] gives them. */
+val courseIcons: List<Pair<String, ImageVector>> = habitIcons + listOf(
+    "idea" to Icons.Lightbulb, "ai" to Icons.Bot, "security" to Icons.ShieldCheck, "network" to Icons.Network, "computer" to Icons.Cpu, "arabic" to Icons.PenLine, "quran" to Icons.MoonStar, "math" to Icons.Pi, "science" to Icons.FlaskConical, "physics" to Icons.Atom, "space" to Icons.Telescope, "biology" to Icons.Dna,
+    "medicine" to Icons.Stethoscope, "firstaid" to Icons.HeartPulse, "pharmacy" to Icons.Pill, "nutrition" to Icons.Utensils, "mind" to Icons.Brain, "calm" to Icons.Flower2, "law" to Icons.Scale, "history" to Icons.Landmark, "globe" to Icons.Globe, "travel" to Icons.Plane, "ship" to Icons.Ship, "business" to Icons.Briefcase,
+    "people" to Icons.Users, "marketing" to Icons.Megaphone, "shop" to Icons.Store, "invest" to Icons.TrendingUp, "calc" to Icons.Calculator, "project" to Icons.ClipboardList, "quality" to Icons.CircleCheck, "design" to Icons.Palette, "write" to Icons.PenLine, "teach" to Icons.Presentation, "mic" to Icons.Mic, "video" to Icons.Clapperboard,
+    "camera" to Icons.Camera, "music" to Icons.Music, "electric" to Icons.Zap, "tools" to Icons.Wrench, "wood" to Icons.Hammer, "build" to Icons.HardHat, "car" to Icons.Car, "sew" to Icons.Scissors, "cook" to Icons.ChefHat, "cake" to Icons.Cake, "coffee" to Icons.Coffee, "bike" to Icons.Bike,
+    "swim" to Icons.Waves, "ball" to Icons.Volleyball, "horse" to Icons.PawPrint, "plant" to Icons.Sprout, "game" to Icons.Gamepad2, "puzzle" to Icons.Puzzle,
+)
+fun habitIcon(name: String): ImageVector = courseIcons.firstOrNull { it.first == name }?.second ?: Icons.Target
 
 /** Gives a little under the finger. */
 @Composable

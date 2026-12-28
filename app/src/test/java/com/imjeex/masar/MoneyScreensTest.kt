@@ -126,7 +126,7 @@ class MoneyScreensTest {
     /** Every touch on a bill or a debt, and the whole way back from it. */
     @Test fun whatIsUndoneLeavesNoTrace() {
         lived(); open("2027-01-05T17:00:00"); val today = java.time.LocalDate.of(2027, 1, 5).toEpochDay(); fun n(m: Money) = m.month!!.let { mo -> listOf(m.free(mo), m.inHand(mo), m.counted(mo).filter { it.paid }.sumOf { it.amount }, m.daily(mo, today, 900, 0).limit) }
-        val was = n(app.all.value.money); see("in_hand"); text("paid_of", "2,300 من 3,969"); rule.onNodeWithTag("in_hand").performScrollTo(); shot("x0_in_hand")
+        val was = n(app.all.value.money); see("in_hand"); text("paid_of", "2,300 من 3,969"); shot("x0_in_hand")
         // ticked by mistake, then the tick taken away
         tapDown("go_bills"); see("bills"); text("left_الفواتير", "باقي 569 من 2,369 ريال"); shot("x1_dues"); tapDown("pay_فاتورة زين"); until("paid") { n(it) == listOf(was[0], was[1] - 349_00, was[2] + 349_00, was[3]) }; text("left_الفواتير", "باقي 220 من 2,369 ريال"); tapDown("pay_فاتورة زين"); until("as it was") { n(it) == was }
         // ticked, then deleted: what was held and what was paid are both free again

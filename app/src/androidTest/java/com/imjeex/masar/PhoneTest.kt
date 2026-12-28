@@ -56,7 +56,7 @@ class PhoneTest {
         while (nm.activeNotifications.isEmpty() && Clock.now() < until) Thread.sleep(500)
         assertEquals("told once", 1, nm.activeNotifications.size)
         val s = runBlocking { app.dao.sessionList() }; assertEquals(1, s.size); assertTrue(s[0].candle && s[0].seconds == 62)
-        ui.openNotification(); find("ضوّيت شمعة جديدة"); shot("05_notice"); find("ضوّيت شمعة جديدة").click(); find("مبروك"); Thread.sleep(700); shot("06a_prize"); Thread.sleep(2500); shot("06b_prize"); find("كمّل").click(); find("خلصتها كلها"); Thread.sleep(1500); shot("06_lit")
+        ui.openNotification(); find("نورت شمعة بطريقك"); shot("05_notice"); find("نورت شمعة بطريقك").click(); find("مبروك"); Thread.sleep(700); shot("06a_prize"); Thread.sleep(2500); shot("06b_prize"); find("كمّل").click(); find("خلصتها كلها"); Thread.sleep(1500); shot("06_lit")
     }
 
     /** The new pages, and an appointment that is really announced while the app is away. */

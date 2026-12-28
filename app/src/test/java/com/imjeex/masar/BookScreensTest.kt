@@ -172,7 +172,7 @@ class BookScreensTest {
     private fun top(tag: String) = rule.onAllNodesWithTag(tag, true).onFirst().fetchSemanticsNode().positionInRoot.y
     /** The way of his film: from the middle of Today to the book, into it, and back. Each step back is the step he came by, and Today is where he left it. */
     @Test fun backIsTheWayHeCame() {
-        open(); tap("tab_TODAY"); see("today"); tapDown("today_book"); see("book_page"); back(); see("today"); rule.onAllNodesWithTag("today_book", true).onFirst().performScrollTo(); rule.waitForIdle(); val was = top("today_book"); assertTrue("scrolled down", rule.onAllNodesWithTag("greeting", true).fetchSemanticsNodes().isEmpty() || top("greeting") < 0)
+        open(); tap("tab_TODAY"); see("today"); tapDown("today_book"); see("book_page"); back(); see("today"); val high = top("today_book"); rule.onNodeWithTag("today").performTouchInput { swipeUp(startY = height * .6f, endY = height * .45f) }; rule.waitForIdle(); val was = top("today_book"); assertTrue("scrolled down: $high, $was", was < high - 20)
         tap("today_book"); see("book_page"); tapDown("read"); see("page_label"); back(); see("book_page"); back(); see("today"); gone("book_page"); assertTrue("not the shelves", rule.onAllNodesWithTag("books").fetchSemanticsNodes().isEmpty()); assertEquals("where he was", was, top("today_book"), 1f)
         // the arrow on the page is the same step
         tap("today_book"); see("book_page"); tap("back"); see("today"); assertEquals(was, top("today_book"), 1f)

@@ -210,7 +210,7 @@ private fun SafeTile(all: All, m: Moment, modifier: Modifier, onMoney: () -> Uni
     if (mo == null || mo.salary == 0L) { Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(if (all.prefs.salary > 0) "سجّل نزول الراتب، ويطلع لك هنا حد اليوم." else "أضف راتبك، ويطلع لك هنا حد اليوم.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
     else {
         DayLeft(b.daily(mo, m.today, all.prefs.dayStart, all.prefs.budget * 100), "today_")
-        Text("آمن للصرف لين الراتب", Modifier.padding(top = 2.dp), style = t.bodySmall, color = c.onSurfaceVariant); Text("${secret(b.free(mo).coerceAtLeast(0))} ريال", Modifier.testTag("today_free"), style = t.titleSmall, color = c.onSurface, maxLines = 1)
+        Text("آمن للصرف لين الراتب", Modifier.padding(top = 2.dp), style = t.bodySmall, color = c.onSurfaceVariant); Text(secret(b.free(mo).coerceAtLeast(0)), Modifier.testTag("today_free"), style = t.titleSmall, color = c.onSurface, maxLines = 1)
     }
 }
 

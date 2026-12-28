@@ -59,12 +59,18 @@ data class Prefs(
     val trial: Boolean = false,
     /** The salary and what is left of it are covered, as banks do. */
     val hide: Boolean = false,
+    /** What is not counted any more, or still is although its record is gone, since he began something anew: by the key of its count. */
+    val base: Map<String, Int> = emptyMap(),
+    /** The same for the tree, in whole days of learning; and the grown trees whose days are gone. */
+    val treeBase: Double = 0.0,
+    val treesKept: List<Long> = emptyList(),
 ) {
     fun rows(): List<Setting> = listOf(
         Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
         Setting("sessionMinutes", "$sessionMinutes"), Setting("fields", JSONArray(fields).toString()),
         Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"), Setting("kinds", "$kinds"), Setting("scene", "$scene"), Setting("asleepAt", "$asleepAt"),
         Setting("ver", "$ver"), Setting("medals", medals?.let { JSONArray(it.sorted()).toString() } ?: ""), Setting("quiet", "$quiet"), Setting("quietFrom", "$quietFrom"), Setting("quietTo", "$quietTo"), Setting("summed", "$summed"), Setting("since", "$since"), Setting("later", later.joinToString(";") { "${it.event},${it.start},${it.at},${if (it.told) 1 else 0}" }), Setting("turn", "$turn"), Setting("summary", "$summary"), Setting("h24", "$h24"), Setting("trial", "$trial"), Setting("hide", "$hide"),
+        Setting("base", base.entries.joinToString(";") { "${it.key}=${it.value}" }), Setting("treeBase", "$treeBase"), Setting("treesKept", treesKept.joinToString(",")),
         Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
     )
 
@@ -81,6 +87,7 @@ data class Prefs(
                 int("ver", 0, 0..99), m["medals"]?.takeIf { it.isNotEmpty() }?.let { runCatching { JSONArray(it).let { a -> List(a.length()) { i -> a.getString(i) }.toSet() } }.getOrNull() },
                 m["quiet"] == "true", int("quietFrom", d.quietFrom, 0..1439), int("quietTo", d.quietTo, 0..1439), m["summed"]?.toLongOrNull() ?: 0, m["since"]?.toLongOrNull() ?: 0,
                 m["later"].orEmpty().split(";").mapNotNull { x -> x.split(",").mapNotNull { it.toLongOrNull() }.takeIf { it.size == 4 }?.let { Later(it[0], it[1], it[2], it[3] == 1L) } }, m["turn"]?.toLongOrNull() ?: 0, m["summary"]?.toLongOrNull() ?: 0, m["h24"] == "true", m["trial"] == "true", m["hide"] == "true",
+                m["base"].orEmpty().split(";").mapNotNull { x -> x.substringAfterLast("=", "").toIntOrNull()?.let { x.substringBeforeLast("=") to it } }.toMap(), m["treeBase"]?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0, m["treesKept"].orEmpty().split(",").mapNotNull { it.toLongOrNull() },
             )
         }
     }
@@ -104,18 +111,20 @@ data class All(
 
     /** Days on which something was done. A missed day takes nothing away: the count waits and goes on. */
     val everyActiveDay: Set<Long> = (done.map { it.day } + sessions.map { it.day }).toSet() + life.activeDays(prefs.dayStart)
-    val activeDays: Int = everyActiveDay.size
+    val activeDays: Int = (everyActiveDay.size - (prefs.base["active"] ?: 0)).coerceAtLeast(0)
     /** What he is learning now. */
     val learning: List<Course> = courses.filter { it.open }
     /** His books, for the screens in which he reads. */
     val library: Shelves by lazy { Shelves(ready, life.books, life.shelves, life.marks, life.words, read) }
-    val grove: Grove by lazy { grove(courses, sessions) }
+    val grove: Grove by lazy { grove(courses, sessions, prefs.treeBase, prefs.treesKept) }
     /** How many times each was finished on a day. */
     fun times(day: Long): Map<String, Int> = sessions.filter { it.day == day && it.candle }.groupingBy { it.field }.eachCount()
 
     fun isDone(h: Habit, day: Long) = Done(h.id, day) in done
     fun doneOn(day: Long): Int = habits.count { isDone(it, day) }
     fun daysOf(h: Habit): Int = done.count { it.habitId == h.id }
+    /** The days of a habit that count for its medals. */
+    fun medalDays(h: Habit): Int = (daysOf(h) - (prefs.base["habit:${h.id}"] ?: 0)).coerceAtLeast(0)
     fun candles(day: Long): Int = sessions.count { it.day == day && it.candle }
     fun mood(day: Long): Mood? = moods.lastOrNull { it.day == day }
 

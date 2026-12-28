@@ -223,6 +223,17 @@ abstract class MasarDb : RoomDatabase() {
             booksDao().run { wipeShelves(); wipeHighlights(); wipeWords(); b.life.run { putShelves(shelves); putHighlights(marks); putWords(words) } }
         }
     }
+    /** All that is in [which], or nothing of it. */
+    suspend fun wipe(which: Set<com.imjeex.masar.Anew>) = withWriteTransaction {
+        val d = dao(); val b = booksDao()
+        which.forEach { w -> when (w) {
+            com.imjeex.masar.Anew.MEDALS, com.imjeex.masar.Anew.TREE -> {}     // they are counted from the rest: only from where changes
+            com.imjeex.masar.Anew.DAYS -> d.wipeDone(); com.imjeex.masar.Anew.CANDLES -> d.wipeSessions(); com.imjeex.masar.Anew.MOODS -> d.wipeMoods(); com.imjeex.masar.Anew.DIARY -> d.wipeJournal()
+            com.imjeex.masar.Anew.COURSES -> { val l = d.courseList(); val open = l.filter { it.open }.map { it.name }.toMutableSet(); d.putCourses(l.filter { it.doneDay > 0 }.map { x -> if (x.finished && open.add(x.name)) x.copy(doneDay = 0) else x.copy(doneDay = 0, goneDay = maxOf(x.goneDay, x.doneDay + 1)) }) }
+            com.imjeex.masar.Anew.PLACES -> { d.wipeReadings(); d.putBooks(d.bookList().map { it.copy(page = 0, state = Book.WANT, startedDay = 0, doneDay = 0, lastOpenedAt = 0, lastOffset = 0, lastSnippet = "") }) }
+            com.imjeex.masar.Anew.MARKS -> { b.wipeHighlights(); b.wipeWords(); d.putBooks(d.bookList().map { it.copy(nail = null) }) }
+        } }
+    }
     suspend fun swap(old: Series, new: Series) = withWriteTransaction { dao().run { old.events.forEach { dropEvent(it.id); dropTicks(it.id) }; putEvents(new.events); putEventsDone(new.done.toList()) } }
     companion object {
         fun open(ctx: Context): MasarDb = Room.databaseBuilder<MasarDb>(ctx, "masar.db")
