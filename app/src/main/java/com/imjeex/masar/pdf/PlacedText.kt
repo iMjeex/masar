@@ -15,11 +15,18 @@ class Glyph(val c: Char, val l: Float, val r: Float, val bot: Float, val top: Fl
  */
 object PlacedText {
     /** [boxes]: for every character of [text], the box it stands in (left, right, bottom, top), or null. */
-    class Row(val text: String, val left: Float, val right: Float, val y: Float, val rtl: Boolean, val size: Float, val boxes: List<FloatArray?>)
+    class Row(val text: String, val left: Float, val right: Float, val y: Float, val rtl: Boolean, val size: Float, val boxes: List<FloatArray?>) {
+        /** The line its letters stand on. */
+        val base: Float by lazy {
+            fun low(set: (Char) -> Boolean) = text.indices.mapNotNull { i -> boxes[i]?.takeIf { b -> set(text[i]) && b[3] - b[2] > size * .3f }?.get(2) }.sorted()
+            val l = low { it in "ادذأآهةكطظبتث" }.ifEmpty { low { it.isLetterOrDigit() } }.ifEmpty { boxes.filterNotNull().map { it[2] }.sorted() }
+            if (l.isEmpty()) y else l[l.size / 2]
+        }
+    }
 
     private const val LAM = 'ل'
     private const val ALEFS = "اأإآ"
-    private fun mark(c: Char) = c in '\u064B'..'\u0652' || c == '\u0670'
+    fun mark(c: Char) = c in '\u064B'..'\u0652' || c == '\u0670'
     private fun control(c: Char) = c in "\u200F\u200E\u202A\u202B\u202C\u2066\u2067\u2068\u2069\r\n\uFEFF"
     private fun lost(c: Char) = c == '\uFFFE' || c == '\uFFFF' || c == '\uFFFD'
     private fun number(c: Char) = c in '0'..'9' || c in '\u0660'..'\u0669' || c in '\u06F0'..'\u06F9'
@@ -34,7 +41,7 @@ object PlacedText {
     class Habit(val reading: Boolean? = null, val across: Boolean? = null)
 
     /** Something that stands on the line: a letter with its marks, or a stretch ([c] is 0) that only fills its place. */
-    private class Item(val c: Char, val l: Float, val r: Float, val bot: Float, val top: Float, val at: Int, val word: Int, val loose: Boolean = false, val tan: Boolean = false, val way: Int = 0, val lean: Float = 0f, val space: Int = 0) { val marks = ArrayList<Char>(); val mid get() = (l + r) / 2 }
+    private class Item(val c: Char, val l: Float, val r: Float, val bot: Float, val top: Float, val at: Int, val word: Int, val loose: Boolean = false, val tan: Boolean = false, val way: Int = 0, val lean: Float = 0f, val space: Int = 0) { val marks = ArrayList<Char>(); /** where each mark is drawn */ val over = HashMap<Char, Glyph>(); val mid get() = (l + r) / 2 }
     private class Band(var y: Float, var n: Int = 0) { val items = ArrayList<Item>(); val marks = ArrayList<Pair<Glyph, Int>>() }
 
     /** Letters (and marks) drawn as one shape: a file gives each an equal part of its width, side by side in any order, though they are not beside each other at all. Each stands in the whole of it. */
@@ -194,7 +201,7 @@ object PlacedText {
         val ink = seq.filter { it.c != '\u0000' }; if (ink.isEmpty()) return null
         val lo = ink.minOf { it.l }; val hi = ink.maxOf { it.r }
         for ((g, _) in band.marks) { val m = (g.l + g.r) / 2; if (m < lo - 2 || m > hi + 2) continue
-            ink.filter { TextLayer.isArabicLetter(it.c) }.minByOrNull { x -> (if (m in x.l..x.r) 0f else minOf(abs(m - x.l), abs(m - x.r))) * 4 + abs(m - x.mid) }?.marks?.add(g.c) }
+            ink.filter { TextLayer.isArabicLetter(it.c) }.minByOrNull { x -> (if (m in x.l..x.r) 0f else minOf(abs(m - x.l), abs(m - x.r))) * 4 + abs(m - x.mid) }?.let { it.marks.add(g.c); it.over[g.c] = g } }
 
         // gaps: a word ends where the paper is empty, and more surely so where the file has a space too
         class Part(val item: Item?, val gap: Float)
@@ -224,10 +231,10 @@ object PlacedText {
 
         // a tanween ends its word: of letters drawn as one it is the last one's
         if (rtl) for (i in 0 until parts.size - 1) { val a = parts[i].item; val b = parts[i + 1].item
-            if (a != null && b != null && a.l == b.l && a.r == b.r) { val t = a.marks.filter { it in "\u064C\u064D" }; if (t.isNotEmpty()) { if ('\u0651' in a.marks) { a.marks.remove('\u0651'); b.marks.add('\u0651') }; a.marks.removeAll(t); b.marks.addAll(t) } } }
+            if (a != null && b != null && a.l == b.l && a.r == b.r) { val t = a.marks.filter { it in "\u064C\u064D" }; if (t.isNotEmpty()) { if ('\u0651' in a.marks) { a.marks.remove('\u0651'); b.marks.add('\u0651') }; a.marks.removeAll(t); b.marks.addAll(t); b.over.putAll(a.over) } } }
         val order = if (rtl) turned(parts.map { it.item }) else parts.map { it.item }
         val sb = StringBuilder(); val boxes = ArrayList<FloatArray?>()
-        fun put(c: Char, x: Item?) { sb.append(c); boxes.add(x?.let { floatArrayOf(it.l, it.r, it.bot, it.top) }) }
+        fun put(c: Char, x: Item?) { sb.append(c); val m = x?.over?.get(c); boxes.add(if (m != null && m.r > m.l) floatArrayOf(m.l, m.r, m.bot, m.top) else x?.let { floatArrayOf(it.l, it.r, it.bot, it.top) }) }
         for (x in order) {
             if (x == null) { if (sb.isNotEmpty() && sb.last() != ' ') put(' ', null); continue }
             // the fathatan, and a shadda with it, is written before its alef: دفترًا, جدًّا

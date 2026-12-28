@@ -48,7 +48,6 @@ import com.imjeex.masar.R
 import com.imjeex.masar.data.*
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.reader.PdfReader
-import com.imjeex.masar.reader.TextReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -80,7 +79,7 @@ fun App.bringIn(uris: List<Uri>, shelf: Long = 0, waiting: Book? = null, tell: (
 }
 
 /** The same screen while only the place in it changes. */
-private fun keyOf(s: Screen): Any = when (s) { is Screen.Text -> "text${s.serial}"; is Screen.Pdf -> "pdf${s.serial}"; else -> s }
+private fun keyOf(s: Screen): Any = when (s) { is Screen.Pdf -> "pdf${s.serial}"; else -> s }
 
 @Composable
 fun BooksTab(all: All, m: Moment, app: App, nav: Nav, say: Say) {
@@ -93,7 +92,6 @@ fun BooksTab(all: All, m: Moment, app: App, nav: Nav, say: Say) {
     }, contentKey = ::keyOf, label = "book") { s -> when (s) {
         Screen.Shelves -> ShelvesPage(all, m, app, nav, list, tell)
         is Screen.BookPage -> BookPage(s.id, all, m, app, nav, tell)
-        is Screen.Text -> TextReader(s, lib, nav, m.today, say)
         is Screen.Pdf -> PdfReader(s, lib, nav, m.today, say)
         is Screen.Kept -> KeptPage(s.id, lib, nav, say)
     } }

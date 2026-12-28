@@ -26,7 +26,9 @@ object Lexicon {
         val plain = w.map { if (it in "أإآ") 'ا' else it }.joinToString("").let { if (it.endsWith('ى')) it.dropLast(1) + 'ي' else it }
         if (plain != w && !(w.length > 2 && w[0] == 'ا' && w[1] in "أإآ")) rank(plain).let { if (it in 1..12) return 2f + it * .5f }
         for (p in BEFORE) if (w.length - p.length >= 3 && w.startsWith(p)) { val r = w.substring(p.length); rank(r).let { if (it in 1..12 && !(p.endsWith('ل') && r.startsWith("ا") && r.getOrNull(1) in ALEFS)) return (if (p == "أ") 6f else 3f) + it * .5f } }
-        for (s in AFTER) if (w.length - s.length >= 3 && w.endsWith(s)) { val r = w.dropLast(s.length); if (rank(r) in 1..12 || r.endsWith('ت') && rank(r.dropLast(1) + "ة") in 1..12) return 8f }
+        fun ended(x: String) = AFTER.any { a -> if (x.length - a.length < 3 || !x.endsWith(a)) false else { val r = x.dropLast(a.length); rank(r) in 1..12 || r.endsWith('ت') && rank(r.dropLast(1) + "ة") in 1..12 } }
+        if (ended(w)) return 8f
+        if (BEFORE.any { p -> w.length - p.length >= 5 && w.startsWith(p) && ended(w.substring(p.length)) }) return 9f
         return NO_WORD + 2f - (if (START.any { w.startsWith(it) }) 1.5f else 0f) - (if (END.any { w.endsWith(it) }) 1f else 0f) + minOf(w.length, 8) * .5f + maxOf(0, w.length - 8) * 2.5f
     }
     const val NO_WORD = 10f

@@ -24,6 +24,8 @@ Native Android life planner: Kotlin, Jetpack Compose, Material 3, Room. Arabic, 
 - Pictures come from an image tool, never drawn by code.
 - A screen has one job. The same things keep the same spacing (4dp grid) on every screen, and one strong colour is kept for what matters most.
 - Light and dark are both looked at.
+- The words of a button stay on one line, also with the phone's letters made large: shorten them, or put the buttons under each other.
+- Every screen has a designed look for loading, for nothing yet, and for something that failed: he sees what is happening and what to do.
 - The main button of a screen is within the thumb's reach, in its lower part, unless it belongs to the one card it acts on.
 
 ## Stored data: his real data is in the installed app

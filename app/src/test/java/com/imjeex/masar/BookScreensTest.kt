@@ -41,7 +41,7 @@ class BookScreensTest {
     private lateinit var scene: ActivityScenario<MainActivity>
     private val app get() = ApplicationProvider.getApplicationContext<App>()
     private var now = 0L
-    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
+    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app); val paper = PaperBook(pages); com.imjeex.masar.pdf.Opening.pages = { paper }; com.imjeex.masar.pdf.Opening.words = { _, _ -> paper } }
     @After fun after() { Voice.stop(); if (::scene.isInitialized) scene.close(); app.end() }
     private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
     private fun see(tag: String) { try { rule.waitUntil(12_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_$tag"); throw AssertionError("not seen: $tag", e) } }
@@ -72,7 +72,7 @@ class BookScreensTest {
     private fun open(night: Boolean = false, full: Boolean = true) {
         now = LocalDateTime.parse(if (night) "2027-01-05T22:00:00" else "2027-01-05T15:00:00").atZone(Clock.zone).toInstant().toEpochMilli(); val t = LocalDate.parse("2027-01-05").toEpochDay(); val hour = 3_600_000L; val lib = app.library
         runBlocking {
-            app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 8, medals = setOf("book:1")).rows() + ReadPrefs(asPages = false).rows())
+            app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 8, medals = setOf("book:1")).rows())
             if (full) {
                 val at = pages[17].indexOf("ومن يقرأ"); lib.dao.putShelves(listOf(Shelf(1, "تطوير الذات", 0), Shelf(2, "أدب", 1), Shelf(3, "تاريخ", 2)))
                 app.dao.putBooks(listOf(
@@ -96,7 +96,7 @@ class BookScreensTest {
         tap("look"); see("look_sheet"); shot("b03_look_$n"); tap("view_SPINES"); close("look_sheet"); until("spines") { it.read.look == Look.SPINES }; down("shelf_أدب"); shot("b04_spines_$n"); rule.onNodeWithTag("books").performScrollToIndex(0); tap("look"); tap("view_LIST"); close("look_sheet"); until("list") { it.read.look == Look.LIST }; down("shelf_أدب"); shot("b05_list_$n"); rule.onNodeWithTag("books").performScrollToIndex(0)
         tap("kept_open"); see("kept"); shot("b06_marks_$n"); tap("kept_WORDS"); shot("b07_words_$n"); tap("kept_NAILS"); shot("b08_nails_$n"); back(); see("books")
         tap("now_ضوء على الرف"); see("book_page"); Thread.sleep(900); shot("b09_book_$n"); tap("edit_book"); see("edit_sheet"); shot("b10_edit_$n"); close("edit_sheet"); tapDown("chapters"); see("chapters_sheet"); see("chapter_2"); shot("b11_chapters_$n"); close("chapters_sheet")
-        tapDown("read"); see("text_pager"); see("page_label"); shot("b12_reader_$n"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); assertTrue("the whole screen is the book's", rule.onAllNodesWithTag("tab_BOOKS").fetchSemanticsNodes().isEmpty())
+        tapDown("read"); see("pdf_pager"); see("page_label"); shot("b12_reader_$n"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); assertTrue("the whole screen is the book's", rule.onAllNodesWithTag("tab_BOOKS").fetchSemanticsNodes().isEmpty())
         tap("font_btn"); see("display_sheet"); shot("b13_font_$n"); tap("display_tab_COLOURS"); shot("b14_paper_$n"); tap("display_tab_PAGE"); shot("b15_page_$n"); tap("display_close"); gone("display_sheet")
         tap("tool_btn_sounds"); see("sounds_sheet"); shot("b16_sounds_$n"); close("sounds_sheet"); tap("search_btn"); see("search_sheet"); rule.onNodeWithTag("find_field").performTextInput("النافذة"); rule.waitUntil(5000) { rule.onAllNodesWithText("النتائج: 39").fetchSemanticsNodes().isNotEmpty() }; shot("b17_search_$n"); close("search_sheet")
         tap("reader_more"); see("more_sheet"); shot("b18_more_$n"); tap("to_tools"); see("tools_sheet"); shot("b19_tools_$n"); close("tools_sheet"); tap("marker_btn"); see("marker_done"); shot("b20_marker_$n"); tap("marker_done"); tap("pin_btn"); until("no nail") { it.library.book(1)!!.nail == null }; tap("pin_btn"); see("nail_cancel"); shot("b21_nailing_$n"); tap("nail_cancel")
@@ -120,21 +120,47 @@ class BookScreensTest {
         listOf("side" to Offset(.32f, 0f), "back" to Offset(.42f, 0f), "top" to Offset(0f, .30f), "under" to Offset(0f, -.62f)).forEach { (name, d) ->
             rule.onNodeWithTag("book3d").performTouchInput { down(center); repeat(12) { moveBy(Offset(width * d.x / 12, height * d.y / 12)) }; repeat(8) { advanceEventTime(40); move() }; up() }; rule.mainClock.advanceTimeBy(300); shot("b40_$name")
         }
-        rule.mainClock.advanceTimeBy(6000); shot("b41_stands_again"); rule.mainClock.autoAdvance = true; assertEquals("turning it opens nothing", 1, rule.onAllNodesWithTag("book_page").fetchSemanticsNodes().size); tap("book3d"); see("text_pager")
+        rule.mainClock.advanceTimeBy(6000); shot("b41_stands_again"); rule.mainClock.autoAdvance = true; assertEquals("turning it opens nothing", 1, rule.onAllNodesWithTag("book_page").fetchSemanticsNodes().size); tap("book3d"); see("pdf_pager")
     }
 
     @Test fun pagesTurnAndThePlaceIsKept() {
-        open(); tap("read_now"); see("text_pager"); see("page_label")
-        repeat(4) { rule.onNodeWithTag("text_pager").performTouchInput { swipeRight(startX = width * .15f, endX = width * .9f) }; rule.waitForIdle(); Thread.sleep(400); rule.waitForIdle(); see("page_label") }; shot("b50_turned")
-        rule.onNodeWithTag("text_pager").performTouchInput { click(center.copy(y = height * .4f)) }; gone("page_label"); back(); see("books"); Thread.sleep(600); val b = runBlocking { app.library.dao.book(1)!! }
+        open(); tap("read_now"); see("pdf_pager"); see("page_label")
+        repeat(4) { rule.onNodeWithTag("pdf_pager").performTouchInput { swipeRight(startX = width * .15f, endX = width * .9f) }; rule.waitForIdle(); Thread.sleep(400); rule.waitForIdle(); see("page_label") }; shot("b50_turned")
+        rule.onNodeWithTag("pdf_pager").performTouchInput { click(center.copy(y = height * .4f)) }; gone("page_label"); back(); see("books"); Thread.sleep(600); val b = runBlocking { app.library.dao.book(1)!! }
         assertTrue("went on from page 18, now ${b.page}", b.lastPage > 17); assertEquals(oneLine(pages[b.lastPage].drop(b.lastOffset).take(90)), oneLine(b.lastSnippet)); assertTrue("today's reading is written down", app.all.value.life.readings.any { it.book == 1L && it.day == LocalDate.parse("2027-01-05").toEpochDay() })
         shot("b50b_back"); see("page_ضوء على الرف"); rule.onNodeWithTag("page_ضوء على الرف", true).assertTextContains("صفحة ${b.page} من 40")
     }
 
+    /** Letter, size and spacing are done on the book's own page, and the words he was at stay his place. */
     @Test fun aFontChangeKeepsTheWords() {
-        open(); tap("read_now"); see("text_pager"); Thread.sleep(700); val before = runBlocking { app.library.dao.book(1)!!.let { it.lastPage to it.lastOffset } }
-        for (size in listOf(34f, 16f, 27f)) { app.shelve { prefs { it.copy(fontSize = size) } }; Thread.sleep(900); rule.waitForIdle() }; Thread.sleep(600); assertEquals(before, runBlocking { app.library.dao.book(1)!!.let { it.lastPage to it.lastOffset } })
-        tap("font_btn"); see("display_sheet"); tap("font_Vazirmatn"); Thread.sleep(1500); rule.waitForIdle(); see("display_sheet"); assertEquals("Vazirmatn", app.all.value.read.font)
+        open(); tap("read_now"); see("pdf_page_17"); Thread.sleep(700); shot("b90_own"); val before = runBlocking { app.library.dao.book(1)!!.let { it.lastPage to it.lastOffset } }
+        app.shelve { prefs { it.copy(size = 1.6f) } }; see("laid_page_17"); Thread.sleep(700); rule.waitForIdle(); shot("b91_larger"); for (size in listOf(2.4f, 1.2f, 1.6f)) { app.shelve { prefs { it.copy(size = size) } }; Thread.sleep(900); rule.waitForIdle() }; Thread.sleep(600)
+        assertEquals(before.first, runBlocking { app.library.dao.book(1)!!.lastPage })
+        tap("font_btn"); see("display_sheet"); tap("font_Vazirmatn"); Thread.sleep(1500); rule.waitForIdle(); see("display_sheet"); assertEquals("Vazirmatn", app.all.value.read.letter); shot("b92_other_letter")
+        tap("font_reset"); until("as the book has it") { !it.read.relaid }; see("pdf_page_17"); tap("display_close"); gone("display_sheet")
+    }
+    private fun hold(x: Float, y: Float) { rule.onNodeWithTag("pdf_page_17").performTouchInput { longClick(Offset(width * x, height * y)) }; see("held_bar") }
+    /** A long press takes a word: it is marked, noted, kept as a word, and the voice can go on from it. All on the page itself. */
+    @Test fun wordsAreHeldOnTheOwnPage() {
+        open(); runBlocking { app.library.dao.dropHighlights(1); app.library.setNail(1, null) }; until("clean") { it.library.highlights.isEmpty() }; tap("read_now"); see("pdf_page_17"); Thread.sleep(900); rule.waitForIdle(); hold(.6f, .22f); shot("b93_held")
+        tap("held_mark"); gone("held_bar"); until("marked") { it.library.highlights.size == 1 }; val h = app.all.value.library.highlights.single(); assertEquals(pages[17].substring(h.start, h.end), h.text); assertTrue(h.text.isNotBlank() && !h.text.contains(' '))
+        hold(.6f, .22f); see("held_unmark"); tap("held_unmark"); until("unmarked") { it.library.highlights.isEmpty() }; rule.onNodeWithText("تراجع").performClick(); until("back again") { it.library.highlights.size == 1 }
+        hold(.6f, .22f); tap("held_word"); see("word_sheet"); scene.onActivity { (org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle()
+        // the phone's back lets go of the words first, and only then leaves the book
+        hold(.6f, .35f); back(); gone("held_bar"); see("pdf_pager")
+        tap("pin_btn"); see("nail_cancel"); rule.onNodeWithTag("pdf_page_17").performTouchInput { click(Offset(width * .5f, height * .35f)) }; until("on a word") { it.library.book(1)!!.nail?.inText == true }
+    }
+    /** A touch on a sentence while the voice reads does nothing by itself; after the button it goes on from there. */
+    @Test fun theVoiceGoesFromSentenceToSentence() {
+        open(); tap("read_now"); see("pdf_page_17"); Thread.sleep(900); Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("say_pick"); shot("b94_listen")
+        rule.onNodeWithTag("pdf_page_17").performTouchInput { click(Offset(width * .5f, height * .3f)) }; rule.waitForIdle(); assertEquals("an accidental touch moves nothing", 0, Voice.state.value!!.start); if (rule.onAllNodesWithTag("say_pick", true).fetchSemanticsNodes().isEmpty()) rule.onNodeWithTag("pdf_page_17").performTouchInput { click(Offset(width * .5f, height * .3f)) }
+        tap("say_pick"); see("pick_cancel"); rule.onNodeWithTag("pdf_page_17").performTouchInput { click(Offset(width * .5f, height * .3f)) }; gone("pick_cancel"); rule.waitUntil(5000) { (Voice.state.value?.start ?: 0) > 0 }
+        Voice.stop(); rule.waitForIdle(); Thread.sleep(400)
+    }
+    /** What only a book with words can do is not shown over a book of pictures, and it says so. */
+    @Test fun aBookOfPicturesSaysWhatItCannotDo() {
+        open(); tap("now_ضوء على الرف"); back(); down("shelf_تطوير الذات"); tap("book_عادات صغيرة تكبر مع الأيام والسنين"); tapDown("read"); see("only_pictures"); Thread.sleep(600); shot("b95_pictures")
+        listOf("tool_btn_listen", "search_btn", "marker_btn").forEach { assertTrue(it, rule.onAllNodesWithTag(it, true).fetchSemanticsNodes().isEmpty()) }; tap("font_btn"); see("display_sheet"); assertTrue(rule.onAllNodesWithTag("display_tab_FONT", true).fetchSemanticsNodes().isEmpty())
     }
 
     /** The last page asks whether the book is finished, and he says so himself. */
@@ -143,9 +169,9 @@ class BookScreensTest {
     }
 
     @Test fun marksOpenAtTheirWords() {
-        open(); tap("kept_open"); rule.onAllNodesWithText("مدّ يده", substring = true).onFirst().performClick(); see("text_pager"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 6 من 40"); back(); see("kept"); tap("quote"); see("quote_sheet"); shot("b53_quote"); close("quote_sheet"); assertEquals("a look at page 6 does not move him from page 18", 18, book(1).page)
+        open(); tap("kept_open"); rule.onAllNodesWithText("مدّ يده", substring = true).onFirst().performClick(); see("pdf_pager"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 6 من 40"); back(); see("kept"); tap("quote"); see("quote_sheet"); shot("b53_quote"); close("quote_sheet"); assertEquals("a look at page 6 does not move him from page 18", 18, book(1).page)
         // from the moment he turns a page there, it is where he reads
-        rule.onAllNodesWithText("مدّ يده", substring = true).onFirst().performClick(); see("page_label"); rule.onNodeWithTag("text_pager").performTouchInput { swipeRight(startX = width * .15f, endX = width * .9f) }; Thread.sleep(400); rule.waitForIdle(); until("he reads on from there") { it.library.book(1)!!.page in 6..7 }
+        rule.onAllNodesWithText("مدّ يده", substring = true).onFirst().performClick(); see("page_label"); rule.onNodeWithTag("pdf_pager").performTouchInput { swipeRight(startX = width * .15f, endX = width * .9f) }; Thread.sleep(400); rule.waitForIdle(); until("he reads on from there") { it.library.book(1)!!.page in 6..7 }
     }
 
     /** The nail stands on page 18 and he read on to page 31: both are named, and looking at the nail loses nothing. */
@@ -153,7 +179,7 @@ class BookScreensTest {
         open(); runBlocking { app.library.dao.setPlace(1, now, 30, 0, "كلمة") }; until("read on") { it.library.book(1)!!.page == 31 }; rule.onNodeWithText("أكمل من المسمار، صفحة 18").assertExists(); shot("b57_apart_shelves"); tap("now_ضوء على الرف"); see("read_last"); Thread.sleep(900); shot("b58_apart")
         tapDown("read"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); Thread.sleep(700); back(); see("book_page"); assertEquals(31, book(1).page)
         // a visit to another screen brings him back to the page he was looking at, and a leap inside the book offers the way back
-        tapDown("read"); see("page_label"); tap("reader_more"); tap("to_marks"); see("kept"); back(); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); tap("reader_more"); tap("jump_btn"); type("jump_field", "7"); tapDown("jump_go"); rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة 7 من 40").fetchSemanticsNodes().isNotEmpty() }; shot("b59b_leap"); rule.onNodeWithText("ارجع").performClick(); rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة 18 من 40").fetchSemanticsNodes().isNotEmpty() }
+        tapDown("read"); see("page_label"); tap("reader_more"); tap("to_marks"); see("kept"); back(); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); tap("reader_more"); tap("jump_row"); type("jump_field", "7"); tapDown("jump_go"); rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة 7 من 40").fetchSemanticsNodes().isNotEmpty() }; shot("b59b_leap"); rule.onNodeWithText("ارجع").performClick(); rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة 18 من 40").fetchSemanticsNodes().isNotEmpty() }
         runBlocking { app.library.dao.setPlace(1, now, 30, 0, "كلمة") }; back(); see("book_page"); runBlocking { Thread.sleep(500); app.library.dao.setPlace(1, now, 30, 0, "كلمة") }; until("page 31") { it.library.book(1)!!.page == 31 }; tapDown("read_last"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 31 من 40")
         // the nail is taken out by a wrong touch, and comes back
         back(); see("book_page"); tapDown("read"); see("page_label"); tap("pin_btn"); until("out") { it.library.book(1)!!.nail == null }; shot("b59_undo"); rule.onNodeWithText("تراجع").performClick(); until("back") { it.library.book(1)!!.nail != null }
@@ -182,7 +208,7 @@ class BookScreensTest {
         open(); tap("read_now"); see("page_label")
         fun at() = Voice.state.value!!.page + 1
         fun page(n: Int) = rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة $n من 40").fetchSemanticsNodes().isNotEmpty() }
-        fun go(n: Int) { tap("reader_more"); tap("jump_btn"); type("jump_field", "$n"); tapDown("jump_go"); page(n) }
+        fun go(n: Int) { tap("reader_more"); tap("jump_row"); type("jump_field", "$n"); tapDown("jump_go"); page(n) }
         Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("listen_bar"); go(20); tap("listen_toggle"); rule.waitUntil(5000) { Voice.state.value != null }; assertEquals("he read on to page 20", 20, at())
         Voice.stop(); rule.waitForIdle(); Thread.sleep(400)     // what the voice had asked of the data is answered before the data closes
     }

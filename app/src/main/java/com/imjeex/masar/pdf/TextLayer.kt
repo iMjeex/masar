@@ -42,14 +42,15 @@ class TextLayer(ctx: Context, file: File) : Closeable {
     /** Told once for a file, by some of its pages. */
     private val habit by lazy { PlacedText.habit((0 until minOf(10, count)).map { (it * 2 + 1) * count / (2 * minOf(10, count)) }.distinct().mapNotNull { p -> runCatching { glyphs(p) }.getOrNull() }) }
     /** The words of [rows] with their lines and places on the page as it is drawn, whatever its corners and its turn are. */
-    fun spots(index: Int, rows: List<PlacedText.Row>): List<Triple<String, Int, Spot>> = doc.openPage(index).let { page -> try {
-        val n = 20_000; val out = ArrayList<Triple<String, Int, Spot>>()
+    fun words(index: Int, rows: List<PlacedText.Row>): List<WordAt> = doc.openPage(index).let { page -> try {
+        val n = 20_000; val out = ArrayList<WordAt>()
+        fun spot(l: Float, r: Float, low: Float, high: Float): Spot { val p = page.mapPageCoordsToDevice(0, 0, n, n, 0, l.toDouble(), high.toDouble()); val q = page.mapPageCoordsToDevice(0, 0, n, n, 0, r.toDouble(), low.toDouble())
+            return Spot(minOf(p.x, q.x) / n.toFloat(), minOf(p.y, q.y) / n.toFloat(), maxOf(p.x, q.x) / n.toFloat(), maxOf(p.y, q.y) / n.toFloat()) }
         for ((line, r) in rows.withIndex()) {
             // a line's words are as high as the line: a marker does not go up and down with every letter
-            val ink = r.boxes.filterNotNull(); if (ink.isEmpty()) continue; val low = ink.minOf { it[2] }; val high = ink.maxOf { it[3] }
+            val ink = r.boxes.filterIndexed { i, _ -> !PlacedText.mark(r.text[i]) }.filterNotNull(); if (ink.isEmpty()) continue; val low = ink.minOf { it[2] }; val high = ink.maxOf { it[3] }
             for (m in WORDS.findAll(r.text)) { val b = m.range.mapNotNull { r.boxes[it] }; if (b.isEmpty()) continue
-                val p = page.mapPageCoordsToDevice(0, 0, n, n, 0, b.minOf { it[0] }.toDouble(), high.toDouble()); val q = page.mapPageCoordsToDevice(0, 0, n, n, 0, b.maxOf { it[1] }.toDouble(), low.toDouble())
-                out.add(Triple(m.value, line, Spot(minOf(p.x, q.x) / n.toFloat(), minOf(p.y, q.y) / n.toFloat(), maxOf(p.x, q.x) / n.toFloat(), maxOf(p.y, q.y) / n.toFloat()))) }
+                out.add(WordAt(m.value, line, spot(b.minOf { it[0] }, b.maxOf { it[1] }, low, high), b.distinct().map { spot(it[0], it[1], it[2], it[3]) }, r.rtl, spot(0f, 1f, r.base, r.base).top)) }
         }
         out
     } finally { page.close() } }

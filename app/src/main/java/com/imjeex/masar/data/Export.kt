@@ -19,36 +19,6 @@ object Fonts {
 }
 
 object Export {
-    /** Makes a real text PDF (A5) of the book's words, in the font he reads with. */
-    fun textPdf(ctx: Context, b: Book, texts: List<String>, font: String, out: OutputStream) {
-        val doc = PdfDocument()
-        val w = 420; val h = 595; val margin = 36
-        val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply { typeface = Fonts.get(ctx, font); textSize = 12.5f; color = 0xFF111111.toInt() }
-        val big = TextPaint(paint).apply { textSize = 20f; isFakeBoldText = true }
-        val small = TextPaint(paint).apply { textSize = 9f; color = 0xFF888888.toInt(); textAlign = android.graphics.Paint.Align.CENTER }
-        val dir = if (b.language == "en") TextDirectionHeuristics.LTR else TextDirectionHeuristics.RTL
-        fun lay(t: CharSequence, p: TextPaint) = StaticLayout.Builder.obtain(t, 0, t.length, p, w - 2 * margin).setTextDirection(dir)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.45f).build()
-        try {
-            var no = 1
-            doc.startPage(PdfDocument.PageInfo.Builder(w, h, no).create()).let { pg ->
-                pg.canvas.translate(margin.toFloat(), h / 3f); lay(listOf(b.title, b.author).filter { it.isNotBlank() }.joinToString("\n\n"), big).draw(pg.canvas); doc.finishPage(pg)
-            }
-            val body = lay(texts.filter { it.isNotBlank() }.joinToString("\n\n"), paint)
-            var line = 0
-            while (line < body.lineCount) {
-                val top = body.getLineTop(line); var last = line
-                while (last + 1 < body.lineCount && body.getLineBottom(last + 1) - top <= h - 2 * margin) last++
-                val pg = doc.startPage(PdfDocument.PageInfo.Builder(w, h, ++no).create()); val c = pg.canvas
-                c.save(); c.translate(margin.toFloat(), margin.toFloat() - top); c.clipRect(-margin, top, w, body.getLineBottom(last)); body.draw(c); c.restore()
-                c.drawText("${no - 1}", w / 2f, h - 16f, small)
-                doc.finishPage(pg)
-                line = last + 1
-            }
-            doc.writeTo(out)
-        } finally { doc.close() }
-    }
-
     fun highlights(a: Shelves, bookId: Long?): String = a.books.filter { bookId == null || it.id == bookId }.mapNotNull { b ->
         val hs = a.highlights.filter { it.bookId == b.id }.sortedWith(compareBy({ it.page }, { it.start }))
         if (hs.isEmpty()) null else buildString {
