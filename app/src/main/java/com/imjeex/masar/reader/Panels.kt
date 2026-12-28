@@ -1,7 +1,6 @@
 package com.imjeex.masar.reader
 
 import android.content.Intent
-import android.os.Build
 import android.speech.tts.TextToSpeech
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,10 +27,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -39,13 +34,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.Typeface
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -54,7 +44,6 @@ import com.imjeex.masar.audio.Ambient
 import com.imjeex.masar.audio.Phonon
 import com.imjeex.masar.audio.Voice
 import com.imjeex.masar.data.Fonts
-import com.imjeex.masar.data.MARKER
 import com.imjeex.masar.data.ReadPrefs
 import com.imjeex.masar.data.READER_TOOLS
 import com.imjeex.masar.pdf.Chapter
@@ -62,6 +51,7 @@ import com.imjeex.masar.pdf.Chapters
 import com.imjeex.masar.ui.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Page colours: paper and ink. */
 val PAPERS = listOf(
@@ -82,9 +72,6 @@ private fun Bar(value: Float, range: ClosedFloatingPointRange<Float>, tag: Strin
     Slider(value, onChange, Modifier.testTag(tag), onValueChangeFinished = onDone, valueRange = range,
         colors = SliderDefaults.colors(thumbColor = c.tertiary, activeTrackColor = c.tertiary, inactiveTrackColor = c.surfaceContainer))
 
-/** Over an original page: whether the book has text, and what happens when he chooses a letter or a size. */
-class Original(val hasText: Boolean, val onLetter: () -> Unit)
-
 private enum class LookTab(val title: String) { FONT("الخط"), COLOURS("الألوان"), PAGE("الصفحة") }
 
 /** A slider with its name and its value on the same line, so the panel stays low. */
@@ -96,25 +83,22 @@ private fun SliderRow(name: String, value: Float, says: String, range: ClosedFlo
         Text(says, Modifier.width(36.dp), style = t.titleSmall, color = c.secondary, textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 
-/**
- * How the page looks, in three low tabs. Over a book ([live]) the page itself is the sample: it changes while the finger is
- * still on the slider. In the settings there is no page behind, so a sample stands on top.
- */
+/** How the page looks, in three low tabs. The page itself is the sample: it changes while the finger is still on the slider. [sound]: do the words of this page read well enough to be written in another letter? */
 @Composable
-fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = null, original: Original? = null) {
-    val ctx = LocalContext.current; val app = ctx.app
-    var tab by remember { mutableStateOf(if (original == null) LookTab.FONT else LookTab.COLOURS) }
-    var size by remember { mutableFloatStateOf(p.fontSize) }
+private fun DisplayPanel(p: ReadPrefs, hasText: Boolean, sound: Boolean, onClose: () -> Unit) {
+    val app = LocalContext.current.app
+    var tab by remember { mutableStateOf(if (hasText) LookTab.FONT else LookTab.COLOURS) }
+    var size by remember { mutableFloatStateOf(p.size) }
     var spacing by remember { mutableFloatStateOf(p.spacing) }
     fun save(change: (ReadPrefs) -> ReadPrefs) = app.shelve { prefs(change) }
-    // each save cuts the book anew: over a book it waits for the finger to rest a moment, not for it to lift
-    LaunchedEffect(size, spacing) { if (live && (size != p.fontSize || spacing != p.spacing)) { kotlinx.coroutines.delay(160); save { it.copy(fontSize = size, spacing = spacing) }; original?.onLetter?.invoke() } }
-    val done = { save { it.copy(fontSize = size, spacing = spacing) }; Unit }
+    // each save lays the page anew: it waits for the finger to rest a moment, not for it to lift
+    LaunchedEffect(size, spacing) { if (size != p.size || spacing != p.spacing) { kotlinx.coroutines.delay(160); save { it.copy(size = size, spacing = spacing) } } }
+    val done = { save { it.copy(size = size, spacing = spacing) }; Unit }
+    fun step(v: Float) = (v * 20).toInt() / 20f
     Column(Modifier.fillMaxWidth()) {
-        if (!live) Sample(p, size, spacing)
-        Row(Modifier.fillMaxWidth().padding(top = if (live) 0.dp else 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Segments(LookTab.entries.filter { original?.hasText != false || it != LookTab.FONT }.map { it to it.title }, tab, "display_tab", Modifier.weight(1f)) { v -> tab = v }
-            if (onClose != null) IconBtn(Icons.X, "أغلق", Modifier.offset(x = 17.dp).testTag("display_close"), tint = c.onBackground, onClick = onClose)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Segments(LookTab.entries.filter { hasText || it != LookTab.FONT }.map { it to it.title }, tab, "display_tab", Modifier.weight(1f)) { v -> tab = v }
+            IconBtn(Icons.X, "أغلق", Modifier.offset(x = 17.dp).testTag("display_close"), tint = c.onBackground, onClick = onClose)
         }
         // every tab is as high as the tallest: the page above does not jump from one to the other
         Column(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 160.dp), verticalArrangement = Arrangement.spacedBy(4.dp, if (tab == LookTab.PAGE) Alignment.Top else Alignment.CenterVertically)) {
@@ -122,10 +106,13 @@ fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = n
                 LookTab.FONT -> {
                     val chips = rememberScrollState()
                     Row(Modifier.fillMaxWidth().fadeEnd { chips.canScrollForward }.horizontalScroll(chips), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Fonts.names.forEach { n -> Chip(FONT_NAMES[n] ?: n, p.font == n, Modifier.testTag("font_$n")) { save { it.copy(font = n) }; original?.onLetter?.invoke() } }
+                        Chip("خط الكتاب", p.letter.isEmpty(), Modifier.testTag("font_own")) { save { it.copy(letter = "") } }
+                        Fonts.names.forEach { n -> Chip(FONT_NAMES[n] ?: n, p.letter == n, Modifier.testTag("font_$n")) { save { it.copy(letter = n) } } }
                     }
-                    SliderRow("الحجم", size, "${size.toInt()}", 14f..40f, "size_slider", done) { size = it }
-                    SliderRow("التباعد", spacing, "\u2066%.1f\u2069".format(java.util.Locale.US, spacing), 1.1f..2.4f, "spacing_slider", done) { spacing = it }
+                    if (p.letter.isNotEmpty() && !sound) Text("هالصفحة تبقى بخط الكتاب، لأن كلامها ما ينقرا من الملف زين.", Modifier.testTag("font_kept"), style = t.bodySmall, color = c.onSurfaceVariant)
+                    SliderRow("الحجم", size, com.imjeex.masar.data.percent((size * 100).roundToInt()), 1f..ReadPrefs.SIZE_MAX, "size_slider", done) { size = step(it) }
+                    SliderRow("التباعد", spacing, com.imjeex.masar.data.percent((spacing * 100).roundToInt()), 1f..2f, "spacing_slider", done) { spacing = step(it) }
+                    if (p.relaid) TextButton({ size = 1f; spacing = 1f; save { it.copy(letter = "", size = 1f, spacing = 1f) } }, Modifier.testTag("font_reset")) { Text("رجّع شكل الكتاب", style = t.titleSmall, color = c.secondary) }
                 }
                 LookTab.COLOURS -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -146,12 +133,12 @@ fun DisplayPanel(p: ReadPrefs, live: Boolean = false, onClose: (() -> Unit)? = n
                             }
                         }
                     }
-                    if (live) LightRow()
+                    LightRow()
                 }
                 LookTab.PAGE -> {
                     Segments(listOf(true to "طيّ مثل الورق", false to "انزلاق"), p.fold, "turn", Modifier.fillMaxWidth()) { v -> save { it.copy(fold = v) } }
-                    if (original != null) Segments(listOf(true to "الأطراف مقصوصة", false to "الصفحة كاملة"), p.crop, "crop", Modifier.fillMaxWidth().padding(top = 8.dp)) { v -> save { it.copy(crop = v) } }
-                    else if (Build.VERSION.SDK_INT >= 29) Segments(listOf(false to "سطور حرّة", true to "سطور متساوية"), p.justify, "justify", Modifier.fillMaxWidth().padding(top = 8.dp)) { v -> save { it.copy(justify = v) } }
+                    Segments(listOf(true to "الأطراف مقصوصة", false to "الصفحة كاملة"), p.crop, "crop", Modifier.fillMaxWidth().padding(top = 8.dp)) { v -> save { it.copy(crop = v) } }
+                    if (hasText && p.relaid) Segments(listOf(false to "سطور حرّة", true to "سطور متساوية"), p.justify, "justify", Modifier.fillMaxWidth().padding(top = 8.dp)) { v -> save { it.copy(justify = v) } }
                 }
             }
         }
@@ -172,39 +159,12 @@ private fun LightRow() {
 
 /** The look's panel over the book: low, with nothing darkened behind it. */
 @Composable
-fun BoxScope.LookOverPage(show: Boolean, p: ReadPrefs, original: Original? = null, onClose: () -> Unit) {
+fun BoxScope.LookOverPage(show: Boolean, p: ReadPrefs, hasText: Boolean, sound: Boolean, onClose: () -> Unit) {
     androidx.activity.compose.BackHandler(show, onClose)
     androidx.compose.animation.AnimatedVisibility(show, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(c.background)
             .pointerInput(Unit) { detectTapGestures { } }          // a touch between the controls is not a touch on the page under them
-            .navigationBarsPadding().padding(20.dp, 12.dp).testTag("display_sheet")) { DisplayPanel(p, live = true, onClose, original) }
-    }
-}
-
-private const val PLAIN = "كان الكتاب على الرف القديم، وكان الضوء يسقط عليه كل مساء. "
-
-@Composable
-private fun Sample(p: ReadPrefs, size: Float, spacing: Float) {
-    val ctx = LocalContext.current
-    val face = remember(p.font) { FontFamily(Typeface(Fonts.get(ctx, p.font))) }
-    val dark = android.graphics.Color.luminance(p.textColor) > 0.5f
-    // the page widens the font's own line height, and so does the sample
-    val natural = remember(p.font) { android.graphics.Paint().apply { typeface = Fonts.get(ctx, p.font); textSize = 100f }.fontSpacing / 100f }
-    val text = buildAnnotatedString {
-        append(PLAIN)
-        pushStyle(SpanStyle(color = if (dark) Color(0xFF1A1A1A) else Color.Unspecified)); append("ومن يقرأ كل يوم يجد في الكتب أصدقاء."); pop()
-    }
-    var laid by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-    Box(Modifier.fillMaxWidth().heightIn(min = 132.dp).clip(MaterialTheme.shapes.large).background(Color(p.pageColor)).border(1.dp, c.outlineVariant, MaterialTheme.shapes.large).padding(20.dp).testTag("font_preview")) {
-        Text(text, Modifier.drawBehind {
-            // the same pen as on the page: over the letters, not over the space between the lines
-            val l = laid ?: return@drawBehind; val em = size.sp.toPx()
-            for (i in 0 until l.lineCount) {
-                val a = maxOf(PLAIN.length, l.getLineStart(i)); val z = minOf(text.length, l.getLineEnd(i, visibleEnd = true)); if (a >= z) continue
-                val one = l.getBoundingBox(a); val two = l.getBoundingBox(z - 1); val x = minOf(one.left, two.left); val base = l.getLineBaseline(i)
-                drawRoundRect(Color(MARKER).copy(alpha = 0.78f), Offset(x - 2.dp.toPx(), base - em * 0.82f), Size(maxOf(one.right, two.right) - x + 4.dp.toPx(), em * 1.24f), CornerRadius(em * 0.18f))
-            }
-        }, onTextLayout = { laid = it }, fontFamily = face, fontSize = size.sp, lineHeight = (size * spacing * natural).sp, color = Color(p.textColor), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            .navigationBarsPadding().padding(20.dp, 12.dp).testTag("display_sheet")) { DisplayPanel(p, hasText, sound, onClose) }
     }
 }
 
@@ -274,9 +234,10 @@ private fun SleepSheet(on: com.imjeex.masar.audio.Sleep?, next: Chapter?, chapte
     if (on != null && on.at > 0) Text(sleepSays(on), Modifier.padding(16.dp, 8.dp), style = t.bodyMedium, color = c.secondary)
 }
 
-/** While the voice reads: when it stops, pause, who reads, speed, stop. */
+/** While the voice reads: when it stops, from sentence to sentence, pause, who reads, speed, stop. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ListenBar(p: ReadPrefs, chapters: List<Chapter>, onToggle: () -> Unit) {
+fun ListenBar(p: ReadPrefs, chapters: List<Chapter>, onToggle: () -> Unit, onPick: () -> Unit) {
     val app = LocalContext.current.app
     val scope = rememberCoroutineScope()
     val now = Voice.state.collectAsState().value ?: return
@@ -285,6 +246,12 @@ fun ListenBar(p: ReadPrefs, chapters: List<Chapter>, onToggle: () -> Unit) {
     val who = Phonon.people.firstOrNull { it.id == now.voice }
     val says = if (!now.playing) "الاستماع موقّف" else if (now.end == now.start) "أجهّز الصوت" else if (who != null) "يقرأ لك" else "يقرأ لك صوت الجوال"
     Text(listOf(says, if (now.playing && left.isNotEmpty()) "و$left" else "").filter { it.isNotEmpty() }.joinToString("، "), Modifier.testTag("listen_says"), style = t.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // from one sentence to another; a touch on the page chooses one only after the third of these, never by accident
+    FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip("الجملة السابقة", false, Modifier.testTag("say_before")) { Voice.step(false) }
+        Chip("الجملة التالية", false, Modifier.testTag("say_next")) { Voice.step(true) }
+        Chip("اختر جملة", false, Modifier.testTag("say_pick")) { onPick() }
+    }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("listen_bar"), verticalAlignment = Alignment.CenterVertically) {
         IconBtn(if (now.playing) Icons.Pause else Icons.Play, if (now.playing) "وقّف مؤقتاً" else "كمّل", Modifier.offset(x = (-14).dp).testTag("listen_toggle"), tint = c.tertiary) { onToggle() }
         var choose by remember { mutableStateOf(false) }
@@ -342,7 +309,7 @@ private class Found(val page: Int, val offset: Int, val words: String)
 
 /** Finds words in the book, and corrects a word on every page. */
 @Composable
-fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: (Int, Int) -> Unit, onChanged: () -> Unit) {
+fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: (page: Int, offset: Int, letters: Int) -> Unit, onChanged: () -> Unit) {
     val lib = LocalContext.current.app.library
     val scope = rememberCoroutineScope()
     var q by remember { mutableStateOf("") }
@@ -370,7 +337,7 @@ fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: 
         }
         LazyColumn(Modifier.heightIn(max = 420.dp)) {
             items(found) { f ->
-                Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { onGo(f.page, f.offset) }.padding(vertical = 10.dp)) {
+                Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { onGo(f.page, f.offset, q.trim().length) }.padding(vertical = 10.dp)) {
                     Text("صفحة ${f.page + 1}", style = t.bodySmall, color = c.secondary)
                     Text("…${f.words}…", style = t.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

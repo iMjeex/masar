@@ -53,7 +53,7 @@ private fun MarksList(all: Shelves, of: Long?, nav: Nav, say: Say) {
     LazyColumn(contentPadding = margins, verticalArrangement = Arrangement.spacedBy(GAP)) { groups.forEach { (book, l) ->
         val b = all.book(book) ?: return@forEach
         if (of == null) item(key = "head_$book") { Row(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("marks_of_${b.title}"), verticalAlignment = Alignment.CenterVertically) { CardTitle(b.title, Modifier.weight(1f)); Text(marksCount(l.size), style = t.bodySmall, color = c.onSurfaceVariant) } }
-        items(l.sortedWith(compareBy({ it.page }, { it.start })), key = { it.id }) { h -> Card(Modifier.fillMaxWidth().testTag("mark"), { nav.goTo(b, h.page, h.start) }) {
+        items(l.sortedWith(compareBy({ it.page }, { it.start })), key = { it.id }) { h -> Card(Modifier.fillMaxWidth().testTag("mark"), { nav.goTo(b, h.page, h.start, h.end - h.start) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("صفحة ${h.page + 1}، ${agoLabel(h.createdAt, today)}", Modifier.weight(1f), style = t.bodySmall, color = c.onSurfaceVariant)
                 Row(Modifier.offset(x = 12.dp)) { IconBtn(Icons.Quote, "بطاقة اقتباس", Modifier.testTag("quote"), c.onSurfaceVariant) { card = h }; IconBtn(Icons.Pencil, "ملاحظة ووسوم", Modifier.testTag("edit_mark"), c.onSurfaceVariant) { edit = h } }

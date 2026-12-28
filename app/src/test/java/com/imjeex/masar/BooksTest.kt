@@ -83,7 +83,7 @@ class BooksTest {
         lib.dao.dropPages(1); lib.settle(db.dao().bookList()); assertEquals("its words are taken again", Book.NOT_LOOKED, lib.dao.book(1)!!.text)
     }
     @Test fun choicesAndMinutes() = runBlocking {
-        val p = ReadPrefs(Look.SPINES, Order.NAME, "ar", "Literata", 27f, fold = false, hiddenTools = setOf("a", "b"), voiceSpeed = 1.25f, voice = ""); assertEquals(p, ReadPrefs.of(p.rows())); assertEquals(ReadPrefs(), ReadPrefs.of(emptyList())); assertEquals("beside the app's own", Prefs(), Prefs.of(p.rows()))
+        val p = ReadPrefs(Look.SPINES, Order.NAME, "ar", "Literata", 1.5f, 1.2f, fold = false, hiddenTools = setOf("a", "b"), voiceSpeed = 1.25f, voice = ""); assertEquals(p, ReadPrefs.of(p.rows())); assertEquals(ReadPrefs(), ReadPrefs.of(emptyList())); assertEquals("beside the app's own", Prefs(), Prefs.of(p.rows()))
         lib.prefs { p }; assertEquals(p, ReadPrefs.of(db.dao().settingList()))
         val b = Book(3, "أ", "ب", 90, 12, 2, Book.READING, 5, 0, "en", 7, listOf("س", "ص"), "h", 9, true, 8, 11, 4, "كلمة", Book.TEXT, Nail(3, true, 5, .25f, "هنا", 6)); val l = Life(books = listOf(b, b.copy(id = 4, nail = null)), readings = listOf(Reading(1, 3, 20800, 4, 300)), shelves = listOf(Shelf(7, "رف", 0)), marks = listOf(Highlight(1, 3, 2, 4, 9, "كلام", listOf("م"), "ملاحظة", 7)), words = listOf(Word(1, 3, "ك", "جملة", "معنى", 2, 9)))
         assertEquals(l, Backup.read(Backup.write(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), life = l)))!!.life)

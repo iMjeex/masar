@@ -233,6 +233,14 @@ object Voice {
         run++; silence(); state.value = s.copy(playing = false); release()
     }
     fun resume() { val s = state.value ?: return; start(app, s.bookId, s.page, s.start) }
+    /** The sentence after the one being said, or before it. */
+    fun step(on: Boolean) {
+        val s = state.value ?: return; if (texts.isEmpty()) return
+        if (on) { var p = s.page; var from = maxOf(s.end, s.start + 1); while (p < texts.size) { val r = piece(texts[p], from); if (r != null) return start(app, s.bookId, p, r.first); p++; from = 0 }; return }
+        var p = s.page; var before = s.start
+        while (p >= 0) { var last = -1; var r = piece(texts.getOrElse(p) { "" }, 0); while (r != null && r.first < before) { last = r.first; r = piece(texts[p], r.last + 1) }; if (last >= 0) return start(app, s.bookId, p, last); p--; before = Int.MAX_VALUE }
+        start(app, s.bookId, s.page, s.start)
+    }
     /** A new speed takes hold from the sentence being said. */
     fun restart() { if (state.value?.playing == true) resume() }
     /** The book is read to its end. */

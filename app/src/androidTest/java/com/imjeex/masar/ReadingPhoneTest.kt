@@ -43,7 +43,7 @@ class ReadingPhoneTest {
     @Before fun before() {
         com.imjeex.masar.ui.Live.moving = false      // the village never rests, and this kind of test waits until everything does
         ins.uiAutomation.grantRuntimePermission(ctx.packageName, "android.permission.POST_NOTIFICATIONS"); ui.findObject(By.text("Wait"))?.click()
-        runBlocking { app.prefs { Prefs(true, "مجيد", kinds = 2, medals = setOf("book:1")) }; app.dao.wipeBooks(); lib.prefs { ReadPrefs(fold = false, asPages = false) } }
+        runBlocking { app.prefs { Prefs(true, "مجيد", kinds = 2, medals = setOf("book:1")) }; app.dao.wipeBooks(); lib.prefs { ReadPrefs(fold = false) } }
     }
 
     /** A book with real text: its name, cover, pages and words come from the file, letter for letter like the checked reference. */
@@ -52,14 +52,17 @@ class ReadingPhoneTest {
         until("its words", 90) { book(b.id).text == Book.TEXT }; for (i in 0 until 11) assertEquals("page $i", ins.context.assets.open("golden/$i.txt").bufferedReader().readText(), runBlocking { lib.dao.pageText(b.id, i) })
         page(b.id) {
             rest(1500); shot("20_book"); rule.onNodeWithTag("book3d").performTouchInput { swipe(center, center + Offset(width * .3f, height * .12f), 300) }; rest(500); shot("21_turned"); rest(4000)
-            tap("chapters"); see("chapters_sheet"); rest(1200); shot("22_chapters"); ui.pressBack(); rest(600); tap("read"); see("text_pager"); see("page_label"); rest(900); shot("23_reader"); assertEquals(Book.READING, book(b.id).state)
-            repeat(3) { rule.onNodeWithTag("text_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; rest(700) }; until("its place") { book(b.id).page > 1 }
+            tap("chapters"); see("chapters_sheet"); rest(1200); shot("22_chapters"); ui.pressBack(); rest(600); tap("read"); see("pdf_pager"); see("page_label"); rest(900); shot("23_reader"); assertEquals(Book.READING, book(b.id).state)
+            repeat(3) { rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; rest(700) }; until("its place") { book(b.id).page > 1 }
             // the marker: a finger over a line, and the line is highlighted
-            tap("reader_more"); tap("jump_btn"); see("jump_field"); rule.onNodeWithTag("jump_field").performTextInput("7"); rest(1200); tap("jump_go"); rest(1500); until("page 7") { book(b.id).page == 7 }
+            tap("reader_more"); tap("jump_row"); see("jump_field"); rule.onNodeWithTag("jump_field").performTextInput("7"); rest(1200); tap("jump_go"); rest(1500); until("page 7") { book(b.id).page == 7 }
             tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.isEmpty()) { ui.swipe(w * 9 / 10, y + down * 60, w / 4, y + down * 60, 40); rest(700) }; until("a highlight") { runBlocking { lib.dao.highlightList() }.isNotEmpty() }; tap("marker_done"); rest(700); shot("24_marked")
-            // a long press opens the phone's own menu, with the nail in it
-            ui.swipe(w / 2, y + 260, w / 2, y + 260, 150); rest(1500); shot("25_menu"); val m = ui.wait(Until.findObject(By.textContains("مسمار هنا")), 5000); assertNotNull("the menu", m); m.click(); until("the nail") { book(b.id).nail != null }
-            tap("to_pdf"); see("pdf_page_${book(b.id).lastPage}"); rest(1200); shot("26_original"); see("pdf_listen"); tap("pdf_mark"); see("marker_done"); see("pdf_pager"); rest(500); shot("26b_marking"); tap("marker_done"); tap("to_text"); see("text_pager")
+            // a long press takes a word, and the finger goes on to take more
+            ui.swipe(arrayOf(android.graphics.Point(w / 2, y + 260), android.graphics.Point(w / 2, y + 260), android.graphics.Point(w / 2, y + 260)), 150); rest(1200); see("held_bar"); shot("25_held"); tap("held_close"); rest(500)
+            tap("pin_btn"); see("nail_cancel"); ui.click(w / 2, y + 260); until("the nail, on a word") { book(b.id).nail?.inText == true }
+            // the same page larger, its own words laid anew, and marked there too
+            runBlocking { lib.prefs { it.copy(size = 1.5f) } }; see("laid_page_6"); rest(1500); shot("26_larger"); val had = runBlocking { lib.dao.highlightList() }.size; tap("marker_btn"); see("marker_done"); for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.size == had) { ui.swipe(w * 8 / 10, y + 300 + down * 70, w / 4, y + 300 + down * 70, 40); rest(700) }; shot("26b_marked_larger"); tap("marker_done"); until("marked on the larger page") { runBlocking { lib.dao.highlightList() }.size > had }
+            rule.onNodeWithTag("laid_page_6").performTouchInput { swipe(Offset(width * .5f, height * .7f), Offset(width * .5f, height * .3f), 300) }; rest(900); shot("26c_lower"); runBlocking { lib.prefs { it.copy(size = 1f) } }; see("pdf_page_6"); rest(700)
             // the keyboard comes up over the book: what is written in the sheet stays
             tap("search_btn"); see("find_field"); rule.onNodeWithTag("find_field").performClick(); rest(1500); rule.onNodeWithTag("find_field").performTextInput("كتاب"); rest(2000); shot("27_search"); rule.onNodeWithTag("find_field").assertTextContains("كتاب"); ui.pressBack(); rest(800); if (rule.onAllNodesWithTag("search_sheet").fetchSemanticsNodes().isNotEmpty()) ui.pressBack(); rest(800)
         }
@@ -77,7 +80,7 @@ class ReadingPhoneTest {
         val x = add(asset("sample_ar.pdf")); until("its words", 90) { book(x.id).text == Book.TEXT }; runBlocking { lib.dao.dropPages(x.id); lib.updateBook(x.id) { it.copy(text = Book.PICTURES) }; app.prefs { it.copy(ver = 6) }; app.back().join() }; until("found again", 90) { book(x.id).text == Book.TEXT && runBlocking { lib.dao.pagesOf(x.id) } > 0 }
         val b = add(asset("scan_ar.pdf")); until("looked at", 60) { book(b.id).text == Book.PICTURES }
         page(b.id) {
-            see("pictures"); tap("book3d"); see("pdf_page_0"); rest(900); shot("30_pictures"); listOf("pdf_mark", "pdf_listen", "to_text").forEach { assertTrue(it, rule.onAllNodesWithTag(it).fetchSemanticsNodes().isEmpty()) }; tap("pin_btn"); see("nail_cancel"); rule.onNodeWithTag("pdf_pager").performTouchInput { click(Offset(width / 2f, height * .4f)) }; until("a nail") { book(b.id).nail != null }; assertTrue("at ${book(b.id).nail}", book(b.id).nail!!.fraction in .15f..(.5f))
+            see("pictures"); tap("book3d"); see("pdf_page_0"); rest(900); shot("30_pictures"); listOf("marker_btn", "tool_btn_listen", "search_btn").forEach { assertTrue(it, rule.onAllNodesWithTag(it).fetchSemanticsNodes().isEmpty()) }; tap("pin_btn"); see("nail_cancel"); rule.onNodeWithTag("pdf_pager").performTouchInput { click(Offset(width / 2f, height * .4f)) }; until("a nail") { book(b.id).nail != null }; assertTrue("at ${book(b.id).nail}", book(b.id).nail!!.fraction in .15f..(.5f))
             rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1200); shot("31_zoomed"); rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(900)
             rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .6f), Offset(width * .9f, height * .6f), 250) }; until("page 2") { book(b.id).page == 2 }; see("finished"); shot("32_last"); tap("finished"); until("done") { book(b.id).state == Book.DONE }; ui.pressBack(); see("book_page"); rest(6000); /* the message goes */ rule.onNodeWithTag("delete_book").performScrollTo(); rest(600); tap("delete_book"); see("yes"); rest(800); shot("33_ask")
         }
@@ -88,16 +91,16 @@ class ReadingPhoneTest {
         runBlocking { lib.prefs { ReadPrefs(fold = false) } }
         val b = add(asset("turned_ar.pdf")); until("its words", 90) { book(b.id).text == Book.TEXT }; val said = runBlocking { lib.dao.pageText(b.id, 0)!! }; val truth = ins.context.assets.open("turned_ar.txt").bufferedReader().readText().split("\n\n"); assertEquals(truth.take(3), said.split("\n\n").take(3))
         page(b.id) {
-            tap("read"); see("pdf_page_0"); rest(1500); shot("50_page"); tap("pdf_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; see("pdf_pager"); see("listen_bar"); rest(900); shot("51_listening"); tap("listen_stop"); rest(700)
-            tap("pdf_mark"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.none { it.bookId == b.id }) { ui.swipe(w * 9 / 10, y + down * 40, w / 4, y + down * 40, 40); rest(700) }
+            tap("read"); see("pdf_page_0"); rest(1500); shot("50_page"); tap("tool_btn_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; see("pdf_pager"); see("listen_bar"); rest(900); shot("51_listening"); tap("listen_stop"); rest(700)
+            tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.none { it.bookId == b.id }) { ui.swipe(w * 9 / 10, y + down * 40, w / 4, y + down * 40, 40); rest(700) }
             until("a highlight") { runBlocking { lib.dao.highlightList() }.any { it.bookId == b.id } }; val h = runBlocking { lib.dao.highlightList() }.first { it.bookId == b.id }; assertEquals(said.substring(h.start, h.end), h.text); tap("marker_done"); rest(900); shot("52_marked")
             // drawn larger, one finger still marks and the page stays where it is
-            val n = runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id }; rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1500); tap("pdf_mark"); see("marker_done")
+            val n = runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id }; rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1500); tap("marker_btn"); see("marker_done")
             for (down in 0..5) if (runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id } == n) { ui.swipe(w * 8 / 10, y + 120 + down * 60, w / 4, y + 120 + down * 60, 40); rest(700) }
             until("marked while large") { runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id } > n }; tap("marker_done"); rest(700); shot("52b_marked_large"); rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1200)
-            tap("pdf_look"); see("display_sheet"); tap("paper_ليلي"); rest(900); shot("53_night"); tap("paper_ورق"); rest(500); tap("display_tab_PAGE"); tap("crop_false"); rest(1500); shot("54_whole"); tap("crop_true"); rest(900)
+            tap("font_btn"); see("display_sheet"); tap("paper_ليلي"); rest(900); shot("53_night"); tap("paper_ورق"); rest(500); tap("display_tab_PAGE"); tap("crop_false"); rest(1500); shot("54_whole"); tap("crop_true"); rest(900)
             // another letter: the same page in it, and the panel stays
-            tap("display_tab_FONT"); tap("font_Scheherazade"); see("text_pager"); see("display_sheet"); rest(1500); shot("55_letter"); tap("display_close"); rest(700); shot("56_text")
+            tap("display_tab_FONT"); tap("font_Scheherazade"); see("laid_page_0"); see("display_sheet"); rest(1500); shot("55_letter"); tap("display_close"); rest(700); shot("56_text")
         }
     }
 
@@ -105,7 +108,7 @@ class ReadingPhoneTest {
     @Test fun c_theVoice() {
         val b = add(asset("sample_ar.pdf")); until("its words", 90) { book(b.id).text == Book.TEXT }; runBlocking { lib.dao.setPlace(b.id, 1, 4, 0, "") }
         page(b.id) {
-            tap("read"); see("text_pager"); rest(1200); tap("to_pdf"); see("pdf_page_4"); rest(1200); Ambient.play(ctx, "rain"); tap("pdf_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; assertNull(Voice.problem.value); assertEquals("ammar", Voice.state.value!!.voice); see("pdf_pager"); rest(600); shot("40_voice")
+            tap("read"); see("pdf_page_4"); rest(1200); Ambient.play(ctx, "rain"); tap("tool_btn_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; assertNull(Voice.problem.value); assertEquals("ammar", Voice.state.value!!.voice); see("pdf_pager"); rest(600); shot("40_voice")
             val first = Voice.state.value!!.start; until("the next sentence", 120) { Voice.state.value?.let { it.start > first || it.page > 4 } == true }; assertEquals("rain", Ambient.playing.value)
             val before = runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds }; ui.pressHome(); until("counted while away", 120) { runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds } > before + 8 }; assertEquals("reads on", true, Voice.state.value?.playing)
             ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); rest(1500); see("listen_sleep")

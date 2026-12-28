@@ -43,10 +43,6 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }; var deleting by remember { mutableStateOf(false) }; var list by remember { mutableStateOf(false) }; var ending by remember { mutableStateOf(false) }; var placing by remember { mutableStateOf(false) }
     val here = isHere(b)
-    val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri -> if (uri != null) scope.launch {
-        tell("أجهّز الملف"); val r = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { Export.textPdf(ctx, b, app.library.texts(id), lib.prefs.font, it) } } }
-        tell(r.fold({ "انحفظ الكتاب" }, { "ما انحفظ. ${sayError(it)}" }))
-    } }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) app.bringIn(listOf(uri), waiting = b, tell = tell) }
     fun choose() { runCatching { file.launch(arrayOf("application/pdf")) }.onFailure { tell("ما لقيت مدير ملفات في الجوال") } }
 
@@ -96,7 +92,6 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
                 val on = lib.shelves.firstOrNull { it.id == b.shelfId }
                 ActionRow(Icons.FolderPlus, if (on != null) "على رف ${on.name}" else "حطّه على رف", Modifier.testTag("to_shelf"), if (on != null) "اضغط لو تبي تنقله" else null) { placing = true }
                 if (b.state == Book.DONE) ActionRow(Icons.CalendarDays, "خلصته ${dayName(b.doneDay, m.today)}", Modifier.testTag("done_day"), "اضغط لو كان يوم ثاني") { ending = true }
-                if (b.hasText && here) { ActionRow(Icons.Image, "الصفحات الأصلية", Modifier.testTag("originals")) { nav.go(Screen.Pdf(id, b.lastPage)) }; ActionRow(Icons.Download, "احفظ نصه كملف (PDF)", Modifier.testTag("export")) { runCatching { savePdf.launch(b.title.take(60) + " (نص).pdf") }.onFailure { tell("ما لقيت مدير ملفات في الجوال") } } }
                 ActionRow(Icons.Trash2, "احذف الكتاب", Modifier.testTag("delete_book"), danger = true) { deleting = true }
             }
         }

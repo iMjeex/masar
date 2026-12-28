@@ -24,18 +24,24 @@ class PageImage(val bitmap: Bitmap, val top: Float = 0f, val bottom: Float = 1f,
     fun toSeen(page: Float) = ((page - top) / (bottom - top)).coerceIn(0f, 1f)
 }
 
+/** The pages of an open book as pictures, and where their words stand. */
+interface BookPages : Closeable { val count: Int; suspend fun render(index: Int, width: Int, crop: Boolean = false): PageImage }
+interface BookWords : Closeable { suspend fun page(page: Int, text: String): PageSeen? }
+/** How a book's file is opened. A test puts pages of its own here: the machine it runs on has no reader of PDF files. */
+object Opening { var pages: (File) -> BookPages = ::PdfPages; var words: (android.content.Context, File) -> BookWords = ::PageWords }
+
 /** Draws a book's pages, one at a time, with a small memory so that turning back is instant. */
-class PdfPages(file: File) : Closeable {
+class PdfPages(file: File) : BookPages {
     private val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     private val renderer = try { PdfRenderer(pfd) } catch (e: Throwable) { pfd.close(); throw e }
     private val lock = Mutex()
     private var closed = false
-    val count: Int = renderer.pageCount
+    override val count: Int = renderer.pageCount
     private val cache = object : LruCache<String, PageImage>((Runtime.getRuntime().maxMemory() / 6).toInt()) {
         override fun sizeOf(key: String, value: PageImage) = value.bitmap.byteCount
     }
 
-    suspend fun render(index: Int, width: Int, crop: Boolean = false): PageImage {
+    override suspend fun render(index: Int, width: Int, crop: Boolean): PageImage {
         val key = "$index:$width:$crop"
         cache.get(key)?.let { return it }
         return withContext(Dispatchers.IO) {
@@ -49,7 +55,7 @@ class PdfPages(file: File) : Closeable {
                     }
                 }
             }
-            (if (crop) cut(full) else PageImage(full)).also { cache.put(key, it) }
+            (if (crop) cutEdges(full) else PageImage(full)).also { cache.put(key, it) }
         }
     }
 
@@ -59,7 +65,7 @@ class PdfPages(file: File) : Closeable {
     }
 
     companion object {
-        private fun cut(src: Bitmap): PageImage {
+        fun cutEdges(src: Bitmap): PageImage {
             val r = contentRect(src) ?: return PageImage(src)
             if (r.width() < src.width * 0.3f || r.height() < src.height * 0.3f) return PageImage(src)
             return PageImage(Bitmap.createBitmap(src, r.left, r.top, r.width(), r.height()), r.top.toFloat() / src.height, r.bottom.toFloat() / src.height, r.left.toFloat() / src.width, r.right.toFloat() / src.width)
