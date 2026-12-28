@@ -208,7 +208,7 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val text = secret(free.coerceAtLeast(0)); Text(text, Modifier.testTag("free"), style = t.displayLarge.copy(fontSize = if (text.length > 7) 34.sp else 44.sp, lineHeight = 54.sp), color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
                 }
-                Text(if (mo.salary == 0L) "يطلع لك المتبقي هنا بعد نزول الراتب" else if (late) "وصل موعد راتبك" else if (left == 1) "باقي يوم" else "باقي ${days(left)}" + if (income > 0 && free in 1..<income && !LocalCovered.current) "، ومعك ${percent(free, income)} من دخلك" else "", style = t.bodyMedium, color = c.onSurfaceVariant)
+                Text(if (mo.salary == 0L) "يطلع لك المتبقي هنا بعد نزول الراتب" else if (late) "وصل موعد راتبك" else if (left == 1) "باقي يوم" else "باقي ${days(left)}" + if (income > 0 && free in 1..<income && !LocalCovered.current) "، والآمن ${percent(free, income)} من دخلك" else "", style = t.bodyMedium, color = c.onSurfaceVariant)
             }
             Image(painterResource(R.drawable.money_pouch), null, Modifier.size(96.dp))
         }
