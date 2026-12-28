@@ -137,7 +137,7 @@ suspend fun App.remind() {
     var at = Instant.ofEpochMilli(now).atZone(Clock.zone).toLocalDate().atStartOfDay(Clock.zone).plusMinutes(wake.toLong())
     if (heard(at.toInstant().toEpochMilli()) <= now) at = at.plusDays(1)
     val ms = heard(at.toInstant().toEpochMilli())
-    try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, wait()) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, wait()) }
+    wakeUp(ms, wait())
 }
 /** The names only: an amount is nobody's business on a locked screen. */
 suspend fun App.sayUnpaid() {

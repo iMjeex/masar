@@ -150,13 +150,12 @@ fun courseShare(x: Course, all: All): Float = if (x.doneDay > 0) 1f else if (x.l
 /** The colour of its ribbon: they are given out in turn, and a course keeps its own when it is taken up again. */
 fun ribbon(x: Course, all: All): Long = all.courses.map { it.name to it.since }.distinct().indexOf(x.name to x.since).coerceAtLeast(0) % 5 + 1L
 
-/** One line when the phone would keep the end of a session to itself. */
+/** One line when the phone would keep a reminder to itself while the app is closed. */
 @Composable
-fun Unheard(why: String = "الإشعارات مقفلة، فما راح تسمع نهاية الجلسة وأنت برا التطبيق. اضغط وافتحها.") {
-    val ctx = LocalContext.current; var heard by remember { mutableStateOf(true) }; val owner = LocalLifecycleOwner.current
-    // the wait: while the phone is still asking him, nothing is known
-    LaunchedEffect(Unit) { owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { delay(700); heard = NotificationManagerCompat.from(ctx).areNotificationsEnabled() } }
-    if (!heard) TextButton({ runCatching { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) } }, Modifier.fillMaxWidth()) { Text(why, style = t.bodySmall, color = c.error, textAlign = TextAlign.Center) }
+fun Unheard() {
+    val seen = rememberHeard(); var open by remember { mutableStateOf(false) }
+    if (seen != null && !(seen.first && seen.second)) TextButton({ open = true }, Modifier.fillMaxWidth().testTag("unheard")) { Text("جوالك ممكن يوقف التنبيه والتطبيق مغلق. اضغط وشف الحل.", style = t.bodySmall, color = c.secondary, textAlign = TextAlign.Center) }
+    if (open) AlertsSheet { open = false }
 }
 
 /** A course or a field: its name, the days it should take, and its picture. */

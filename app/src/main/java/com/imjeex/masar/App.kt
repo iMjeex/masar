@@ -131,12 +131,11 @@ class App : Application() {
     /** Said once for every candle, for the open screen. */
     val candleLit = MutableSharedFlow<Session>(extraBufferCapacity = 1)
 
-    private fun ring(at: Long?) {
-        val am = getSystemService(AlarmManager::class.java)
+    /** Rings at a session's end, and shows it while it runs; null: there is none running. */
+    private suspend fun ring(at: Long?) {
         val pi = PendingIntent.getBroadcast(this, 1, Intent(this, SessionReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        if (at == null) { am.cancel(pi); return }
-        // without the right to be exact it still rings, a little late
-        try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) }
+        if (at == null) getSystemService(AlarmManager::class.java).cancel(pi) else wakeUp(at, pi)
+        SessionService.show(this, if (at == null) null else prefsNow().run)
     }
 
     /** The app is in front of him. */
@@ -148,7 +147,7 @@ class App : Application() {
         if (seen && !nm.areNotificationsEnabled()) { runCatching { RingtoneManager.getRingtone(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.apply { audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build() }?.play() }; return }
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "نهاية جلسة التعلّم", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_flame).setContentTitle("ضوّيت شمعة جديدة")
+        nm.notify(1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_flame).setContentTitle("نورت شمعة بطريقك")
             .setContentText("خلصت ${length(r.total / 60)} في ${r.field}").setContentIntent(open).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build())
     }
 

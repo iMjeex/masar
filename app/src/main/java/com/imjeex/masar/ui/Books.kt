@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,17 +85,19 @@ private fun keyOf(s: Screen): Any = when (s) { is Screen.Pdf -> "pdf${s.serial}"
 @Composable
 fun BooksTab(all: All, m: Moment, app: App, nav: Nav, say: Say) {
     val lib = all.library; val tell: (String) -> Unit = { say(it, null) {} }; val list = rememberLazyListState()
-    BackHandler(nav.stack.size > 1) { nav.back() }
+    BackHandler(nav.stack.size > 1 || nav.top != Screen.Shelves) { nav.back() }; val places = rememberSaveableStateHolder()
+    // a screen he left by going back begins at its top the next time; one that waits behind another is found as it was
+    val open = remember { mutableSetOf<String>() }; SideEffect { val here = nav.stack.map { keyOf(it).toString() }; (open - here.toSet()).forEach { places.removeState(it); open.remove(it) }; open += here }
     val depth = remember { intArrayOf(nav.stack.size) }
     AnimatedContent(nav.top, transitionSpec = {
         val deeper = nav.stack.size >= depth[0]; depth[0] = nav.stack.size
         (fadeIn(tween(260)) + slideInHorizontally { if (deeper) -it / 12 else it / 12 }) togetherWith (fadeOut(tween(160)) + slideOutHorizontally { if (deeper) it / 12 else -it / 12 })
-    }, contentKey = ::keyOf, label = "book") { s -> when (s) {
+    }, contentKey = ::keyOf, label = "book") { s -> places.SaveableStateProvider(keyOf(s).toString()) { when (s) {
         Screen.Shelves -> ShelvesPage(all, m, app, nav, list, tell)
         is Screen.BookPage -> BookPage(s.id, all, m, app, nav, tell)
         is Screen.Pdf -> PdfReader(s, lib, nav, m.today, say)
         is Screen.Kept -> KeptPage(s.id, lib, nav, say)
-    } }
+    } } }
 }
 
 @Composable
