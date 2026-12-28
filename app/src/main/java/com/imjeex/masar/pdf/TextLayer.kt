@@ -38,7 +38,9 @@ class TextLayer(ctx: Context, file: File) : Closeable {
     fun rawLines(index: Int): List<Line> = read(index, raw = true)
 
     /** The page read from where its letters stand, with the box of every character: see [PlacedText]. */
-    fun placed(index: Int): List<PlacedText.Row> = PlacedText.rows(glyphs(index))
+    fun placed(index: Int): List<PlacedText.Row> = PlacedText.rows(glyphs(index), habit)
+    /** Told once for a file, by some of its pages. */
+    private val habit by lazy { PlacedText.habit((0 until minOf(10, count)).map { (it * 2 + 1) * count / (2 * minOf(10, count)) }.distinct().mapNotNull { p -> runCatching { glyphs(p) }.getOrNull() }) }
     /** The words of [rows] with their lines and places on the page as it is drawn, whatever its corners and its turn are. */
     fun spots(index: Int, rows: List<PlacedText.Row>): List<Triple<String, Int, Spot>> = doc.openPage(index).let { page -> try {
         val n = 20_000; val out = ArrayList<Triple<String, Int, Spot>>()
@@ -320,18 +322,17 @@ class TextLayer(ctx: Context, file: File) : Closeable {
             // repeated first and last lines (the book's title, a printer's code) are not the book's words
             val top = headers(lines); val known = if (ligatures) wordsOf(lines.map { pageText(it, top, true) }) else emptySet()
             val said = lines.map { l -> if (l.isEmpty()) "" else pageText(l, top, ligatures).let { if (ligatures) splitGlued(it, known) else it } }
-            val faults = PlacedText.broken(said)
-            if (faults > .001) {
+            if (PlacedText.broken(said) > .001 || Lexicon.strange(said) > .01) {
                 val rows = List(layer.count) { p -> alive(); best(layer, plain, p).map { Line(it.text, it.left, it.right, it.y, it.rtl, it.size) } }; val ends = headers(rows)
                 val placed = rows.map { l -> if (l.isEmpty()) "" else pageText(l, ends, indents = true) }
-                if (PlacedText.broken(placed) < faults) return placed.map { if (garbled(it)) "" else it }
+                if (Lexicon.better(placed, said)) return placed.map { if (garbled(it)) "" else it }
             }
             return said.map { if (garbled(it)) "" else it }
         }
         /** The rows of a page from the truer of the two files. */
         fun best(layer: TextLayer, plain: TextLayer?, page: Int): List<PlacedText.Row> {
             val a = runCatching { layer.placed(page) }.getOrDefault(emptyList()); val b = plain?.let { runCatching { it.placed(page) }.getOrNull() } ?: return a
-            return if (PlacedText.better(b.joinToString(" ") { it.text }, a.joinToString(" ") { it.text })) b else a
+            return if (Lexicon.better(b.map { it.text }, a.map { it.text })) b else a
         }
 
         /** Lines that start most pages (book title, chapter name) are running headers. */

@@ -199,9 +199,33 @@ class BooksTest {
     }
     private val truth get() = javaClass.classLoader!!.getResource("truth.txt")!!.readText().split("\n\n")
     private fun page(l: List<com.imjeex.masar.pdf.PlacedText.Row>) = com.imjeex.masar.pdf.TextLayer.pageText(l.map { com.imjeex.masar.pdf.TextLayer.Line(it.text, it.left, it.right, it.y, it.rtl, it.size) }, emptySet(), indents = true)
-    @Test fun wordsAreReadFromWhereTheirLettersStand() = listOf("turned", "stretched").forEach { name ->
+    @Test fun wordsAreReadFromWhereTheirLettersStand() = listOf("turned", "stretched", "dots", "office").forEach { name ->
         val raw = glyphs(name)[0]; val file = raw.joinToString("") { it.c.toString() }; val got = page(com.imjeex.masar.pdf.PlacedText.rows(raw))
         assertTrue("the file itself has them wrong", com.imjeex.masar.pdf.PlacedText.broken(listOf(file)) > .05); assertEquals(name, truth.take(3), got.split("\n\n").take(3)); assertTrue(com.imjeex.masar.pdf.PlacedText.broken(listOf(got)) < .01)
+    }
+    /** A page laid out here: each word's letters side by side, two that join drawn as one shape that is cut in two halves, a tanween over its letter. */
+    private fun laid(text: String, across: Boolean, turned: Boolean, wide: Float = 4f): List<com.imjeex.masar.pdf.Glyph> {
+        val out = ArrayList<com.imjeex.masar.pdf.Glyph>(); val joins = setOf("في", "لم", "ير", "بر", "لح", "ما", "ين", "مح", "نج"); var y = 700f
+        for (line in text.split("\n")) { var x = 500f; val shapes = ArrayList<List<com.imjeex.masar.pdf.Glyph>>()
+            for (w in line.split(" ")) { var i = 0; fun box(c: Char, l: Float, r: Float, lo: Float = 0f, hi: Float = 10f) = com.imjeex.masar.pdf.Glyph(c, l, r, y + lo, y + hi)
+                while (i < w.length) { val two = w.substring(i, minOf(i + 2, w.length))
+                    if (two in joins) { val h = listOf(box(two[if (turned) 1 else 0], x - 8, x - 4), box(two[if (turned) 0 else 1], x - 4, x)); shapes.add(h); x -= 8; i += 2 }
+                    else if (two.length == 2 && two[1] in "\u064B\u064C\u064D") { val at = if (two[1] == '\u064D') -4f else 11f; shapes.add(listOf(box(two[0], x - 4.5f, x - 3, at, at + 3), box(two[1], x - 3, x - 1.5f, at, at + 3))); x -= 6; i += 2 }
+                    else { shapes.add(listOf(box(w[i], x - 6, x))); x -= 6.1f; i++ } }
+                shapes.add(listOf(com.imjeex.masar.pdf.Glyph(' ', x, x, y, y))); x -= wide }
+            (if (across) shapes.reversed() else shapes).forEach { out.addAll(it) }; out.add(com.imjeex.masar.pdf.Glyph('\n', 0f, 0f, 0f, 0f)); y -= 20 }
+        return out
+    }
+    /** The programs that make books differ in the order they give, and one book has them both ways: the words tell. */
+    @Test fun lettersDrawnAsOneAreReadInTheirOrder() {
+        val text = "بدأت الحكاية في المعرض الكبير\nوكان الجميع في انتظار الخبر\nلم يكن المجال كبيرًا ولكن المحبين كثير\nخير جليس في الزمان كتاب"
+        for (across in listOf(true, false)) for (turned in listOf(true, false)) { val raw = laid(text, across, turned)
+            assertEquals("$across $turned", text, com.imjeex.masar.pdf.PlacedText.rows(raw, com.imjeex.masar.pdf.PlacedText.habit(listOf(raw))).joinToString("\n") { it.text }) }
+    }
+    @Test fun aNameThatIsNoWordIsLeftAsItStands() = assertEquals("قال كاتشادوريان إن بريلينجر هنا", com.imjeex.masar.pdf.PlacedText.rows(laid("قال كاتشادوريان إن بريلينجر هنا", false, false)).single().text)
+    @Test fun theWordsOfArabicAreKnown() {
+        val l = com.imjeex.masar.pdf.Lexicon; listOf("في", "الحكاية", "المعرض", "وبالكتاب", "كتابها", "مبكرًا").forEach { assertTrue(it, l.known(it)) }; listOf("املعرض", "هبذه", "ريبكلل", "اهلادي", "ة").forEach { assertFalse(it, l.known(it)) }
+        assertTrue(l.better(listOf("كان في المعرض"), listOf("كان يف املعرض")))
     }
     @Test fun aLabelThatSlippedIsTakenOff() {
         val c = "BT\n/Span<</ActualText <FEFF0641> >> BDC\n/F4 20 Tf\n<0133> Tj\nEMC\n/Span<</ActualText (a\\)b) >> BDC\n<148E> Tj\nEMC\nET"; val plain = "BT\n/Span BMC\n/F4 20 Tf\n<0133> Tj\nEMC\n/Span BMC\n<148E> Tj\nEMC\nET"
