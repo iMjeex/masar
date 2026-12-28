@@ -97,17 +97,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Main(all: All, m: Moment, night: Boolean) {
-        var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }; val bar = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val feel = LocalHapticFeedback.current
+        val way = rememberSaveable(saver = Way.Saver) { Way() }; val tab = way.tab; val books = way.books; val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder(); val bar = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val feel = LocalHapticFeedback.current
         val say: (String, String?, () -> Unit) -> Unit = { text, action, f -> scope.launch { bar.currentSnackbarData?.dismiss(); if (bar.showSnackbar(text, action, duration = if (action == null) SnackbarDuration.Short else SnackbarDuration.Long) == SnackbarResult.ActionPerformed) f() } }
         val wish = rememberSaveable { mutableStateOf("") }; val length = rememberSaveable(all.prefs.sessionMinutes) { mutableIntStateOf(0) }     // what he chose to learn outlives the tab
-        val page = rememberSaveable { mutableStateOf("home") }     // where he is in the money part
-        val mine = rememberSaveable { mutableStateOf("home") }     // and in his own
-        var fromToday by rememberSaveable { mutableStateOf(false) }     // a page of his own that he opened from the first one leads back there
-        var left by rememberSaveable { mutableStateOf(false) }     // and is not to be found open afterwards
-        LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) { tab = Tab.MONEY; page.value = "bills" }; if (wanted == "WEEK") { tab = Tab.ME; mine.value = "week"; fromToday = false; left = false }; wanted = null }
-        val books = rememberSaveable(saver = Nav.Saver) { Nav() }; val reading = tab == Tab.BOOKS && books.reading     // an open book has the whole screen, and says itself how the phone's bars look
-        BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
-        LaunchedEffect(arrived) { val l = arrived; if (l.isNotEmpty()) { arrived = emptyList(); tab = Tab.BOOKS; books.home(); app.bringIn(l, tell = { say(it, null) {} }) { books.home(); books.go(Screen.BookPage(it.id)) } } }
+        LaunchedEffect(wanted) { if (wanted == Tab.MONEY.name) way.go(Tab.MONEY, money = "bills"); if (wanted == "WEEK") way.go(Tab.ME, mine = "week"); if (wanted == Tab.LEARN.name) way.go(Tab.LEARN); wanted = null }
+        val reading = tab == Tab.BOOKS && books.reading     // an open book has the whole screen, and says itself how the phone's bars look
+        BackHandler(way.canGoBack) { way.back() }
+        LaunchedEffect(arrived) { val l = arrived; if (l.isNotEmpty()) { arrived = emptyList(); way.go(Tab.BOOKS); app.bringIn(l, tell = { say(it, null) {} }) { way.go(Tab.BOOKS, book = listOf(Screen.BookPage(it.id))) } } }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
         if (!reading) Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
         // a session that ended while the app was away, or on another tab
@@ -119,15 +115,16 @@ class MainActivity : ComponentActivity() {
         } } }
         val message: @Composable (Modifier) -> Unit = { m -> SnackbarHost(bar, m.padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { if (!reading) message(Modifier) },
-            bottomBar = { if (!reading) Tabs(tab) { if (it == Tab.BOOKS && tab == it) books.home(); if (it == Tab.MONEY && tab == it) page.value = "home"; if (it == Tab.ME && tab == it) mine.value = "home"; if (left || fromToday) { mine.value = "home"; left = false }; fromToday = false; tab = it } }) { p ->
+            bottomBar = { if (!reading) Tabs(tab) { way.pick(it) } }) { p ->
             AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).then(if (reading) Modifier else Modifier.imePadding()), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
-                when (it) {
-                    Tab.TODAY -> Today(all, m, app, say, { mine.value = "habits"; fromToday = true; left = false; tab = Tab.ME }, { tab = Tab.LEARN }, { p -> mine.value = p; fromToday = true; left = false; tab = Tab.ME }, { page.value = "home"; tab = Tab.MONEY }, { b -> books.home(); if (b != null) books.go(Screen.BookPage(b.id)); tab = Tab.BOOKS }) { covered = it }
+                // each part keeps how far down it was, for when he comes back to it
+                places.SaveableStateProvider(it.name) { when (it) {
+                    Tab.TODAY -> Today(all, m, app, say, { way.go(Tab.ME, mine = "habits") }, { way.go(Tab.LEARN) }, { p -> way.go(Tab.ME, mine = p) }, { way.go(Tab.MONEY) }, { b -> way.go(Tab.BOOKS, book = listOf(if (b != null) Screen.BookPage(b.id) else Screen.Shelves)) }) { covered = it }
                     Tab.BOOKS -> BooksTab(all, m, app, books, say)
                     Tab.LEARN -> LearnScreen(all, m, app, wish, length, say)
-                    Tab.MONEY -> MoneyScreen(all, m, app, page, say)
-                    Tab.ME -> MeScreen(all, m, app, mine, say) { if (fromToday) { fromToday = false; left = true; tab = Tab.TODAY } else mine.value = "home" }
-                }
+                    Tab.MONEY -> MoneyScreen(all, m, app, way.money, say)
+                    Tab.ME -> MeScreen(all, m, app, way.mine, say)
+                } }
             }
         }
         // over a book it stands under the bar on top: the reader's buttons and the finger that turns pages are below

@@ -74,7 +74,7 @@ fun BillsPage(b: Money, mo: Month, app: App, back: () -> Unit, open: (MoneySheet
                 }
             } }
         }
-        item { Column { if (all.any { !it.paid && it.kind != Due.GOAL }) Unheard("الإشعارات مقفلة، فما راح يوصلك تذكير الفواتير. اضغط وافتحها."); Note("اللي ما دفعته محجوز من راتبك عشان ما تصرفه بالغلط. والفواتير الشهرية تنزل لك مع كل راتب.", Icons.Info, 7) } }
+        item { Column { if (all.any { !it.paid && it.kind != Due.GOAL }) Unheard(); Note("اللي ما دفعته محجوز من راتبك عشان ما تصرفه بالغلط. والفواتير الشهرية تنزل لك مع كل راتب.", Icons.Info, 7) } }
     }
 }
 

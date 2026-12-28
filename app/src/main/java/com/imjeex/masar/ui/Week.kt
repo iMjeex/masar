@@ -222,7 +222,7 @@ fun EventSheet(e: Event?, day0: Long, today: Long, l: Life, app: App, say: Say, 
     val rest = leads.drop(1).joinToString("") { "، ثم " + when (it) { 20 -> "20 دقيقة"; 10 -> "10"; else -> "دقيقة" } }
     if (again) Text(when (every) { Event.DAY -> if (day > today) "كل يوم، من ${dayName(day, today)}." else "كل يوم."; Event.MONTH -> shape.anchor.let { n -> "كل شهر يوم $n." + if (n > 28) " وفي الشهر الأقصر يجي آخر يوم منه." else "" }; else -> "كل ${(0..6L).map { weekOf(day0) + it }.filter { shape.days and bitOf(it) != 0 }.joinToString(" و") { Days.weekday(it).removePrefix("ال") }}." }, Modifier.testTag("event_when"), style = t.bodySmall, color = c.onSurfaceVariant)
     if (minute >= 0) Text(if (late) "هالوقت راح، وما فيه تذكير له." else when (leads.firstOrNull()) { null -> if (quiet.has(start - 60_000L)) "هذا وقت هدوئك، فما يرن. يجيك إشعار باسمه لما يخلص." else "باقي عليه أقل من دقيقة."; 30 -> "أذكّرك قبله بنص ساعة$rest."; 20 -> "أذكّرك قبله بـ20 دقيقة$rest."; 10 -> "أذكّرك قبله بـ10 دقايق$rest."; else -> "أذكّرك قبله بدقيقة." }, Modifier.testTag("event_says"), style = t.bodySmall, color = if (late) c.error else c.onSurfaceVariant)
-    if (minute >= 0 && l.events.any { it.minute >= 0 }) Unheard("الإشعارات مقفلة، فما راح يوصلك التذكير. اضغط وافتحها.")
+    if (minute >= 0 && l.events.any { it.minute >= 0 }) Unheard()
     if (late && day == today) Chip("خلّه بكرة", false, Modifier.testTag("event_tomorrow")) { picked = today + 1 }
     if (minute >= 0) {
         val ctx = LocalContext.current; val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (r.resultCode == Activity.RESULT_OK) { sound = pickedTone(r.data); draft?.touched = true } }

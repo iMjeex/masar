@@ -76,12 +76,11 @@ fun missed(l: Life, now: Long, q: Quiet, later: List<Later> = emptyList(), since
 private fun unheard(l: Life, now: Long, q: Quiet, later: List<Later>, since: Long) = times(l, now).filter { x -> x.at > since && !x.e.loud && q.has(x.at - 60_000L) && later.none { it.told && it.event == x.e.id && it.start == x.at } }.sortedBy { it.at }
 
 private fun App.eventWait(at: Long) = PendingIntent.getBroadcast(this, 5, Intent(this, EventReceiver::class.java).putExtra("at", at), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-private fun App.wakeAt(ms: Long, what: PendingIntent) { val am = getSystemService(AlarmManager::class.java); try { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, what) } catch (e: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, what) } }
 /** Sets the next reminder, or the end of the quiet hours when there is something to tell then, or none. */
 suspend fun App.ringEvents(now: Long = Clock.now()) {
     val l = lifeNow(); val p = prefsNow(); val q = p.hush
     val next = listOfNotNull(reminders(l, now, q, p.later).firstOrNull()?.first, missed(l, now, q, p.later, p.since).keys.filter { it > now }.minOrNull()).minOrNull()
-    if (next == null) getSystemService(AlarmManager::class.java).cancel(eventWait(0)) else wakeAt(next, eventWait(next))
+    if (next == null) getSystemService(AlarmManager::class.java).cancel(eventWait(0)) else wakeUp(next, eventWait(next))
 }
 /** Says what was due from [at] until [now], for the phone may wake late. Each appointment has one notice, and the next one takes its place. */
 suspend fun App.sayEvents(at: Long, now: Long = Clock.now()) {
@@ -140,6 +139,7 @@ fun App.answer(what: String, id: Long, start: Long) = write {
 class EventReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val wait = goAsync(); val app = ctx.app; val what = intent.action
+        if (what == Heard.TRY) { Heard.tried(app); return wait.finish() }
         val told = if (what != null) app.answer(what, intent.getLongExtra("event", 0), intent.getLongExtra("start", 0)) else app.write { val now = Clock.now(); try { sayEvents(intent.getLongExtra("at", 0), now) } finally { ringEvents(now) } }
         app.scope.launch { try { told.join() } finally { wait.finish() } }
     }

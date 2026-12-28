@@ -42,7 +42,8 @@ import kotlinx.coroutines.withContext
 fun riyals(n: Long): String = n.toString().reversed().chunked(3).joinToString(",").reversed() + " ريال"
 
 @Composable
-fun MeScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say, home: () -> Unit = { page.value = "home" }) {
+fun MeScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say) {
+    val home = { page.value = "home" }     // the step back, to where he came from
     BackHandler(page.value != "home") { home() }; val scroll = rememberScrollState()
     when (page.value) {
         "week" -> WeekPage(all, m, app, home, say)
@@ -81,7 +82,7 @@ private fun Door(title: String, sub: String, art: Int, tag: String, modifier: Mo
 @Composable
 private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say, go: (String) -> Unit) {
     val p = all.prefs; var open by rememberSaveable { mutableStateOf("") }; var found by remember { mutableStateOf<BackupData?>(null) }; val scope = rememberCoroutineScope(); val ctx = LocalContext.current
-    fun set(f: (Prefs) -> Prefs) { app.write { prefs(f) } }
+    fun set(f: (Prefs) -> Prefs) { app.write { prefs(f) } }; val heard = rememberHeard()
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch { val ok = withContext(Dispatchers.IO) { runCatching { val text = app.backup(); ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess }; say(if (ok) "انحفظت النسخة" else "ما قدرت أحفظ الملف. جرّب مكان ثاني", null) {} }
     }
@@ -129,6 +130,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             SettingRow(Icons.Clock, "شكل الساعة", null, if (p.h24) "24 ساعة" else "12 ساعة", Modifier.testTag("set_clock")) { open = "clock" }
             SettingRow(Icons.Flame, "مدة جلسة التعلّم", null, length(p.sessionMinutes), Modifier.testTag("set_learn")) { open = "learn" }
             SettingRow(Icons.Moon, "ساعات الهدوء", "ما يرن فيها إلا اللي تختاره", if (p.quiet) "${Days.clock(p.quietFrom)} إلى ${Days.clock(p.quietTo)}" else "مقفلة", Modifier.testTag("set_quiet")) { open = "quiet" }
+            SettingRow(Icons.Bell, "التنبيه والتطبيق مغلق", null, if (heard == null) "" else if (heard.first && heard.second) "مضبوط" else "يحتاج منك خطوة", Modifier.testTag("set_alerts")) { open = "alerts" }
             SettingRow(Icons.House, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
         }
@@ -156,9 +158,10 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("مقفلة", !p.quiet, Modifier.testTag("quiet_off")) { put { it.copy(quiet = false) } }; Chip("شغالة", p.quiet, Modifier.testTag("quiet_on")) { put { it.copy(quiet = true) } } }
             if (p.quiet) Card(Modifier.fillMaxWidth()) { TimeRow("من", null, p.quietFrom, "quiet_from", Icons.Moon) { v -> put { it.copy(quietFrom = v) } }; TimeRow("إلى", null, p.quietTo, "quiet_to", Icons.Sunrise) { v -> put { it.copy(quietTo = v) } } }
             if (p.quiet && p.quietFrom == p.quietTo) Text("البداية والنهاية نفس الوقت، فما فيه هدوء.", style = t.bodyMedium, color = c.error)
-            if (p.quiet && all.life.events.any { it.minute >= 0 }) Unheard("الإشعارات مقفلة، فما راح يوصلك التذكير. اضغط وافتحها.")
+            if (p.quiet && all.life.events.any { it.minute >= 0 }) Unheard()
             Text("مواعيدك ما ترن في هالوقت، ولما يخلص يجيك إشعار واحد باللي مرّ فيه. والموعد المهم تقدر تخليه يرن حتى في الهدوء، من صفحته. نهاية جلسة التعلّم ترن دايم، لأنك أنت اللي بديتها.", style = t.bodyMedium, color = c.onSurfaceVariant)
         }
+        "alerts" -> AlertsSheet(close)
         "look" -> Sheet(close, "look_sheet", "الألوان") { looks.forEachIndexed { i, l -> Chip(l, p.look == i, Modifier.fillMaxWidth().testTag("look_$i"), listOf(Icons.Sunrise, Icons.Sun, Icons.Moon)[i]) { set { it.copy(look = i) } } } }
     }
     found?.let { b -> Ask("استرجاع النسخة", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}، ${b.courses.count { it.goneDay == 0L }.let { if (it == 0) "بدون كورسات" else if (it == 1) "كورس واحد" else if (it == 2) "كورسين" else if (it % 100 in 3..10) "$it كورسات" else "$it كورس" }}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها بيانات الميزانية، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + (if (b.life == Life() && all.life != Life()) " وما فيها أسبوعك وكتبك ويومياتك وأهدافك ونومك، فبتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }

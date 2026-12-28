@@ -169,6 +169,18 @@ class BookScreensTest {
         open(); runBlocking { app.library.dao.setPlace(1, now, 39, 0, "كلمة"); app.library.setNail(1, null) }; until("near its end") { it.library.book(1)!!.page == 40 }; tap("read_now"); see("finished"); shot("b51_last"); tap("finished"); until("done") { a -> a.library.book(1)!!.let { it.state == Book.DONE && it.doneDay == LocalDate.parse("2027-01-05").toEpochDay() } }; gone("finished"); back(); see("books"); shot("b52_done")
     }
 
+    private fun top(tag: String) = rule.onAllNodesWithTag(tag, true).onFirst().fetchSemanticsNode().positionInRoot.y
+    /** The way of his film: from the middle of Today to the book, into it, and back. Each step back is the step he came by, and Today is where he left it. */
+    @Test fun backIsTheWayHeCame() {
+        open(); tap("tab_TODAY"); see("today"); tapDown("today_book"); see("book_page"); back(); see("today"); rule.onAllNodesWithTag("today_book", true).onFirst().performScrollTo(); rule.waitForIdle(); val was = top("today_book"); assertTrue("scrolled down", rule.onAllNodesWithTag("greeting", true).fetchSemanticsNodes().isEmpty() || top("greeting") < 0)
+        tap("today_book"); see("book_page"); tapDown("read"); see("page_label"); back(); see("book_page"); back(); see("today"); gone("book_page"); assertTrue("not the shelves", rule.onAllNodesWithTag("books").fetchSemanticsNodes().isEmpty()); assertEquals("where he was", was, top("today_book"), 1f)
+        // the arrow on the page is the same step
+        tap("today_book"); see("book_page"); tap("back"); see("today"); assertEquals(was, top("today_book"), 1f)
+        // from the shelves, scrolled, the way back is to the same shelf
+        tap("tab_BOOKS"); see("books"); down("add_book"); val shelf = top("add_book"); down("shelf_none"); val at = top("shelf_none"); tap("book_كتاب كتبته بيدي"); see("book_page"); back(); see("books"); assertEquals(at, top("shelf_none"), 1f); assertTrue(shelf > 0)
+        back(); see("today"); assertEquals("and from the shelves to the day", was, top("today_book"), 1f)
+    }
+
     @Test fun marksOpenAtTheirWords() {
         open(); tap("kept_open"); rule.onAllNodesWithText("مدّ يده", substring = true).onFirst().performClick(); see("pdf_pager"); see("page_label"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 6 من 40"); back(); see("kept"); tap("quote"); see("quote_sheet"); shot("b53_quote"); close("quote_sheet"); assertEquals("a look at page 6 does not move him from page 18", 18, book(1).page)
         // from the moment he turns a page there, it is where he reads
