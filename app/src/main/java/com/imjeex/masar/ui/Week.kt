@@ -270,7 +270,7 @@ private fun LookBack(all: All, week: Long, today: Long, onOpen: () -> Unit) = Ca
     val span = week..week + 6; val r = all.life.review(week); val l = all.life
     val facts = listOfNotNull(
         all.done.count { it.day in span }.takeIf { it > 0 }?.let { "أنجزت عاداتك ${times(it)}" }, all.sessions.filter { it.day in span }.sumOf { it.seconds }.takeIf { it > 0 }?.let { "${time(it)} تعلّم" }, l.readings.filter { it.day in span }.sumOf { it.pages }.takeIf { it > 0 }?.let { "${pagesCount(it)} من كتبك" },
-        l.focus.count { it.day in span && it.done }.takeIf { it > 0 }?.let { if (it == 1) "مهمة من تركيزك" else "$it من مهام تركيزك" }, l.eventsDone.count { it.day in span }.takeIf { it > 0 }?.let { eventsCount(it) })
+        l.eventsDone.count { it.day in span }.takeIf { it > 0 }?.let { eventsCount(it) })
     CardTitle("مراجعة الأسبوع")
     if (week > today) { Text("لما يجي هالأسبوع تلقى مراجعته هنا.", style = t.bodyMedium, color = c.onSurfaceVariant); return@Card }
     Text(if (facts.isEmpty() && week + 6 < today) "ما فيه شي مسجّل بهالأسبوع." else if (facts.isEmpty()) "أول ما تنجز شي هالأسبوع يطلع لك هنا." else facts.joinToString("، "), Modifier.testTag("week_facts"), style = t.bodyMedium, color = c.onSurfaceVariant)
@@ -288,26 +288,6 @@ private fun ReviewSheet(all: All, week: Long, today: Long, app: App, say: Say, c
     if (left.isNotEmpty()) KeptAtOnce { Text("ما تم. اضغط عليه وينتقل:", style = t.titleSmall, color = c.onSurfaceVariant); FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { left.forEach { e -> val to = generateSequence(e.day + 7) { it + 7 }.first { it > today }; val on = e.id in gone; Chip("${e.title}، إلى ${Days.dayDate(to)}", on, Modifier.testTag("later_${e.title}")) { if (on) { gone.remove(e.id); app.saveEvent(e) } else { gone.add(e.id); app.saveEvent(e.copy(day = to)) } } } } }
     Field(later, { later = it.cut(300) }, "اللي يتأجل", "review_later", lines = 2); Field(next, { next = it.cut(300) }, "التالي", "review_next", lines = 2)
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("review_save"), enabled = good.isNotBlank() || later.isNotBlank() || next.isNotBlank()) { app.saveReview(Review(week, good.trim(), later.trim(), next.trim())); say("انحفظت مراجعة أسبوعك", null) {}; close() }
-}
-
-/** The day's three things, no more. */
-@Composable
-fun FocusCard(all: All, m: Moment, app: App) = Card(Modifier.fillMaxWidth().testTag("focus")) {
-    val l = all.life.focusOn(m.today); var writing by remember { mutableStateOf<Focus?>(null) }; val feel = LocalHapticFeedback.current; val left = all.life.focusOn(m.today - 1).filter { o -> !o.done && l.none { it.text == o.text } }
-    Row(verticalAlignment = Alignment.CenterVertically) { CardTitle("تركيز اليوم", Modifier.weight(1f)); Text(if (l.isEmpty()) "ثلاث مهام بس" else "${l.count { it.done }} من ${l.size}", style = t.titleSmall, color = c.tertiary) }
-    l.forEach { f -> Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(CircleShape).toggleable(f.done, role = Role.Checkbox) { if (it) feel.performHapticFeedback(HapticFeedbackType.Confirm); app.saveFocus(f.copy(done = it)) }.semantics { contentDescription = f.text }.testTag("focus_${f.text}"), Alignment.Center) { Tick(f.done) }
-        Text(f.text, Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = "عدّل") { writing = f }.padding(8.dp, 10.dp), style = t.bodyLarge, color = if (f.done) c.onSurfaceVariant else c.onSurface, textDecoration = if (f.done) TextDecoration.LineThrough else null)
-    } }
-    if (l.size < 3) {
-        left.take(3 - l.size).forEach { o -> Chip("من أمس: ${o.text}", false, Modifier.padding(top = 6.dp).testTag("carry_${o.text}"), Icons.Plus) { app.carryFocus(o.text, m.today) } }
-        AddLine(if (l.isEmpty()) "أهم شي اليوم" else "أضف مهمة", "focus_add", l.isEmpty()) { writing = Focus(Ids.next(), m.today, "") }
-    }
-    writing?.let { f -> Sheet({ writing = null }, "focus_sheet", if (f.text.isEmpty()) "مهمة لليوم" else "عدّل المهمة") {
-        var text by rememberSaveable { mutableStateOf(f.text) }; Field(text, { text = it.cut(80) }, "مثل: أخلص درس الإكسل", "focus_text")
-        MainButton("احفظ", Modifier.fillMaxWidth().testTag("focus_save"), enabled = text.isNotBlank()) { app.saveFocus(f.copy(text = text.trim())); writing = null }
-        if (f.text.isNotEmpty()) TextButton({ app.dropFocus(f); writing = null }, Modifier.fillMaxWidth().testTag("focus_remove")) { Text("احذفها", style = t.labelLarge, color = c.error) }
-    } }
 }
 
 /** What is coming today and tomorrow, by the calendar. */

@@ -52,12 +52,6 @@ class LifeTest {
     @Test fun aNightIsOneDay() {
         val l = Life(listOf(Event(1, "مكالمة", sun + 1, 0, 120), Event(2, "نادي", sun, 2, 1200)), setOf(EventDone(1, sun + 1), EventDone(2, sun))); assertEquals("two in the morning still belongs to the evening before", setOf(sun), l.activeDays(900)); assertEquals(1, All(prefs = Prefs(dayStart = 900), done = setOf(Done(1, sun)), life = l).activeDays)
     }
-    @Test fun howHeSleeps() {
-        fun s(d: Int, f: String, u: String) = Sleep(at("2027-01-0${d}T$f"), at("2027-01-0${d}T$u"))
-        val l = listOf(s(1, "08:00:00", "15:00:00"), s(2, "08:30:00", "15:30:00"), s(3, "07:30:00", "14:30:00"), s(4, "08:00:00", "15:00:00"))
-        assertNull("too few to say", nights(l)); assertEquals(Nights(420, 480, 900), nights(l + s(5, "08:00:00", "15:00:00")))
-        val over = listOf("23:30" to 1, "00:30" to 3, "23:30" to 3, "00:30" to 5, "00:00" to 6).map { (h, d) -> val a = at("2027-01-0${d}T$h:00"); Sleep(a, a + 28_800_000) }; assertTrue("around midnight", nights(over)!!.from.let { it == 0 || it == 1439 })
-    }
     private fun learn(d: Long, vararg f: String) = f.mapIndexed { i, n -> Session(d * 100 + i + n.hashCode() % 50 * 1000, d, n, 3600, true) }
     private fun course(id: Long, name: String, day: Long = sun, length: Int = 0) = Course(id, name, "study", length, day, day)
     @Test fun aWholeDayIsAllOfIt() {
@@ -159,17 +153,10 @@ class LifeTest {
             assertTrue("two go on $log", s.events.count { it.again && it.until == 0L } <= 1)
         }
     }
-    /** How steady he sleeps, around midnight too, and naps left out. */
-    @Test fun steadySleep() {
-        fun s(d: Int, h: String, minutes: Int = 420) = at("2027-01-%02dT$h:00".format(d)).let { Sleep(it, it + minutes * 60_000L) }
-        assertNull(spread(mainNights((1..4).map { s(it, "08:00") }))); assertEquals(0, spread(mainNights((1..6).map { s(it, "08:00") }))); assertEquals("a nap in the evening changes nothing", 0, spread(mainNights((1..6).map { s(it, "08:00") } + s(3, "18:00", 60)))); val late = (1..13).map { s(it, "08:00") }; assertEquals("whichever is first", spread(late + s(14, "20:00")), spread(listOf(s(1, "20:00")) + (2..14).map { s(it, "08:00") })); assertEquals("around midnight", 25, spread(mainNights(listOf(s(1, "23:30"), s(3, "00:30"), s(3, "23:30"), s(5, "00:30"), s(6, "00:00"), s(7, "00:00"), s(8, "00:00")))))
-        val odd = (1..9).map { s(it, if (it == 5) "15:00" else "08:00") }; assertTrue(spread(odd)!! > 90 && oddOne(odd)); assertFalse(oddOne((1..9).map { s(it, if (it % 2 == 0) "12:00" else "08:00") })); assertFalse(oddOne((1..9).map { s(it, "08:00") }))
-        assertEquals(Nights(420, 480, 900), nights((1..6).map { s(it, "08:00") } + s(3, "18:00", 60)))
-    }
     /** The month that is over, counted. */
     @Test fun theMonthCounted() {
-        val h = Habit(1, "قراءة", "book", 0, sun - 20); val days = (0L..19L).toList(); val all = All(true, everyHabit = listOf(h), moods = days.map { Mood(sun - 20 + it, if (it % 2 == 0L) 5 else 2) }, done = days.filter { it % 2 == 0L }.map { Done(1, sun - 20 + it) }.toSet(), life = Life(sleeps = days.map { val a = at("2027-01-03T08:00:00") - (20 - it) * 86_400_000L; Sleep(a, a + 420 * 60_000L) }))
-        val m = monthOf(sun - 5); assertNull("it goes on", report(all, m, sun - 5)); val r = report(all, m, sun)!!; assertEquals(18, r.moods); assertEquals(9, r.good); assertEquals(420, r.slept); assertEquals(0, r.spread); assertEquals(9, r.habits); assertNull(report(all, monthOf(m - 1), sun))
+        val h = Habit(1, "قراءة", "book", 0, sun - 20); val days = (0L..19L).toList(); val all = All(true, everyHabit = listOf(h), moods = days.map { Mood(sun - 20 + it, if (it % 2 == 0L) 5 else 2) }, done = days.filter { it % 2 == 0L }.map { Done(1, sun - 20 + it) }.toSet())
+        val m = monthOf(sun - 5); assertNull("it goes on", report(all, m, sun - 5)); val r = report(all, m, sun)!!; assertEquals(18, r.moods); assertEquals(9, r.good); assertEquals(9, r.habits); assertNull(report(all, monthOf(m - 1), sun))
         assertEquals(listOf(0, 0, 7, 30, 66), listOf(0, 6, 7, 65, 300).map(::stationAt)); assertEquals(listOf(7, 7, 30, 66, null), listOf(0, 6, 7, 65, 300).map(::stationNext))
     }
     /** Everything a day held, and nothing of the day beside it. */

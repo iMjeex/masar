@@ -54,16 +54,21 @@ private fun DueRow(d: Due, name: String, app: App, onEdit: (() -> Unit)?) {
     }
 }
 
+/** "باقي 900 من 2,100": what a list still owes, of all it is. */
+private fun leftOf(l: List<Due>): String { val sum = l.sumOf { it.amount }; val left = l.filter { !it.paid }.sumOf { it.amount }; return if (left == 0L) "خلصتها كلها، ${money(sum)} ريال" else "باقي ${money(left)} من ${money(sum)} ريال" }
+@Composable
+private fun DuesTitle(title: String, l: List<Due>) = Column(Modifier.padding(8.dp)) { CardTitle(title); if (l.isNotEmpty()) Text(leftOf(l), Modifier.testTag("left_$title"), style = t.bodyMedium, color = c.onSurfaceVariant) }
+
 @Composable
 fun BillsPage(b: Money, mo: Month, app: App, back: () -> Unit, open: (MoneySheet) -> Unit) {
-    val all = b.duesOf(mo); val bills = all.filter { it.kind == Due.BILL }; val owed = all.filter { it.kind != Due.GOAL }; val left = owed.filter { !it.paid }.sumOf { it.amount }
-    Page("bills", "الفواتير", if (owed.isEmpty()) "إيجار، جوال، كهرب، أقساط" else if (left == 0L) "دفعتها كلها هالشهر" else "باقي ${money(left)} ريال", back) {
-        item { Card(Modifier.fillMaxWidth(), pad = 8) { bills.forEach { d -> DueRow(d, b.shown(d), app) { open(MoneySheet.Bill(d)) } }; QuietButton("أضف فاتورة", Modifier.fillMaxWidth().padding(8.dp).testTag("add_bill"), Icons.Plus) { open(MoneySheet.Bill(null)) } } }
+    val all = b.duesOf(mo); val bills = all.filter { it.kind == Due.BILL }
+    Page("bills", "التزاماتك", if (all.isEmpty()) "إيجار، جوال، كهرب، أقساط" else leftOf(all), back) {
+        item { Card(Modifier.fillMaxWidth().testTag("list_0"), pad = 8) { DuesTitle("الفواتير", bills); bills.forEach { d -> DueRow(d, b.shown(d), app) { open(MoneySheet.Bill(d)) } }; QuietButton("أضف فاتورة", Modifier.fillMaxWidth().padding(8.dp).testTag("add_bill"), Icons.Plus) { open(MoneySheet.Bill(null)) } } }
         b.waiting(mo).takeIf { it.isNotEmpty() }?.let { l -> item { Card(Modifier.fillMaxWidth(), pad = 8) { CardTitle("تبدأ من راتبك الجاي", Modifier.padding(8.dp)); l.forEach { d -> Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = "عدّل") { open(MoneySheet.Bill(d)) }.padding(horizontal = 8.dp).testTag("wait_${d.name}"), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Text(d.name, Modifier.weight(1f), style = t.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(money(d.amount), style = t.titleMedium, color = c.onSurfaceVariant); Icon(Icons.Pencil, null, Modifier.size(16.dp), tint = c.outline) } } } } }
         // debts, then savings, each by itself; ticked here as the bills are
         listOf(Due.DEBT to "الديون", Due.GOAL to "الادخار").forEach { (kind, title) ->
             val rows = b.plansOf(kind).map { p -> p to all.filter { it.kind == kind && it.plan == p.id && (it.monthly || it.late) } }.filter { (p, l) -> l.isNotEmpty() || p.monthly > 0 && p.target > b.reached(p) }
-            if (rows.isNotEmpty()) item { Card(Modifier.fillMaxWidth().testTag("list_$kind"), pad = 8) { CardTitle(title, Modifier.padding(8.dp))
+            if (rows.isNotEmpty()) item { Card(Modifier.fillMaxWidth().testTag("list_$kind"), pad = 8) { DuesTitle(title, all.filter { it.kind == kind })
                 rows.forEach { (p, l) ->
                     l.sortedByDescending { it.late }.forEach { DueRow(it, b.shown(it), app, null) }
                     // nothing of it is held this month: it is still here, with the day it begins
@@ -71,6 +76,8 @@ fun BillsPage(b: Money, mo: Month, app: App, back: () -> Unit, open: (MoneySheet
                         Column(Modifier.weight(1f)) { Text(p.name, style = t.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); Text("${if (kind == Due.GOAL) "أول ادخار" else "أول قسط"} ${Days.dayDate(mo.nextPay)}", style = t.bodySmall, color = c.onSurfaceVariant) }
                         Text(money(minOf(p.monthly, p.target - b.reached(p))), style = t.titleMedium, color = c.onSurfaceVariant); Spacer(Modifier.width(16.dp))
                     }
+                    // paid beside the month's part: it is in the sum above, so it is said here
+                    b.extras(mo, p).forEach { e -> Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 60.dp, end = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Text("زيادة على ${p.name}", Modifier.weight(1f), style = t.bodyMedium, color = c.onSurfaceVariant); Text(money(e.amount), style = t.titleSmall, color = c.onSurfaceVariant); Spacer(Modifier.width(16.dp)) } }
                 }
             } }
         }

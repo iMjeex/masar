@@ -121,7 +121,7 @@ class LifeScreensTest {
         now = ms("2027-01-05T19:20:00"); nm.setNotificationsEnabled(true); app.getSystemService(NotificationManager::class.java).cancelAll(); runBlocking { app.sayEvents(ms("2027-01-05T18:59:00")) }; assertEquals("too late is no news", 0, nm.size())
     }
     @Test fun todayWithEverything() {
-        lived(); open("2027-01-05T18:00:00"); see("today"); rule.onNodeWithTag("focus").performScrollTo(); shot("f0_today"); tapDown("focus_أرتب ملفات الجامعة"); until("done") { l -> l.focus.first { it.id == 2L }.done }; tapDown("carry_أرد على الإيميل"); until("carried") { l -> l.focusOn(day("2027-01-05")).size == 3 }
+        lived(); open("2027-01-05T18:00:00"); see("today"); see("events"); gone("focus"); assertEquals("his old tasks are still his", 3, app.all.value.life.focus.size)
         tapDown("did_موعد أسنان"); until("went") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone }; rule.onNodeWithTag("events").performScrollTo(); shot("f1_today"); tapDown("to_week"); see("week"); tap("tab_ME"); see("me"); shot("f2_me"); rule.onNodeWithTag("me").performTouchInput { swipeUp(startY = height * .8f, endY = height * .2f) }; shot("f3_me")
     }
     @Test fun diary() {
@@ -135,9 +135,9 @@ class LifeScreensTest {
         lived(); open("2027-01-05T18:00:00", "aims"); see("aims"); shot("i0_aims"); tap("aim_أحترف الإكسل"); see("aim_open"); shot("i1_open"); tapDown("step_أتعلم الجداول المحورية"); until("all steps") { l -> l.steps.all { it.done } }; tapDown("aim_done"); gone("aim_open"); until("reached") { l -> l.aims.first { it.id == 1L }.doneDay == day("2027-01-05") }; aside()
         rule.onNodeWithTag("aims").performScrollToNode(hasTestTag("add_aim")); tap("add_aim"); type("aim_title", "وظيفة تحليل بيانات"); type("step_new", "أحدّث السيرة"); tapDown("step_add"); type("step_new", "أقدّم على 5 وظائف"); shot("i2_new"); tapDown("aim_save"); gone("aim_sheet"); until("both steps") { l -> l.aims.last().title == "وظيفة تحليل بيانات" && l.stepsOf(l.aims.last()).size == 2 }
     }
+    /** Breathing, and nothing else; what he wrote of his sleep before is still there. */
     @Test fun care() {
-        lived(); open("2027-01-05T18:00:00", "care"); see("care"); shot("j0_care"); rule.onNodeWithTag("sleep_week").performScrollTo(); shot("j1_sleep"); tapDown("sleep_now"); rule.waitUntil(5000) { app.all.value.prefs.asleepAt == now }; see("woke"); shot("j2_asleep"); now += 7 * 3_600_000L; tapDown("woke"); until("slept") { l -> l.sleeps.last().minutes == 420 }; assertEquals(0L, app.all.value.prefs.asleepAt)
-        tapDown("sleep_add"); see("sleep_sheet"); shot("j3_add"); tapDown("sleep_save"); gone("sleep_sheet"); until("added") { it.sleeps.size >= 9 }
+        lived(); open("2027-01-05T18:00:00", "care"); see("care"); shot("j0_care"); listOf("sleep_week", "sleep_now", "sleep_add").forEach { gone(it) }; assertEquals(0, rule.onAllNodesWithText("نوم", substring = true).fetchSemanticsNodes().size); assertEquals(8, app.all.value.life.sleeps.size)
     }
     @Test fun hisTree() {
         lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); see("me"); tap("go_tree"); see("tree"); text("shape_name", "نبتة"); shot("k0_tree"); rule.onNodeWithTag("tree_slider").performTouchInput { click(Offset(width * .06f, centerY)) }; rule.waitForIdle(); text("shape_name", "عرعرة معمّرة"); text("tree_says", "تصير كذا بعد 237 يوم كامل"); shot("k1_end"); tapDown("tree_now"); text("shape_name", "نبتة")
@@ -304,17 +304,16 @@ class LifeScreensTest {
     @Test @Config(fontScale = 1.5f) fun bigLetters() { lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); shot("o0_me"); tap("tab_LEARN"); shot("o0_learn"); tap("tab_ME"); listOf("week", "books", "aims", "care", "tree", "medals").forEach { go(it); shot("o_$it"); leave(it) } }
     @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { lived(); open("2027-01-05T18:00:00"); tap("tab_LEARN"); shot("p0_learn"); tap("tab_ME"); listOf("week", "books", "diary", "aims", "tree", "medals").forEach { go(it); shot("p_$it"); leave(it) } }
 
-    /** Some seven weeks in which he slept from half past eight in the morning, a little earlier or later, with his mood after it. */
+    /** Some weeks of moods, good and bad. */
     private fun weeks(from: String, to: String) = runBlocking {
-        val a = day(from); val r = java.util.Random(3); (a..day(to)).forEach { d -> val i = (d - a).toInt(); val short = i % 3 == 0; val start = ms("${LocalDate.ofEpochDay(d)}T08:30:00") + (r.nextInt(90) - 45) * 60_000L
-            app.dao.sleepList().filter { Days.of(it.stop, 0) == d }.forEach { app.dao.dropSleep(it.start) }; app.dao.putSleeps(listOf(Sleep(start, start + (if (short) 330 else 460) * 60_000L))); app.dao.putMoods(listOf(Mood(d, if (short) (if (i % 9 == 0) 4 else 2) else (if (i % 8 == 0) 3 else 4 + i % 2)))) }
+        val a = day(from); (a..day(to)).forEach { d -> val i = (d - a).toInt(); app.dao.putMoods(listOf(Mood(d, if (i % 3 == 0) (if (i % 9 == 0) 4 else 2) else (if (i % 8 == 0) 3 else 4 + i % 2)))) }
     }
-    /** What came with his good days, how steady he sleeps, and the month on one sheet, once. */
+    /** The month on one sheet, once. */
     @Test fun whatHisDaysSay() {
-        lived(); weeks("2026-12-01", "2027-01-02"); open("2027-01-03T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4)); see("month_ready"); rule.onNodeWithTag("month_ready").performScrollTo(); shot("w0_ready"); tap("month_ready"); see("month_sheet"); shot("w1_month"); rule.onNodeWithTag("month_ok").performScrollTo(); shot("w1_month_down"); assertTrue(rule.onNodeWithTag("month_tip").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text][0].text.contains("7 ساعات")); tapDown("month_ok"); gone("month_sheet"); gone("month_ready"); assertEquals(day("2026-12-01"), app.all.value.prefs.summary)
-        go("diary"); shot("w2_diary"); assertTrue(rule.onAllNodesWithTag("month_open", true).fetchSemanticsNodes().isEmpty()); tapDown("month_before"); tapDown("month_open"); see("month_sheet"); tapDown("month_ok"); gone("month_sheet"); go("care"); rule.onNodeWithTag("sleep_chart").performScrollTo(); shot("w3_sleep"); see("sleep_steady")
+        lived(); weeks("2026-12-01", "2027-01-02"); open("2027-01-03T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4)); see("month_ready"); rule.onNodeWithTag("month_ready").performScrollTo(); shot("w0_ready"); tap("month_ready"); see("month_sheet"); shot("w1_month"); rule.onNodeWithTag("month_ok").performScrollTo(); shot("w1_month_down"); see("month_tip"); tapDown("month_ok"); gone("month_sheet"); gone("month_ready"); assertEquals(day("2026-12-01"), app.all.value.prefs.summary)
+        go("diary"); shot("w2_diary"); assertTrue(rule.onAllNodesWithTag("month_open", true).fetchSemanticsNodes().isEmpty()); tapDown("month_before"); tapDown("month_open"); see("month_sheet"); tapDown("month_ok"); gone("month_sheet")
     }
-    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi", fontScale = 1.3f) fun daysOnASmallPhone() { lived(); weeks("2026-12-01", "2027-01-02"); open("2027-01-03T22:00:00", "care", Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4, look = 2)); rule.onNodeWithTag("sleep_chart").performScrollTo(); shot("w4_sleep_small"); tap("tab_TODAY"); tapDown("month_ready"); shot("w5_month_small"); tapDown("month_ok"); gone("month_sheet"); go("diary"); rule.onNodeWithTag("day_record").performScrollTo(); shot("w6_record_small") }
+    @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi", fontScale = 1.3f) fun daysOnASmallPhone() { lived(); weeks("2026-12-01", "2027-01-02"); open("2027-01-03T22:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4, look = 2)); tapDown("month_ready"); shot("w5_month_small"); tapDown("month_ok"); gone("month_sheet"); go("diary"); rule.onNodeWithTag("day_record").performScrollTo(); shot("w6_record_small") }
     /** A habit is met at seven days, and the medal of it is not taken back. */
     @Test fun stationsOfAHabit() {
         open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4, medals = emptySet())); val t = day("2027-01-05"); runBlocking { app.dao.putHabits(listOf(Habit(1, "قراءة", "book", 0, t - 9), Habit(2, "مشي", "walk", 1, t - 70))); app.dao.putDone((1L..6L).map { Done(1, t - it) } + (0L..31L).map { Done(2, t - 30 - it) }) }

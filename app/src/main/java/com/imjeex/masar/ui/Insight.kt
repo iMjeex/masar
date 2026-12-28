@@ -20,45 +20,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.imjeex.masar.data.*
-import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.logic.Days
-
-private fun far(minutes: Int) = if (minutes < 60) minutes(minutes) else hours(minutes)
-private fun steady(s: Int) = if (s <= 30) "وقت نومك ثابت" else if (s <= 60) "وقت نومك قريب من الثابت" else if (s <= 90) "وقت نومك يتغيّر شوي" else "وقت نومك يتغيّر كثير"
-private fun strays(s: Int) = if (s == 0) "ثابت على وقتك المعتاد" else "يقدّم أو يأخّر حوالي ${far(s)} عن وقتك المعتاد"
-
-/** When he slept, night by night, against his usual hours: the more the bars stand in the band, the steadier he sleeps. */
-@Composable
-fun Steady(all: All) {
-    val l = mainNights(all.life.sleeps).takeLast(14); val s = spread(l) ?: return; val usual = nights(l) ?: return
-    val odd = oddOne(l); Text(if (odd) "وقت نومك ثابت، إلا مرة وحدة" else steady(s), Modifier.padding(top = 12.dp).testTag("sleep_steady"), style = t.titleMedium); Text(if (odd) "باقي أيامك قريبة من وقتك المعتاد" else strays(s), Modifier.testTag("sleep_strays"), style = t.bodyMedium, color = c.onSurfaceVariant)
-    val from = l.map { around(usual.from, Clock.minuteOfDay(it.start)) }; val long = Math.floorMod(usual.to - usual.from, 1440); val low = minOf(from.min(), 0) - 20; val high = maxOf(l.indices.maxOf { from[it] + l[it].minutes }, long) + 20; val slots = maxOf(l.size, 7)
-    val bar = moneyColor(3); val band = c.surfaceContainerHighest; val conf = androidx.compose.ui.platform.LocalConfiguration.current; val room = 64.dp * conf.fontScale.coerceIn(1f, 1.5f)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp).height(150.dp).testTag("sleep_chart")) {
-        fun at(minute: Int) = maxHeight * ((minute - low) / (high - low).toFloat())
-        Canvas(Modifier.fillMaxSize().semantics { contentDescription = "أوقات نومك في آخر ${l.size} أيام، والشريط الفاتح هو وقتك المعتاد" }) {
-            val wide = size.width - room.toPx(); val slot = wide / slots; val w = minOf(12.dp.toPx(), slot * .6f); val r = CornerRadius(4.dp.toPx())
-            drawRoundRect(band, Offset(0f, at(0).toPx()), Size(wide, (at(long) - at(0)).toPx()), r)
-            // the first at the right, as he reads
-            l.forEachIndexed { i, x -> drawRoundRect(bar, Offset(wide - slot * (i + .5f) - w / 2, at(from[i]).toPx()), Size(w, (at(from[i] + x.minutes) - at(from[i])).toPx()), r) }
-        }
-        val line = with(androidx.compose.ui.platform.LocalDensity.current) { t.labelSmall.lineHeight.toDp() }
-        Text(Days.clock(usual.from), Modifier.offset(y = at(0) - line / 2), style = t.labelSmall, color = c.onSurfaceVariant, maxLines = 1); Text(Days.clock(usual.to), Modifier.offset(y = at(long) - line / 2), style = t.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
-    }
-    // on a narrow phone with large letters every other day has its letter
-    val each = (conf.screenWidthDp.dp - 64.dp - room) / slots >= 15.dp * conf.fontScale
-    Row(Modifier.fillMaxWidth().padding(start = room, top = 2.dp, bottom = 6.dp)) { l.forEachIndexed { i, x -> Text(if (each || (l.size - i) % 2 == 1) Days.letter(Days.of(x.stop, 0)) else "", Modifier.weight(1f), style = t.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible) }; repeat(slots - l.size) { Spacer(Modifier.weight(1f)) } }
-    Text("كل عمود نومة، والخلفية وراها وقتك المعتاد. دراسة على 60 ألف شخص ربطت ثبات وقت النوم بصحة أحسن، وعدد الساعات يبقى مهم.", Modifier.padding(bottom = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant)
-}
 
 /** One thing to try, from what the month itself has shown. */
 private fun tip(r: Report): String =
-    if ((r.spread ?: 0) > 60) "ثبّت وقت نومك. حاول تنام وتصحى في نفس الوقت تقريباً، حتى أيام الإجازة."
-    else if (r.nights >= 5 && r.slept < ENOUGH_SLEEP) "زيد نومك شوي. متوسطك ${hours(r.slept)}، والمنصوح به 7 ساعات وفوق."
-    else if (r.moods < MOODS_NEEDED) "سجّل مزاجك كل يوم، ويطلع لك ملخص الشهر الجاي أوضح."
-    else if (r.nights >= 5) "نومك في ${Days.month(r.month)} كان ثابت وكافي. كمّل عليه."
-    else "سجّل نومك مع مزاجك، ويطلع لك ملخص الشهر الجاي أوضح."
-
+    if (r.moods < MOODS_NEEDED) "سجّل مزاجك كل يوم، ويطلع لك ملخص الشهر الجاي أوضح."
+    else if (r.candles == 0) "جرّب جلسة تعلّم قصيرة كم يوم بالأسبوع، وشف أثرها على شهرك الجاي."
+    else if (r.pages == 0) "اقرأ كم صفحة قبل ما تنهي يومك، ولو خمس."
+    else "تعلمت وقريت في ${Days.month(r.month)}. كمّل على نفس الشي."
 
 /** The month that is over, on one sheet. [where]: he is told where to find it again. */
 @Composable
@@ -69,7 +38,7 @@ fun MonthSheet(r: Report, all: All, where: Boolean, close: () -> Unit) = Sheet(c
         Row(Modifier.fillMaxWidth().padding(top = 10.dp)) { faces.forEachIndexed { i, f -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Image(painterResource(f), moodNames[i], Modifier.size(38.dp)); Text("${r.faces[i]}", Modifier.padding(top = 4.dp), style = t.titleSmall, color = if (r.faces[i] == 0) c.outline else c.onSurface) } } }
     }
     val lines = listOfNotNull(
-        if (r.nights > 0) Triple(Icons.Moon, "نمت ${hours(r.slept)} في المتوسط", r.spread?.let { if (it == 0) "ووقت نومك ثابت" else "ووقت نومك يقدّم أو يأخّر حوالي ${far(it)}" }) else null, if (r.habits > 0) Triple(Icons.CircleCheck, "أنجزت عاداتك ${times(r.habits)}", null) else null,
+        if (r.habits > 0) Triple(Icons.CircleCheck, "أنجزت عاداتك ${times(r.habits)}", null) else null,
         if (r.learned >= 60) Triple(Icons.Flame, "تعلمت ${time(r.learned)}", if (r.candles > 0) "وضوّيت ${candles(r.candles)}" else null) else null, if (r.pages > 0) Triple(Icons.BookOpen, "قريت ${pagesCount(r.pages)}", null) else null)
     if (lines.isNotEmpty()) Card(Modifier.fillMaxWidth()) { CardTitle("شهرك بالأرقام"); Column(Modifier.padding(top = 10.dp), Arrangement.spacedBy(14.dp)) { lines.forEach { (i, a, b) -> line(i, a, b) } } }
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.tertiaryContainer).padding(16.dp), Arrangement.spacedBy(4.dp)) { Text("شي واحد تجربه", style = t.titleMedium, color = c.onTertiaryContainer); Text(tip(r), Modifier.testTag("month_tip"), style = t.bodyLarge, color = c.onTertiaryContainer) }

@@ -149,8 +149,8 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
             }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
-            val bills = b.duesOf(mo).filter { it.kind == Due.BILL }; val goals = b.plansOf(Due.GOAL)
-            Tile("الفواتير", if (bills.isEmpty()) "إيجار، جوال، كهرب" else "دفعت ${bills.count { it.paid }} من\u00A0${bills.size}", R.drawable.money_bills, Modifier.weight(1f).testTag("go_bills")) { go("bills") }
+            val bills = b.duesOf(mo); val goals = b.plansOf(Due.GOAL)
+            Tile("التزاماتك", if (bills.isEmpty()) "إيجار، جوال، أقساط" else "دفعت ${bills.count { it.paid }} من\u00A0${bills.size}", R.drawable.money_bills, Modifier.weight(1f).testTag("go_bills")) { go("bills") }
             Tile("الادخار", if (goals.isEmpty()) "أضف هدف ادخار" else goals.maxBy { b.share(it) }.let { "${it.name} \u200E${(b.share(it) * 100).toInt()}%" }, jar(goals.maxOfOrNull { b.share(it) } ?: 0f), Modifier.weight(1f).testTag("go_goals")) { go("goals") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
@@ -213,6 +213,12 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
             Image(painterResource(R.drawable.money_pouch), null, Modifier.size(96.dp))
         }
         if (!LocalCovered.current) Bar(if (income <= 0) 0f else free.toFloat() / income, Modifier.padding(top = 12.dp))
+        // these two move with every tick on a bill; the safe one does not, for what is not paid yet is held out of it
+        if (mo.salary > 0) Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
+            val owed = b.counted(mo); val sum = owed.sumOf { it.amount }
+            Column(Modifier.weight(1f)) { Text("معك الحين", style = t.bodySmall, color = c.onSurfaceVariant); Text(secret(b.inHand(mo)), Modifier.testTag("in_hand"), style = t.titleMedium, maxLines = 1) }
+            if (sum > 0) Column(Modifier.weight(1f)) { Text("دفعت من التزاماتك", style = t.bodySmall, color = c.onSurfaceVariant); Text("${money(owed.filter { it.paid }.sumOf { it.amount })} من ${money(sum)}", Modifier.testTag("paid_of"), style = t.titleMedium, maxLines = 1) }
+        }
         if (free < 0 && income > 0) Note("التزاماتك وصرفك أكثر من دخلك بـ${secret(-free)} ريال. أجّل منها اللي تقدر عليه.", Icons.Info, 0, Modifier.padding(top = 12.dp))
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(if (how) "أخفِها" else "تفاصيل الحسبة", style = t.titleSmall, color = c.tertiary); Icon(Icons.ChevronDown, null, Modifier.size(16.dp).graphicsLayer { rotationZ = if (how) 180f else 0f }, tint = c.tertiary) }
         AnimatedVisibility(how) {
@@ -250,7 +256,7 @@ private fun QuickCard(b: Money, mo: Month, today: Long, dayStart: Int, app: App,
             Text((if (q.back) "+" else "") + money(sum(i, q)), Modifier.testTag("sum_$i"), style = t.titleMedium); Icon(Icons.Pencil, null, Modifier.size(16.dp), tint = c.outline)
         }
     }
-    read.filter { !it.back }.firstNotNullOfOrNull { b.billIn(mo, it.name) }?.let { Note("«${it.name}» محجوزة من راتبك في الفواتير. لو هذي هي، علّمها مدفوعة هناك بدل ما تنحسب مرتين.", Icons.Info, 4, Modifier.padding(top = 8.dp).testTag("quick_bill")) }
+    read.filter { !it.back }.firstNotNullOfOrNull { b.billIn(mo, it.name) }?.let { Note("«${it.name}» محجوزة من راتبك في «التزاماتك». لو هذي هي، علّمها مدفوعة هناك بدل ما تنحسب مرتين.", Icons.Info, 4, Modifier.padding(top = 8.dp).testTag("quick_bill")) }
     // the button has to come up over the keyboard as the lines are read
     val seen = remember { BringIntoViewRequester() }; val keys = WindowInsets.isImeVisible; LaunchedEffect(read.size, keys) { if (read.isNotEmpty() && keys) { delay(350); seen.bringIntoView() } }
     if (read.isNotEmpty()) Box(Modifier.bringIntoViewRequester(seen).padding(bottom = 6.dp)) {
@@ -296,15 +302,21 @@ fun Round(icon: String, color: Int, size: Int = 40, pale: Boolean = false) = Box
 /** The colour of the day's limit: green with nothing spent, amber at the half, red once it is reached, and every shade between. */
 fun heat(share: Float, green: Color, amber: Color, red: Color): Color { val s = share.coerceIn(0f, 1f); return if (s < .5f) lerp(green, amber, s * 2) else lerp(amber, red, s * 2 - 1) }
 
+/** What is left of the day, with its bar: whole and green as it begins, shorter and warmer as he spends, all red once it is gone. [tag] tells the places it stands in apart. */
+@Composable
+fun DayLeft(d: Money.Daily, tag: String) {
+    val color by animateColorAsState(heat(d.share, c.tertiary, moneyColor(4), if (dark) Color(0xFFE8614C) else c.error), label = "daily"); val covered = LocalCovered.current
+    Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(secret(d.left), Modifier.testTag("${tag}daily_left"), style = number, color = if (d.left < 0 && !covered) c.error else c.secondary, maxLines = 1)
+    if (!covered) Bar(d.open, Modifier.padding(vertical = 6.dp).testTag("${tag}daily_bar"), color)
+}
+
 @Composable
 private fun DailyCard(day: Money.Daily?, modifier: Modifier) = Card(modifier.testTag("daily"), pad = 14) {
     // before the first salary there is no limit to keep or to pass
     val d = day ?: return@Card run { Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(secret(0), Modifier.testTag("daily_left"), style = number, color = c.secondary); Text("يبدأ مع نزول الراتب", Modifier.padding(top = 6.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
+    DayLeft(d, ""); val covered = LocalCovered.current
     // in words as well as in colour
-    val step = when { d.share < .5f -> 0; d.share < .75f -> 1; d.share < 1f -> 2; else -> 3 }; val color by animateColorAsState(heat(d.share, c.tertiary, moneyColor(4), if (dark) Color(0xFFE8614C) else c.error), label = "daily")
-    Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); val covered = LocalCovered.current; Text(secret(d.left), Modifier.testTag("daily_left"), style = number, color = if (d.left < 0 && !covered) c.error else c.secondary, maxLines = 1)
-    // what is left of the day: whole and green as it begins, shorter and warmer as he spends, all red once it is gone
-    if (!covered) Bar(d.open, Modifier.padding(vertical = 6.dp).testTag("daily_bar"), color)
+    val step = when { d.share < .5f -> 0; d.share < .75f -> 1; d.share < 1f -> 2; else -> 3 }
     Text(when { covered -> "المبلغ مخفي"; d.limit <= 0 -> "ما بقي شي مفتوح للصرف"; d.spent <= 0 -> "حدك ${money(d.limit)}، وما صرفت شي"; step == 0 -> "من ${money(d.limit)}، ماشي تمام"; step == 1 -> "من ${money(d.limit)}، راح نصه"; step == 2 -> "من ${money(d.limit)}، قربت توصله"; d.share == 1f -> "وصلت حدك ${money(d.limit)}"; else -> "عدّيت ${money(d.limit)}، وبكرة نوزّع الباقي" }, style = t.bodySmall, color = c.onSurfaceVariant)
 }
 

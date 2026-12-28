@@ -99,8 +99,8 @@ fun BillSheet(d: Due?, mo: Month, m: Moment, app: App, close: () -> Unit) = Shee
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("كل شهر", monthly, Modifier.testTag("bill_monthly")) { monthly = true }; Chip("مرة وحدة", !monthly, Modifier.testTag("bill_once")) { monthly = false } }
     if (d?.paid != true && mo.salary > 0) Since(now) { now = it }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("bill_save"), enabled = name.isNotBlank() && amount(sum) > 0) { if (!saved) { saved = true; app.saveBill(d, name.trim(), amount(sum), monthly, now); ask(); close() } }
-    if (d != null && d.paid && d.monthly) Remove("وقّفها", "bill_stop", "إيقاف «${d.name}»", "ما تنزل لك الشهر الجاي، واللي دفعته هالشهر يبقى محسوب. لو سجلتها بالغلط، شيل علامة الدفع وبعدها احذفها.", "وقّفها") { app.stopBill(d); close() }
-    else if (d != null) Remove("احذف الفاتورة", "bill_remove", "حذف «${d.name}»", if (d.month < 0) "ما تنزل لك مع راتبك الجاي." else "يرجع مبلغها لـ«آمن للصرف»، وما تنزل لك الشهر الجاي.") { app.dropDue(d); close() }
+    if (d != null && d.paid && d.monthly) Remove("وقّفها من الشهر الجاي", "bill_stop", "إيقاف «${d.name}»", "ما تنزل لك الشهر الجاي، واللي دفعته هالشهر يبقى محسوب.", "وقّفها") { app.stopBill(d); close() }
+    if (d != null) Remove("احذف الفاتورة", "bill_remove", "حذف «${d.name}»", if (d.month < 0) "ما تنزل لك مع راتبك الجاي." else if (d.paid) "تنشال هي ودفعتها كأنها ما انسجلت، ويرجع ${money(d.amount)} لـ«آمن للصرف» و«معك الحين». لو دفعتها فعلاً، وقّفها بدل ما تحذفها." else "يرجع ${money(d.amount)} لـ«آمن للصرف» وحد يومك، وما تنزل لك الشهر الجاي.") { app.dropDue(d); close() }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -139,7 +139,8 @@ fun PlanSheet(b: Money, p: Plan?, kind: Int, mo: Month, m: Moment, app: App, clo
         }
         if (mine?.paid != true && mo.salary > 0 && amount(monthly) > 0) Since(since) { since = it }
         MainButton("احفظ", Modifier.fillMaxWidth().testTag("plan_save"), enabled = name.isNotBlank() && amount(target) > 0) { if (!saved) { saved = true; app.savePlan(p, kind, name.trim(), amount(target), before, amount(monthly), since); if (!goal) ask(); close() } }
-        if (p != null) Remove(if (goal) "احذف الهدف" else "احذف الدين", "plan_remove", "حذف «${p.name}»", if (b.reached(p) > p.start) "اللي ${if (goal) "وفّرته" else "سددته"} من قبل يبقى محسوب في شهوره، وينفك حجز هالشهر لو ما دفعته." else "وينفك المبلغ المحجوز له هالشهر.") { app.dropPlan(p); close() }
+        if (p != null) Remove(if (goal) "احذف الهدف" else "احذف الدين", "plan_remove", "حذف «${p.name}»", b.duesOf(mo).filter { it.kind == kind && it.plan == p.id }.let { l -> val paid = l.filter { it.paid }.sumOf { it.amount }; val held = l.sumOf { it.amount }
+            (if (held > 0) "يرجع ${money(held)} لـ«آمن للصرف» وحد يومك" + (if (paid > 0) "، وتنشال دفعات هالشهر (${money(paid)}) كأنها ما انسجلت" else "") + "." else "ما عليه شي محجوز هالشهر.") + if (b.reached(p) - p.start > paid) " واللي ${if (goal) "وفّرته" else "سددته"} بشهور فاتت يبقى محسوب فيها." else "" }) { app.dropPlan(p); close() }
     }
 }
 
