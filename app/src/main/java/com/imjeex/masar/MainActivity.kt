@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(run, m.now) { if (run != null && run.pausedLeft == null) { val wait = run.endAt - com.imjeex.masar.logic.Clock.now(); if (wait > 0) kotlinx.coroutines.delay(wait); app.finishIfDue() } }
         LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { app.candleLit.collect { x ->
             feel.performHapticFeedback(HapticFeedbackType.Confirm); kotlinx.coroutines.withTimeoutOrNull(2000) { app.all.first { it.prefs.run == null && x in it.sessions } }; val a = app.all.value; val here = Days.of(com.imjeex.masar.logic.Clock.now(), a.prefs.dayStart); val lit = a.times(here)
-            say(if (x.day < here) "ضوّيت شمعة ${x.field}، وانحسبت ليوم ${Days.weekday(x.day)}" else if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "ضوّيت شمعة ${x.field}", null) {}
+            say(if (x.day < here) "نورت شمعة بطريقك: ${x.field}، وانحسبت ليوم ${Days.weekday(x.day)}" else if (a.learning.isNotEmpty() && a.learning.all { it.name in lit }) "خلصت كل تعلّمك اليوم" else "نورت شمعة بطريقك: ${x.field}", null) {}
         } } }
         val message: @Composable (Modifier) -> Unit = { m -> SnackbarHost(bar, m.padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { if (!reading) message(Modifier) },

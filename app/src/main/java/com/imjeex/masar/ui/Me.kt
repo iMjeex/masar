@@ -10,6 +10,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -27,7 +28,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.imjeex.masar.App
+import com.imjeex.masar.Anew
 import com.imjeex.masar.R
+import com.imjeex.masar.beginAnew
+import com.imjeex.masar.keptAt
+import com.imjeex.masar.takeBack
 import com.imjeex.masar.remind
 import com.imjeex.masar.setQuiet
 import com.imjeex.masar.wipeMoney
@@ -114,7 +119,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         Group("على المدى البعيد")
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             Door("أهدافي", if (aims.isEmpty()) "علّق أول هدف" else reached(aims), R.drawable.thing_goal, "go_aims", Modifier.weight(1f)) { go("aims") }
-            Door("الميداليات", (badges(all).count { it.got } + all.courses.count { it.finished } + all.habits.count { stationAt(all.daysOf(it)) > 0 }).let { if (it == 0) "أولها قريب" else "أخذت ${medalsCount(it)}" }, R.drawable.medal, "go_medals", Modifier.weight(1f)) { go("medals") }
+            Door("الميداليات", (badges(all).count { it.got } + all.courses.count { it.finished && all.prefs.base["of:${it.id}"] == null } + all.habits.count { stationAt(all.medalDays(it)) > 0 }).let { if (it == 0) "أولها قريب" else "أخذت ${medalsCount(it)}" }, R.drawable.medal, "go_medals", Modifier.weight(1f)) { go("medals") }
         }
         Group("أرقامك للحين")
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { Fact("${all.done.size}", "مرات الإنجاز", Modifier.weight(1f)); Fact("${all.sessions.count { it.candle }}", "شموعك", Modifier.weight(1f)) }
@@ -141,6 +146,13 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             if (sure) Ask("مسح أرقام الميزانية", "تنمسح الرواتب والمصاريف والدفعات، وتبقى قوائم الفواتير والديون والادخار. الممسوح ما يرجع إلا من نسخة احتياطية. لو تبغى ترجع لها بعدين، احفظ نسخة أول.", "امسح الأرقام", { sure = false }) { app.wipeMoney(); say("تصفّرت الأرقام، وقوائمك باقية", null) {} }
         }
         Card(Modifier.fillMaxWidth()) {
+            var kept by remember(all) { mutableLongStateOf(app.keptAt()) }; var sure by remember { mutableStateOf(false) }
+            CardTitle("تصفير التقدم"); Text("اختر وش تبغاه يبدأ من جديد. عاداتك ومجالاتك ومواعيدك وكتبك وميزانيتك تبقى مثل ما هي.", style = t.bodyMedium, color = c.onSurfaceVariant)
+            QuietButton("اختر وش يتصفّر", Modifier.fillMaxWidth().padding(top = 10.dp).testTag("anew")) { open = "anew" }
+            if (kept > 0) TextButton({ sure = true }, Modifier.fillMaxWidth().testTag("take_back")) { Icon(Icons.Undo2, null, Modifier.size(18.dp), tint = c.tertiary); Spacer(Modifier.width(8.dp)); Text("تراجع عن آخر تصفير", style = t.titleSmall, color = c.tertiary) }
+            if (sure) Ask("التراجع عن التصفير", "يرجع التطبيق كله مثل ما كان ${Days.date(kept)} قبل التصفير، وكل شي سجلته بعده ينشال.", "رجّعه", { sure = false }) { scope.launch { val ok = app.takeBack(); kept = app.keptAt(); say(if (ok) "رجع كل شي مثل ما كان" else "ما قدرت أقرا النسخة المحفوظة", null) {} } }
+        }
+        Card(Modifier.fillMaxWidth()) {
             CardTitle("النسخة الاحتياطية"); Text("بياناتك على جوالك بس. احفظ نسخة في مكان ثاني عشان ما تضيع لو تغيّر الجوال. ملفات الكتب نفسها ما تدخل في النسخة، بس تظليلاتك ومكانك فيها.", style = t.bodyMedium, color = c.onSurfaceVariant)
             Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
                 QuietButton("احفظ نسخة", Modifier.weight(1f).testTag("backup"), Icons.Upload) { runCatching { save.launch("masar-${Days.stamp(Clock.now())}.json") }.onFailure { say("ما لقيت مدير ملفات في الجوال", null) {} } }
@@ -162,9 +174,25 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             Text("مواعيدك ما ترن في هالوقت، ولما يخلص يجيك إشعار واحد باللي مرّ فيه. والموعد المهم تقدر تخليه يرن حتى في الهدوء، من صفحته. نهاية جلسة التعلّم ترن دايم، لأنك أنت اللي بديتها.", style = t.bodyMedium, color = c.onSurfaceVariant)
         }
         "alerts" -> AlertsSheet(close)
+        "anew" -> AnewSheet(all, app, scope, say, close)
         "look" -> Sheet(close, "look_sheet", "الألوان") { looks.forEachIndexed { i, l -> Chip(l, p.look == i, Modifier.fillMaxWidth().testTag("look_$i"), listOf(Icons.Sunrise, Icons.Sun, Icons.Moon)[i]) { set { it.copy(look = i) } } } }
     }
     found?.let { b -> Ask("استرجاع النسخة", "فيها: ${habitsCount(b.habits.count { !it.hidden })}، ${doneCount(b.done.size)}، ${sessionsCount(b.sessions.size)}، ${spendsCount(b.money.spends.size)}، ${booksCount(b.life.books.size)}، ${b.courses.count { it.goneDay == 0L }.let { if (it == 0) "بدون كورسات" else if (it == 1) "كورس واحد" else if (it == 2) "كورسين" else if (it % 100 in 3..10) "$it كورسات" else "$it كورس" }}. بتحل محل كل اللي في التطبيق الحين." + (if (b.money.months.isEmpty() && all.money.months.isNotEmpty()) " وما فيها بيانات الميزانية، فراتبك وفواتيرك وأهدافك ومصاريفك المسجلة بتنشال." else "") + (if (b.life == Life() && all.life != Life()) " وما فيها أسبوعك وكتبك ويومياتك وأهدافك، فبتنشال." else "") + if (p.run != null) " والجلسة الشغالة ما راح تنحسب." else "", "استرجعها", { found = null }) { app.scope.launch { val ok = runCatching { app.restore(b) }.isSuccess; say(if (ok) "رجعت بياناتك" else "ما قدرت أسترجعها، وبياناتك الحالية ما تغيرت", null) {} } } }
+}
+/** Everything that can begin anew, with how much of it there is; he marks what he means, and is told it once more before it goes. */
+@Composable
+private fun AnewSheet(all: All, app: App, scope: kotlinx.coroutines.CoroutineScope, say: Say, close: () -> Unit) = Sheet(close, "anew_sheet", "تصفير التقدم") {
+    val there = Anew.entries.mapNotNull { a -> a.held(all)?.let { a to it } }; val marked = remember { mutableStateListOf<Anew>() }; var sure by remember { mutableStateOf(false) }; var going by remember { mutableStateOf(false) }
+    if (there.isEmpty()) { Text("ما فيه شي يتصفّر للحين.", Modifier.testTag("anew_none"), style = t.bodyLarge, color = c.onSurfaceVariant); return@Sheet }
+    val every = marked.size == there.size
+    Chip(if (every) "شيل التحديد" else "حدد الكل", every, Modifier.testTag("anew_all")) { marked.clear(); if (!every) marked.addAll(there.map { it.first }) }
+    Card(Modifier.fillMaxWidth(), pad = 8) { there.forEach { (a, held) -> val on = a in marked
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.small).toggleable(on, role = Role.Checkbox) { if (it) marked.add(a) else marked.remove(a) }.padding(8.dp).testTag("anew_${a.name}"), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Tick(on); Column(Modifier.weight(1f)) { Text(a.title, style = t.titleSmall); Text(held, style = t.bodySmall, color = c.onSurfaceVariant) } }
+    } }
+    MainButton(if (going) "لحظة" else "صفّر المحدد", Modifier.fillMaxWidth().testTag("anew_go"), enabled = marked.isNotEmpty() && !going) { sure = true }
+    if (sure) Ask("تصفير ${if (marked.size == 1) marked[0].title else "المحدد"}", "بيتصفّر: ${Anew.entries.filter { it in marked }.joinToString("، ") { it.title }}. والباقي ما ينلمس. قبلها ينحفظ كل شي داخل التطبيق، وتقدر تتراجع من نفس المكان.", "صفّرها", { sure = false }) {
+        going = true; scope.launch { val ok = app.beginAnew(marked.toSet()); close(); say(if (ok) "تصفّر اللي حددته" else "ما قدرت أحفظ نسخة قبل التصفير، فما لمست شي", null) {} }
+    }
 }
 val looks = listOf("مع الشمس", "فاتح", "داكن")
 

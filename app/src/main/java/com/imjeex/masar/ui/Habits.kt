@@ -36,7 +36,7 @@ fun HabitsScreen(all: All, m: Moment, app: App, back: () -> Unit, say: (String, 
             Card(Modifier.fillMaxWidth(), pad = 0) {
                 Row(Modifier.padding(start = 14.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(c.tertiaryContainer), Alignment.Center) { Icon(habitIcon(h.icon), null, Modifier.size(20.dp), tint = c.onTertiaryContainer) }
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(h.name, style = t.titleMedium); Text(all.daysOf(h).let { if (it == 0) "ابدأها اليوم" else "أنجزتها ${days(it)}" + (stationNext(it)?.let { n -> "، وباقي ${days(n - it)} على ميداليتك الجاية" } ?: "، وأخذت كل ميدالياتها") }, Modifier.testTag("days_${h.id}"), style = t.bodySmall, color = c.onSurfaceVariant) }
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) { Text(h.name, style = t.titleMedium); Text(all.daysOf(h).let { if (it == 0) "ابدأها اليوم" else "أنجزتها ${days(it)}" + (all.medalDays(h).let { m -> stationNext(m)?.let { n -> n - m } }?.let { n -> "، وباقي ${days(n)} على ميداليتك الجاية" } ?: "، وأخذت كل ميدالياتها") }, Modifier.testTag("days_${h.id}"), style = t.bodySmall, color = c.onSurfaceVariant) }
                     IconButton({ editing = h }, Modifier.testTag("edit_${h.id}")) { Icon(Icons.Pencil, "عدّل ${h.name}", Modifier.size(19.dp), tint = c.onSurfaceVariant) }
                 }
                 val on = all.isDone(h, m.today)

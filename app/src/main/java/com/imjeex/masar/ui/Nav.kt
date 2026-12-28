@@ -60,6 +60,8 @@ class Way(start: Tab = Tab.TODAY, val books: Nav = Nav()) {
     var tab by mutableStateOf(start); private set
     private var moneyPage by mutableStateOf("home"); private var myPage by mutableStateOf("home")
     private val behind = mutableStateListOf<Place>()
+    /** Where each part was left when he went to another: chosen from the bar, it is there again. */
+    private val left = mutableMapOf<Tab, Place>()
     val canGoBack get() = behind.isNotEmpty() || tab != Tab.TODAY
     init { books.out = ::back }
     private fun here() = Place(tab, moneyPage, myPage, books.stack.toList())
@@ -67,11 +69,11 @@ class Way(start: Tab = Tab.TODAY, val books: Nav = Nav()) {
     /** To another place; this one is where back leads. */
     fun go(to: Tab, money: String = "home", mine: String = "home", book: List<Screen> = listOf(Screen.Shelves)) {
         val from = here(); val next = Place(to, money, mine, book); if (from == next) return
-        behind.add(from); if (behind.size > 40) behind.removeAt(0); put(next)
+        if (to != tab) left[tab] = from; behind.add(from); if (behind.size > 40) behind.removeAt(0); put(next)
     }
-    /** A part chosen from the bar opens at its first page. Going round the parts does not make the way back longer: each is on it once. */
-    fun pick(to: Tab) { if (to != tab) { behind.removeAll { it.tab == to && it.money == "home" && it.mine == "home" && it.books.size == 1 }; go(to) } else go(to) }
-    fun back() { val p = behind.removeLastOrNull() ?: Place(Tab.TODAY); put(p) }
+    /** A part chosen from the bar opens as he left it, and at its first page when it is the one he is in. Going round the parts does not make the way back longer: each is on it once. */
+    fun pick(to: Tab) { val p = if (to != tab) left[to] ?: Place(to) else Place(to); if (to != tab) behind.removeAll { it == p }; go(to, p.money, p.mine, p.books) }
+    fun back() { left.remove(tab); val p = behind.removeLastOrNull() ?: Place(Tab.TODAY); put(p) }
     /** The page of a part, as its screen knows it: another one is a step on, and "home" is the step back. */
     private fun page(get: () -> String, on: (String) -> Unit) = object : MutableState<String> {
         override var value: String get() = get(); set(v) { if (v == get()) return; if (v == "home") back() else on(v) }
@@ -82,6 +84,6 @@ class Way(start: Tab = Tab.TODAY, val books: Nav = Nav()) {
     companion object {
         private fun write(p: Place) = "${p.tab}~${p.money}~${p.mine}~" + p.books.joinToString(",", transform = Nav::write)
         private fun read(t: String) = t.split("~").let { Place(Tab.valueOf(it[0]), it[1], it[2], it[3].split(",").map(Nav::read)) }
-        val Saver = listSaver<Way, String>(save = { w -> listOf(write(w.here())) + w.behind.map(::write) }, restore = { l -> Way().apply { put(read(l[0])); behind.addAll(l.drop(1).map(::read)) } })
+        val Saver = listSaver<Way, String>(save = { w -> listOf(write(w.here()), "${w.left.size}") + (w.left.values + w.behind).map(::write) }, restore = { l -> Way().apply { put(read(l[0])); val n = l[1].toInt(); val all = l.drop(2).map(::read); all.take(n).forEach { left[it.tab] = it }; behind.addAll(all.drop(n)) } })
     }
 }

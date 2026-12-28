@@ -139,6 +139,33 @@ class LifeScreensTest {
     @Test fun care() {
         lived(); open("2027-01-05T18:00:00", "care"); see("care"); shot("j0_care"); listOf("sleep_week", "sleep_now", "sleep_add").forEach { gone(it) }; assertEquals(0, rule.onAllNodesWithText("نوم", substring = true).fetchSemanticsNodes().size); assertEquals(8, app.all.value.life.sleeps.size)
     }
+    /** The sign follows the name while he writes it, one he picked stays, and the old cap is given to diplomas only. */
+    @Test fun theSignOfASubject() {
+        runBlocking { val t = day("2027-01-05"); app.dao.putCourses(listOf("تحليل البيانات" to "study", "رياضة" to "study", "الدبلوم" to "study", "سوالف" to "study", "إكسل" to "gym").mapIndexed { i, (n, k) -> Course(i + 1L, n, k, 0, t, t) }) }
+        open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 9)); rule.waitUntil(8000) { app.all.value.prefs.ver == 10 }; assertEquals(listOf("chart", "gym", "study", "idea", "gym"), app.all.value.courses.map { it.icon })
+        tap("tab_LEARN"); tapDown("new_field"); type("field_name", "تصوير"); see("sign_camera"); type("field_name", "تصوير وطبخ"); type("field_name", "محاسبة"); see("sign_calc"); shot("q0_sign"); tapDown("signs"); shot("q1_signs"); tapDown("pick_music"); see("sign_music"); type("field_name", "كيمياء"); see("sign_music"); tapDown("field_save"); gone("field_sheet"); until("kept") { true }; rule.waitUntil(8000) { app.all.value.courses.last().let { it.name == "كيمياء" && it.icon == "music" } }
+    }
+    /** Seven columns with the time of each day, and under them the time of each subject, with no bar that says one of them is the most there can be. */
+    @Test fun sevenDays() {
+        lived(); open("2027-01-05T18:00:00"); tap("tab_LEARN"); see("learn"); rule.onNodeWithTag("seven_days").performScrollTo(); shot("q2_seven"); rule.onNodeWithTag("seven_days").onChildren().assertCountEquals(7)
+    }
+    /** Each thing begun anew by itself: it goes, what is counted from it does not come back, the rest stays as he saw it, and all of it can be taken back. */
+    @Test fun beginAnew() {
+        lived(); val t = day("2027-01-05"); runBlocking { app.dao.putHabits(listOf(Habit(1, "قراءة", "book", 0, t - 40))); app.dao.putDone((0L..9L).map { Done(1, t - it) }); app.dao.putCourses(listOf(Course(9, "ووردبريس", "code", 5, t - 30, t - 30, doneDay = t - 2))); app.dao.putSessions((0L..29L).map { Session(9000 + it, t - it, "إنجليزي", 1500, true) }) }
+        open("2027-01-05T18:00:00"); prizes()
+        fun all() = app.all.value
+        fun medals() = earned(all()).filter { !it.startsWith("tree:") }.toSet()
+        fun wait(what: String, f: () -> Boolean) { try { rule.waitUntil(10_000) { f() } } catch (e: Throwable) { throw AssertionError("$what: ${all().prefs.base}, tree ${all().grove}, ${medals()}", e) }; rule.waitForIdle() }
+        val days = all().activeDays; val tree = all().grove.total; val had = medals(); val candles = all().sessions.count { it.candle }; assertTrue(had.toString(), "candle:25" in had && "habit:1:7" in had && "of:9" in had && tree > 5)
+        tap("tab_ME"); tapDown("anew"); see("anew_sheet"); shot("q3_anew"); rule.onNodeWithTag("anew_go").assertIsNotEnabled(); tapDown("anew_MEDALS"); tapDown("anew_go"); see("yes"); shot("q4_sure"); tap("yes"); gone("anew_sheet")
+        wait("medals gone, and only they") { medals().isEmpty() && kotlin.math.abs(all().grove.total - tree) < .001 && all().activeDays == days && all().sessions.count { it.candle } == candles && all().courses.any { it.id == 9L && it.finished } }
+        runBlocking { app.dao.putSessions(listOf(Session(9900, t, "إنجليزي", 1500, true))) }; wait("a new candle is the first again") { "candle:1" in medals() && "candle:25" !in medals() }; prizes()
+        // the candles alone: the tree and the days stay as they were
+        runBlocking { app.beginAnew(setOf(Anew.CANDLES)) }; wait("no candles") { all().sessions.isEmpty() && kotlin.math.abs(all().grove.total - tree) < .001 && all().activeDays == days && "candle:1" in medals() }
+        runBlocking { app.beginAnew(setOf(Anew.TREE, Anew.DAYS)) }; wait("a seed, and no day") { all().grove.total < .001 && all().activeDays == 0 && all().done.isEmpty() }
+        runBlocking { app.beginAnew(setOf(Anew.COURSES, Anew.PLACES, Anew.MARKS, Anew.MOODS, Anew.DIARY)) }; wait("back to learning, books at their beginning") { val l = all().life; all().learning.any { it.id == 9L } && l.books.isNotEmpty() && l.books.all { it.page == 0 && it.state == Book.WANT && it.nail == null } && l.readings.isEmpty() && l.marks.isEmpty() && l.words.isEmpty() && all().moods.isEmpty() && l.journal.isEmpty() }
+        assertEquals("what he set up is his", listOf(1, 7, 3), listOf(all().habits.size, all().life.events.size, all().life.steps.size)); tapDown("anew"); see("anew_sheet"); shot("q5_little"); scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; gone("anew_sheet"); tapDown("take_back"); see("yes"); shot("q6_back"); tap("yes"); wait("as before the last time") { all().life.books.any { it.page > 0 } && all().moods.isNotEmpty() && all().life.journal.isNotEmpty() && all().courses.any { it.finished } }; gone("take_back")
+    }
     @Test fun hisTree() {
         lived(); open("2027-01-05T18:00:00"); tap("tab_ME"); see("me"); tap("go_tree"); see("tree"); text("shape_name", "نبتة"); shot("k0_tree"); rule.onNodeWithTag("tree_slider").performTouchInput { click(Offset(width * .06f, centerY)) }; rule.waitForIdle(); text("shape_name", "عرعرة معمّرة"); text("tree_says", "تصير كذا بعد 237 يوم كامل"); shot("k1_end"); tapDown("tree_now"); text("shape_name", "نبتة")
         // a whole tree, and a seed beside it
@@ -322,7 +349,7 @@ class LifeScreensTest {
     /** Begun a minute before midnight and ended in the morning: it is the day's on which it was begun. */
     @Test fun aSessionBelongsToItsBeginning() {
         lived(); open("2027-01-05T23:59:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 4)); val d = day("2027-01-05"); see("greeting"); runBlocking { app.startSession("إنجليزي", 3 * 3600).join() }; rule.waitForIdle(); now = ms("2027-01-06T06:00:00"); runBlocking { app.finishIfDue() }; rule.waitUntil(5000) { app.all.value.sessions.any { it.field == "إنجليزي" } }; assertEquals(d, app.all.value.sessions.first { it.field == "إنجليزي" }.day)
-        rule.waitUntil(8000) { rule.onAllNodes(hasText("ضوّيت شمعة إنجليزي، وانحسبت ليوم الثلاثاء"), true).fetchSemanticsNodes().isNotEmpty() }; runBlocking { app.startSession("إنجليزي", 1800).join() }; now += 300_000; runBlocking { app.stopSession().join() }; assertEquals(d + 1, app.dao.let { runBlocking { it.sessionList() } }.maxBy { it.id }.day)
+        rule.waitUntil(8000) { rule.onAllNodes(hasText("نورت شمعة بطريقك: إنجليزي، وانحسبت ليوم الثلاثاء"), true).fetchSemanticsNodes().isNotEmpty() }; runBlocking { app.startSession("إنجليزي", 1800).join() }; now += 300_000; runBlocking { app.stopSession().join() }; assertEquals(d + 1, app.dao.let { runBlocking { it.sessionList() } }.maxBy { it.id }.day)
     }
     /** From the second stage, as it is on his phone now. */
     @Test fun theUpdateKeepsHisMoney() = update(2)

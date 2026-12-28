@@ -134,7 +134,7 @@ fun eventMs(day: Long, minute: Int): Long = LocalDate.ofEpochDay(day).atStartOfD
 data class YearSoFar(val active: Int, val books: Int, val pages: Int, val learned: Int, val lines: Int, val habits: Int)
 fun yearSoFar(all: All, today: Long): YearSoFar {
     val span = LocalDate.ofEpochDay(today).withDayOfYear(1).toEpochDay()..today; val l = all.life
-    return YearSoFar(all.everyActiveDay.count { it in span }, l.books.count { it.state == Book.DONE && it.doneDay in span }, l.readings.filter { it.day in span }.sumOf { it.pages }, all.sessions.filter { it.day in span }.sumOf { it.seconds }, l.journal.filter { it.day in span }.sumOf { it.lines }, all.done.count { it.day in span })
+    return YearSoFar((all.everyActiveDay.count { it in span } - (all.prefs.base["active"] ?: 0)).coerceAtLeast(0), l.books.count { it.state == Book.DONE && it.doneDay in span }, l.readings.filter { it.day in span }.sumOf { it.pages }, all.sessions.filter { it.day in span }.sumOf { it.seconds }, l.journal.filter { it.day in span }.sumOf { it.lines }, all.done.count { it.day in span })
 }
 
 private fun n(n: Int, one: String, two: String, few: String, many: String) = when { n == 1 -> one; n == 2 -> two; n % 100 in 3..10 -> "$n $few"; else -> "$n $many" }
