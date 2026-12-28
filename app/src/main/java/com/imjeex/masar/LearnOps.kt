@@ -24,7 +24,7 @@ suspend fun App.settle() {
     // a look into a file that failed was taken for "pictures", and nothing looked again: every such book is looked at once more
     if (prefsNow().ver == 6) { dao.bookList().filter { it.text == Book.PICTURES && library.pdf(it.id).exists() }.forEach { library.tryAgain(it.id) }; prefs { it.copy(ver = 7) } }
     // words are found by where their letters stand now: every text is taken once more, and his marks find their places again
-    if (prefsNow().ver == 7) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 8) }; takeTexts() }
+    if (prefsNow().ver == 7 || prefsNow().ver == 8) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 9) }; takeTexts() }
     openMonth()
 }
 private const val OLD_START = 15 * 60

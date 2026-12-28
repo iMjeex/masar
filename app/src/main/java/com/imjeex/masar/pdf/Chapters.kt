@@ -8,7 +8,7 @@ import io.legere.pdfiumandroid.PdfiumCore
 import java.io.File
 import kotlin.math.abs
 
-/** Where a chapter begins: book page and, in a text book, the place in that page's text. */
+/** Where a chapter begins: book page and, in a text book, the place in that page's text. An empty [title]: the file has no name for it that a reader can use, only its page. */
 data class Chapter(val title: String, val page: Int, val offset: Int = 0, val about: String = "")
 
 /** Where a book's chapters are read from in its file and its text. Nothing is made up. */
@@ -22,12 +22,17 @@ object Chapters {
                 // some books put everything under one entry named after the book
                 while (level.size == 1 && level[0].children.isNotEmpty()) level = level[0].children
                 level.mapNotNull { m ->
-                    val t = m.title.orEmpty().replace(Regex("\\s+"), " ").trim(); val p = m.pageIdx.toInt()
-                    if (p !in 0 until pages || !named(t)) null else Chapter(t, p)
-                }.sortedBy { it.page }.takeIf { l -> l.size >= 2 && l.count { PAGE_NAME.matches(it.title) } * 2 <= l.size && l.distinctBy { it.page }.size >= 2 }.orEmpty()
+                    val p = m.pageIdx.toInt(); if (p !in 0 until pages) null else Chapter(name(m.title.orEmpty()), p)
+                }.sortedBy { it.page }.takeIf { all -> val l = all.filter { it.title.isNotEmpty() }; l.size >= 2 && l.count { PAGE_NAME.matches(it.title) } * 2 <= l.size && l.distinctBy { it.page }.size >= 2 }.orEmpty()
             } finally { doc.close() }
         }
     }.getOrDefault(emptyList())
+    /** An entry's name without what a machine left in it, or nothing when that was all there was: "Chapter-11.xhtml", "</p>". */
+    fun name(t: String) = t.replace(TAG, " ").replace(Regex("\\s+"), " ").trim().let { if (named(it) && !PART.matches(it)) it else "" }
+    private val TAG = Regex("</?[a-z][^<>]*>|^/?[a-z][a-z0-9]{0,9}>|&(?:[a-z]+|#\\d+);", RegexOption.IGNORE_CASE)
+    private val PART = Regex("\\S*\\.(?:x?html?|xml|txt|jpe?g|png|svg|epub|css)(?:#\\S*)?|(?:split|index|part|text|section|chapter|page|id)?[_.-]?\\d*(?:[_-]split[_-]?\\d+)", RegexOption.IGNORE_CASE)
+    /** The title that stands alone on top of a page, for an entry without a name. */
+    fun titleOn(text: String): String = text.split('\n').map { it.trim() }.firstOrNull { it.isNotEmpty() }?.takeIf { it.length in 3..70 && it.count(Char::isLetter) >= 3 && it.last() !in ".،؛,;" && text.trim().length > it.length + 40 }.orEmpty()
     /** A name a reader can use. The file names of joined PDFs ("11111222333"), web addresses and broken letters are none. */
     fun named(t: String) = t.isNotEmpty() && !TextLayer.garbled(t) && !ADDRESS.containsMatchIn(t) && !(' ' !in t && FILE.containsMatchIn(t)) && (t.any { it.isLetter() } || t.count { it.isDigit() } in 1..3)
     private val ADDRESS = Regex("www\\.|https?:|\\.(?:pdf|docx?|indd)$", RegexOption.IGNORE_CASE)

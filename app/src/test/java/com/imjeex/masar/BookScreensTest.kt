@@ -67,12 +67,12 @@ class BookScreensTest {
         app.library.folder(id).mkdirs(); // the large one too: this machine cannot draw from a PDF
         listOf(app.library.cover(id), java.io.File(app.library.folder(id), "cover-big.png")).forEach { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; app.library.pdf(id).writeText("x")
         // nor look for chapters in one: they are found already
-        java.io.File(app.library.folder(id), "chapters.json").writeText("""{"v":2,"for":"${id == 1L}:ar","chapters":[["الفصل الأول",0],["الفصل الثاني",8],["الفصل الثالث",16],["الفصل الرابع",24],["الفصل الخامس",32]]}""")
+        java.io.File(app.library.folder(id), "chapters.json").writeText("""{"v":3,"for":"${id == 1L}:ar","chapters":[["الفصل الأول",0],["الفصل الثاني",8],["الفصل الثالث",16],["",20],["الفصل الرابع",24],["الفصل الخامس",32]]}""")
     }
     private fun open(night: Boolean = false, full: Boolean = true) {
         now = LocalDateTime.parse(if (night) "2027-01-05T22:00:00" else "2027-01-05T15:00:00").atZone(Clock.zone).toInstant().toEpochMilli(); val t = LocalDate.parse("2027-01-05").toEpochDay(); val hour = 3_600_000L; val lib = app.library
         runBlocking {
-            app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 8, medals = setOf("book:1")).rows())
+            app.dao.putSettings(Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 9, medals = setOf("book:1")).rows())
             if (full) {
                 val at = pages[17].indexOf("ومن يقرأ"); lib.dao.putShelves(listOf(Shelf(1, "تطوير الذات", 0), Shelf(2, "أدب", 1), Shelf(3, "تاريخ", 2)))
                 app.dao.putBooks(listOf(
@@ -95,7 +95,7 @@ class BookScreensTest {
         open(night); see("now_ضوء على الرف"); Thread.sleep(600); shot("b01_shelves_$n"); down("shelf_أدب"); shot("b02_shelves_$n"); rule.onNodeWithTag("books").performScrollToIndex(0)
         tap("look"); see("look_sheet"); shot("b03_look_$n"); tap("view_SPINES"); close("look_sheet"); until("spines") { it.read.look == Look.SPINES }; down("shelf_أدب"); shot("b04_spines_$n"); rule.onNodeWithTag("books").performScrollToIndex(0); tap("look"); tap("view_LIST"); close("look_sheet"); until("list") { it.read.look == Look.LIST }; down("shelf_أدب"); shot("b05_list_$n"); rule.onNodeWithTag("books").performScrollToIndex(0)
         tap("kept_open"); see("kept"); shot("b06_marks_$n"); tap("kept_WORDS"); shot("b07_words_$n"); tap("kept_NAILS"); shot("b08_nails_$n"); back(); see("books")
-        tap("now_ضوء على الرف"); see("book_page"); Thread.sleep(900); shot("b09_book_$n"); tap("edit_book"); see("edit_sheet"); shot("b10_edit_$n"); close("edit_sheet"); tapDown("chapters"); see("chapters_sheet"); see("chapter_2"); shot("b11_chapters_$n"); close("chapters_sheet")
+        tap("now_ضوء على الرف"); see("book_page"); Thread.sleep(900); shot("b09_book_$n"); tap("edit_book"); see("edit_sheet"); shot("b10_edit_$n"); close("edit_sheet"); tapDown("chapters"); see("chapters_sheet"); see("chapter_2"); see("chapter_picture_3"); shot("b11_chapters_$n"); close("chapters_sheet")
         tapDown("read"); see("pdf_pager"); see("page_label"); shot("b12_reader_$n"); rule.onNodeWithTag("page_label").assertTextContains("صفحة 18 من 40"); assertTrue("the whole screen is the book's", rule.onAllNodesWithTag("tab_BOOKS").fetchSemanticsNodes().isEmpty())
         tap("font_btn"); see("display_sheet"); shot("b13_font_$n"); tap("display_tab_COLOURS"); shot("b14_paper_$n"); tap("display_tab_PAGE"); shot("b15_page_$n"); tap("display_close"); gone("display_sheet")
         tap("tool_btn_sounds"); see("sounds_sheet"); shot("b16_sounds_$n"); close("sounds_sheet"); tap("search_btn"); see("search_sheet"); rule.onNodeWithTag("find_field").performTextInput("النافذة"); rule.waitUntil(5000) { rule.onAllNodesWithText("النتائج: 39").fetchSemanticsNodes().isNotEmpty() }; shot("b17_search_$n"); close("search_sheet")
@@ -153,7 +153,8 @@ class BookScreensTest {
     /** A touch on a sentence while the voice reads does nothing by itself; after the button it goes on from there. */
     @Test fun theVoiceGoesFromSentenceToSentence() {
         open(); tap("read_now"); see("pdf_page_17"); Thread.sleep(900); Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("say_pick"); shot("b94_listen")
-        rule.onNodeWithTag("pdf_page_17").performTouchInput { click(Offset(width * .5f, height * .3f)) }; rule.waitForIdle(); assertEquals("an accidental touch moves nothing", 0, Voice.state.value!!.start); if (rule.onAllNodesWithTag("say_pick", true).fetchSemanticsNodes().isEmpty()) rule.onNodeWithTag("pdf_page_17").performTouchInput { click(Offset(width * .5f, height * .3f)) }
+        val touch = { rule.onNodeWithTag("pdf_page_17").performTouchInput { click(Offset(width * .5f, height * .3f)) }; rule.waitForIdle(); Thread.sleep(500); rule.waitForIdle() }
+        touch(); assertEquals("an accidental touch moves nothing", 0, Voice.state.value!!.start); gone("say_pick"); touch(); see("say_pick")
         tap("say_pick"); see("pick_cancel"); rule.onNodeWithTag("pdf_page_17").performTouchInput { click(Offset(width * .5f, height * .3f)) }; gone("pick_cancel"); rule.waitUntil(5000) { (Voice.state.value?.start ?: 0) > 0 }
         Voice.stop(); rule.waitForIdle(); Thread.sleep(400)
     }
@@ -199,8 +200,8 @@ class BookScreensTest {
     @Test fun theSleepTimer() {
         open(); tap("read_now"); see("page_label"); Voice.state.value = Speaking(1, 17, 0, 40, true, "ammar"); see("listen_bar"); shot("b54_listening"); tap("listen_sleep"); see("sleep_sheet"); shot("b55_sleep"); tap("sleep_60"); gone("sleep_sheet"); assertTrue(Voice.sleep.value!!.at > 0)
         rule.waitUntil(5000) { rule.onAllNodesWithText("يوقف بعد ساعة", substring = true).fetchSemanticsNodes().isNotEmpty() }; tap("listen_sleep"); type("sleep_minutes", "٤٥"); tapDown("sleep_own"); gone("sleep_sheet"); rule.waitUntil(5000) { rule.onAllNodesWithText("45 د", substring = true).fetchSemanticsNodes().isNotEmpty() }; shot("b56_sleeping")
-        // the end of the chapter: page 18 is in the third one, the fourth begins on page 25
-        tap("listen_sleep"); tap("sleep_chapter"); gone("sleep_sheet"); assertEquals(24, Voice.sleep.value!!.page); tap("listen_sleep"); tap("sleep_off"); gone("sleep_sheet"); assertNull(Voice.sleep.value)
+        // the end of the chapter: page 18 is in the third one, the next begins on page 21
+        tap("listen_sleep"); tap("sleep_chapter"); gone("sleep_sheet"); assertEquals(20, Voice.sleep.value!!.page); tap("listen_sleep"); tap("sleep_off"); gone("sleep_sheet"); assertNull(Voice.sleep.value)
     }
 
     /** The voice begins where he reads now, not where it was heard last. */
@@ -214,11 +215,11 @@ class BookScreensTest {
     }
     /** The first minutes after the update: his books are open to be read as they were. */
     @Test fun theUpdateDoesNotCloseHisBooks() {
-        open(); val was = runBlocking { app.library.dao.pages(1) }; runBlocking { app.prefs { it.copy(ver = 5) } }; app.back(); until("updated") { it.prefs.ver == 8 }; Thread.sleep(1500); assertEquals(Book.TEXT, book(1).text); assertEquals(was, runBlocking { app.library.dao.pages(1) }); tap("read_now"); see("page_label")
+        open(); val was = runBlocking { app.library.dao.pages(1) }; runBlocking { app.prefs { it.copy(ver = 5) } }; app.back(); until("updated") { it.prefs.ver == 9 }; Thread.sleep(1500); assertEquals(Book.TEXT, book(1).text); assertEquals(was, runBlocking { app.library.dao.pages(1) }); tap("read_now"); see("page_label")
     }
     /** A look that failed once was the end of it: the book stayed "pictures" for good. It is looked at again, and a file that cannot be read is not said to have no text. */
     @Test fun aBookTakenForPicturesIsLookedAtAgain() {
-        open(); val lib = app.library; assertTrue("it has its file", lib.pdf(2).exists()); assertFalse(lib.gaveUp(2).exists()); runBlocking { app.prefs { it.copy(ver = 6) } }; app.back(); until("updated") { it.prefs.ver == 8 }
+        open(); val lib = app.library; assertTrue("it has its file", lib.pdf(2).exists()); assertFalse(lib.gaveUp(2).exists()); runBlocking { app.prefs { it.copy(ver = 6) } }; app.back(); until("updated") { it.prefs.ver == 9 }
         rule.waitUntil(8000) { book(2).text != Book.PICTURES || lib.gaveUp(2).exists() }      // there is no reader of files here: what counts is that it is looked at
     }
     /** A book he has finished says so, and nothing on its page says that he stopped in the middle. */
