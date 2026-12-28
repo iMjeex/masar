@@ -45,7 +45,7 @@ class LifeScreensTest {
     @After fun after() { if (::scene.isInitialized) scene.close(); app.end() }
     private fun ms(s: String) = LocalDateTime.parse(s).atZone(Clock.zone).toInstant().toEpochMilli()
     private fun day(s: String) = LocalDate.parse(s).toEpochDay()
-    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(250); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
+    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(250); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png"); rule.oneLine(name) }
     private fun see(tag: String) { try { rule.waitUntil(8_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_$tag"); throw AssertionError("not seen: $tag", e) } }
     private fun gone(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isEmpty() } }
     private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
@@ -152,7 +152,7 @@ class LifeScreensTest {
     /** Each thing begun anew by itself: it goes, what is counted from it does not come back, the rest stays as he saw it, and all of it can be taken back. */
     @Test fun beginAnew() {
         lived(); val t = day("2027-01-05"); runBlocking { app.dao.putHabits(listOf(Habit(1, "قراءة", "book", 0, t - 40))); app.dao.putDone((0L..9L).map { Done(1, t - it) }); app.dao.putCourses(listOf(Course(9, "ووردبريس", "code", 5, t - 30, t - 30, doneDay = t - 2))); app.dao.putSessions((0L..29L).map { Session(9000 + it, t - it, "إنجليزي", 1500, true) }) }
-        open("2027-01-05T18:00:00"); prizes()
+        open("2027-01-05T18:00:00"); rule.waitUntil(8000) { app.all.value.prefs.medals != null }
         fun all() = app.all.value
         fun medals() = earned(all()).filter { !it.startsWith("tree:") }.toSet()
         fun wait(what: String, f: () -> Boolean) { try { rule.waitUntil(10_000) { f() } } catch (e: Throwable) { throw AssertionError("$what: ${all().prefs.base}, tree ${all().grove}, ${medals()}", e) }; rule.waitForIdle() }
@@ -218,7 +218,7 @@ class LifeScreensTest {
     /** At two in the night the evening he has marked still belongs to yesterday for the old version: the new rule waits for the afternoon, and nothing is cut off. */
     @Test fun updatedInTheMiddleOfHisNight() {
         lived(); runBlocking { app.dao.wipeCourses() }; val d = day("2027-01-05"); open("2027-01-06T02:00:00", p = Prefs(true, "مجيد", 900, 900, fields = listOf("إكسل"), kinds = 2)); rule.waitUntil(8000) { app.all.value.prefs.medals != null }
-        val a = app.all.value; assertEquals(900, a.prefs.dayStart); assertEquals(d, Days.of(now, a.prefs.dayStart)); assertEquals(listOf("إكسل"), a.learning.map { it.name }); now = ms("2027-01-06T15:00:01"); runBlocking { app.back().join() }; rule.waitUntil(5000) { app.all.value.prefs.let { it.dayStart == 0 && it.ver == 9 && it.turn == 0L } }
+        val a = app.all.value; assertEquals(900, a.prefs.dayStart); assertEquals(d, Days.of(now, a.prefs.dayStart)); assertEquals(listOf("إكسل"), a.learning.map { it.name }); now = ms("2027-01-06T15:00:01"); runBlocking { app.back().join() }; rule.waitUntil(5000) { app.all.value.prefs.let { it.dayStart == 0 && it.ver == 10 && it.turn == 0L } }
         assertEquals(d + 1, Days.of(now, app.all.value.prefs.dayStart)); now = ms("2027-01-07T00:00:01"); assertEquals("and from then on at midnight", d + 2, Days.of(now, app.all.value.prefs.dayStart))
     }
     /** What the app he has now wrote on his phone (its own tables, from app/schemas) is all there after the update, in every table. */
@@ -321,6 +321,22 @@ class LifeScreensTest {
     @Test fun theSettingsOfTheVersionBefore() {
         lived(); runBlocking { app.dao.wipeCourses() }; open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 900, fields = listOf("إكسل", "محاسبة"), kinds = 2)); rule.waitUntil(8000) { app.all.value.prefs.medals != null }
         val a = app.all.value; assertEquals(0, a.prefs.dayStart); assertEquals(listOf("إكسل" to day("2027-01-05") - 9, "محاسبة" to day("2027-01-05")), a.learning.map { it.name to it.day }); assertTrue(a.prefs.fields.isEmpty()); assertEquals("nothing old is announced", earned(a).toSet(), a.prefs.medals); Thread.sleep(300); rule.waitForIdle(); assertTrue(rule.onAllNodesWithTag("prize").fetchSemanticsNodes().isEmpty())
+    }
+    /** From every door on the first page, in the budget and in his own page, and from there back: with the phone's back and with the arrow, to the same page at the same height. */
+    @Test fun everyWayBackIsOneStep() {
+        lived(); open("2027-01-05T18:00:00"); see("today")
+        fun top(tag: String) = rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y ?: -9999f
+        fun phoneBack() { scene.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
+        fun round(from: String, door: String, to: String) = listOf(false, true).forEach { arrow ->
+            see(from); rule.onAllNodesWithTag(door, true).onFirst().performScrollTo(); rule.waitForIdle(); val was = top(door); tap(door); see(to)
+            val arrows = rule.onAllNodesWithTag("money_back", true); if (arrow && arrows.fetchSemanticsNodes().isNotEmpty()) { arrows.onFirst().performClick(); rule.waitForIdle() } else phoneBack()
+            see(from); gone(to); assertEquals("$from, $door, ${if (arrow) "arrow" else "phone"}", was, top(door), 1f)
+        }
+        listOf("to_habits" to "habits", "today_safe" to "money", "today_book" to "book_page", "learn_go" to "learn", "to_week" to "week", "today_tree" to "tree").forEach { (d, t) -> round("today", d, t) }
+        tap("tab_ME"); listOf("go_tree", "go_diary", "go_habits", "go_week", "go_care", "go_aims", "go_medals").forEach { round("me", it, it.removePrefix("go_")) }; round("me", "set_view", "view")
+        tap("tab_MONEY"); listOf("go_bills", "go_goals", "go_debts", "go_incomes", "go_spends").forEach { round("money", it, it.removePrefix("go_")) }
+        // the parts one after another, then all the way back in the same order
+        tap("tab_LEARN"); see("learn"); phoneBack(); see("money"); phoneBack(); see("me"); phoneBack(); see("today")
     }
     @Test fun views() {
         lived(); open("2027-01-05T12:00:00"); tap("tab_ME"); tapDown("set_view"); see("view"); shot("l0_views"); rule.onNodeWithTag("view").performScrollToNode(hasTestTag("view_5"))

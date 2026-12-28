@@ -238,8 +238,8 @@ private fun LookSheet(p: ReadPrefs, app: App, close: () -> Unit) = Sheet(close, 
     Text("شكل الرفوف", style = t.titleSmall, color = c.onSurfaceVariant); Segments(listOf(Look.COVERS to "أغلفة", Look.SPINES to "كعوب", Look.LIST to "قائمة"), p.look, "view", Modifier.fillMaxWidth()) { v -> set { it.copy(look = v) } }
     Text("الترتيب", style = t.titleSmall, color = c.onSurfaceVariant); Segments(listOf(Order.READ to "آخر قراءة", Order.ADDED to "الأجدد", Order.NAME to "الاسم", Order.PROGRESS to "التقدّم"), p.order, "order", Modifier.fillMaxWidth()) { v -> set { it.copy(order = v) } }
     Text("لغة الكتب", style = t.titleSmall, color = c.onSurfaceVariant); Segments(listOf("" to "الكل", "ar" to "عربية", "en" to "إنجليزية"), p.lang, "lang", Modifier.fillMaxWidth()) { v -> set { it.copy(lang = v) } }
-    var credits by remember { mutableStateOf(false) }; ActionRow(Icons.Info, "حقوق الأصوات والخطوط", Modifier.testTag("credits")) { credits = true }
-    if (credits) Sheet({ credits = false }, "credits_sheet", "حقوق الأصوات والخطوط") { CREDITS.forEach { (name, by) -> Column { Text(name, style = t.titleSmall); Text(by, style = t.bodySmall, color = c.onSurfaceVariant) } } }
+    var credits by remember { mutableStateOf(false) }; ActionRow(Icons.Info, "حقوق المواد المستخدمة", Modifier.testTag("credits")) { credits = true }
+    if (credits) Sheet({ credits = false }, "credits_sheet", "حقوق المواد المستخدمة") { CREDITS.forEach { (name, by) -> Column { Text(name, style = t.titleSmall); Text(by, style = t.bodySmall, color = c.onSurfaceVariant) } } }
 }
 
 private val CREDITS = listOf(
@@ -248,5 +248,7 @@ private val CREDITS = listOf(
     "العصافير (kvgarlic) والريح (felix.blume)" to "رخصة (CC0)، عن طريق مشروع (Blanket)",
     "نار الحطب (ezwa) والليل (Lisa Redfern)" to "ملك عام، عن طريق مشروع (Blanket)",
     "الخطوط: أميري، شهرزاد، وزير، مركزي، (Literata)" to "رخصة (SIL Open Font License 1.1)",
+    "قائمة الكلمات اللي تصحّح قراءة الكتب: (wordfreq) من (Robyn Speer)" to "رخصة (CC BY-SA 4.0): كلمات مختارة منها ومحوّلة لصيغة أصغر، وتبقى بنفس الرخصة. creativecommons.org/licenses/by-sa/4.0",
+    "الأيقونات (Lucide)" to "رخصة (ISC)",
     "قارئ ملفات الكتب (PdfiumAndroid)" to "رخصة (Apache-2.0 / BSD)",
 )

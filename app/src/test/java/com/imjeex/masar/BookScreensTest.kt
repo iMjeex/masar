@@ -43,7 +43,7 @@ class BookScreensTest {
     private var now = 0L
     @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app); val paper = PaperBook(pages); com.imjeex.masar.pdf.Opening.pages = { paper }; com.imjeex.masar.pdf.Opening.words = { _, _ -> paper } }
     @After fun after() { Voice.stop(); if (::scene.isInitialized) scene.close(); app.end() }
-    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
+    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png"); rule.oneLine(name) }
     private fun see(tag: String) { try { rule.waitUntil(12_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_$tag"); throw AssertionError("not seen: $tag", e) } }
     private fun gone(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isEmpty() } }
     private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
@@ -227,11 +227,11 @@ class BookScreensTest {
     }
     /** The first minutes after the update: his books are open to be read as they were. */
     @Test fun theUpdateDoesNotCloseHisBooks() {
-        open(); val was = runBlocking { app.library.dao.pages(1) }; runBlocking { app.prefs { it.copy(ver = 5) } }; app.back(); until("updated") { it.prefs.ver == 9 }; Thread.sleep(1500); assertEquals(Book.TEXT, book(1).text); assertEquals(was, runBlocking { app.library.dao.pages(1) }); tap("read_now"); see("page_label")
+        open(); val was = runBlocking { app.library.dao.pages(1) }; runBlocking { app.prefs { it.copy(ver = 5) } }; app.back(); until("updated") { it.prefs.ver == 10 }; Thread.sleep(1500); assertEquals(Book.TEXT, book(1).text); assertEquals(was, runBlocking { app.library.dao.pages(1) }); tap("read_now"); see("page_label")
     }
     /** A look that failed once was the end of it: the book stayed "pictures" for good. It is looked at again, and a file that cannot be read is not said to have no text. */
     @Test fun aBookTakenForPicturesIsLookedAtAgain() {
-        open(); val lib = app.library; assertTrue("it has its file", lib.pdf(2).exists()); assertFalse(lib.gaveUp(2).exists()); runBlocking { app.prefs { it.copy(ver = 6) } }; app.back(); until("updated") { it.prefs.ver == 9 }
+        open(); val lib = app.library; assertTrue("it has its file", lib.pdf(2).exists()); assertFalse(lib.gaveUp(2).exists()); runBlocking { app.prefs { it.copy(ver = 6) } }; app.back(); until("updated") { it.prefs.ver == 10 }
         rule.waitUntil(8000) { book(2).text != Book.PICTURES || lib.gaveUp(2).exists() }      // there is no reader of files here: what counts is that it is looked at
     }
     /** A book he has finished says so, and nothing on its page says that he stopped in the middle. */

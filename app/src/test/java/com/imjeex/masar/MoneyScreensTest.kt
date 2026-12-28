@@ -49,7 +49,7 @@ class MoneyScreensTest {
     private fun tapDown(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performClick(); rule.waitForIdle() }
     private fun find(list: String, tag: String) { see(list); rule.onNodeWithTag(list).performScrollToNode(hasTestTag(tag)); rule.waitForIdle() }
     private fun type(tag: String, s: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performTextReplacement(s); rule.waitForIdle() }
-    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(250); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png") }
+    private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(250); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png"); rule.oneLine(name) }
     private fun until(what: String, f: (Money) -> Boolean) { try { rule.waitUntil(10_000) { f(app.all.value.money) } } catch (e: Throwable) { throw AssertionError("$what: ${app.all.value.money}", e) }; rule.waitForIdle() }
     private fun down(tag: String, by: Float) { rule.onNodeWithTag(tag).performTouchInput { swipeUp(startY = height * .8f, endY = height * (.8f - by)) }; rule.waitForIdle() }
     private fun text(tag: String, s: String) = rule.onAllNodesWithTag(tag, true).onFirst().assertTextEquals(s)
@@ -97,7 +97,7 @@ class MoneyScreensTest {
         fun told(what: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(what, substring = true), true).fetchSemanticsNodes().size
         val b = app.all.value.money; val mo = b.month!!; val hidden = listOf(b.free(mo), b.carried(mo), b.earned(mo), b.income(mo), mo.salary).filter { it > 0 }.map { com.imjeex.masar.data.money(it) }.toSet(); fun covered(where: String) = hidden.forEach { assertEquals("$it on $where", 0, told(it)) }
         covered("the budget"); assertEquals(0, told("الباقي")); rule.onNodeWithTag("where").performScrollTo(); shot("e1_where"); tapDown("go_incomes"); see("incomes"); covered("the incomes"); shot("e2_incomes"); tap("money_back"); tapDown("go_months"); see("months"); covered("the months"); shot("e3_months"); tap("money_back"); tapDown("salary"); see("yes"); covered("the question"); shot("e4_sure"); scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing }).dismiss() }; rule.waitForIdle()
-        tap("tab_TODAY"); see("today_free"); text("today_free", com.imjeex.masar.ui.COVERED); assertTrue(runBlocking { app.prefsNow().hide }); tap("tab_MONEY"); tap("eye"); rule.waitUntil(5000) { !app.all.value.prefs.hide }; rule.waitForIdle(); text("salary_sum", "7,500")
+        tap("tab_TODAY"); see("today_free"); text("today_free", com.imjeex.masar.ui.COVERED); assertTrue(runBlocking { app.prefsNow().hide }); tap("tab_MONEY"); tapDown("eye"); rule.waitUntil(5000) { !app.all.value.prefs.hide }; rule.waitForIdle(); text("salary_sum", "7,500")
     }
     /** Recorded twice, or long before the open month's day: the next payday is still counted from today. */
     @Test fun aSecondPressDoesNotJumpAMonth() {
@@ -130,7 +130,7 @@ class MoneyScreensTest {
         // ticked by mistake, then the tick taken away
         tapDown("go_bills"); see("bills"); text("left_الفواتير", "باقي 569 من 2,369 ريال"); shot("x1_dues"); tapDown("pay_فاتورة زين"); until("paid") { n(it) == listOf(was[0], was[1] - 349_00, was[2] + 349_00, was[3]) }; text("left_الفواتير", "باقي 220 من 2,369 ريال"); tapDown("pay_فاتورة زين"); until("as it was") { n(it) == was }
         // ticked, then deleted: what was held and what was paid are both free again
-        tapDown("pay_فاتورة زين"); until("paid") { n(it)[2] == was[2] + 349_00 }; tapDown("bill_فاتورة زين"); see("bill_stop"); tapDown("bill_remove"); see("yes"); shot("x2_sure"); tap("yes"); until("no trace") { m -> n(m).let { it[0] == was[0] + 349_00 && it[1] == was[1] && it[2] == was[2] && it[3] > was[3] } }; tap("money_back")
+        tapDown("pay_فاتورة زين"); until("paid") { n(it)[2] == was[2] + 349_00 }; tapDown("due_فاتورة زين"); see("bill_stop"); tapDown("bill_remove"); see("yes"); shot("x2_sure"); tap("yes"); until("no trace") { m -> n(m).let { it[0] == was[0] + 349_00 && it[1] == was[1] && it[2] == was[2] && it[3] > was[3] } }; tap("money_back")
         // a debt: its month paid, then what is left of it set right, then forgotten altogether
         tapDown("go_debts"); tapDown("part_قرض السيارة"); until("its part is paid") { n(it)[2] == was[2] + 800_00 }; val debt = app.all.value.money.plans.first { it.id == 62L }
         fun mend(target: Long) = runBlocking { app.savePlan(debt, Due.DEBT, debt.name, target, debt.start, debt.monthly).join() }

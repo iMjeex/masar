@@ -313,8 +313,12 @@ private fun PdfPageView(pdf: BookPages, index: Int, crop: Boolean, filter: Color
         LaunchedEffect(zoom > 1f) { onZoomed(zoom > 1f) }
         val sharp = zoom > 1.2f
         // drawn again with more detail when it is zoomed; the small one stays until it is ready
-        val img by produceState<PageImage?>(null, index, crop, sharp) { runCatching { pdf.render(index, (w * if (sharp) 2f else 1f).toInt().coerceIn(400, 2600), crop) }.onSuccess { value = it } }
-        val page = img ?: return@BoxWithConstraints Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.onSurfaceVariant) }
+        var again by remember { mutableIntStateOf(0) }; var failed by remember(index) { mutableStateOf(false) }
+        val img by produceState<PageImage?>(null, index, crop, sharp, again) { try { value = pdf.render(index, (w * if (sharp) 2f else 1f).toInt().coerceIn(400, 2600), crop); failed = false } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed = true } }
+        val page = img ?: return@BoxWithConstraints Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (!failed) CircularProgressIndicator(color = c.onSurfaceVariant)
+            else Column(Modifier.padding(EDGE).testTag("page_failed"), Arrangement.spacedBy(GAP), Alignment.CenterHorizontally) { Text("ما قدرت أعرض هالصفحة", style = t.titleMedium, color = c.onSurface); Text("جرّب مرة ثانية، أو كمّل على الصفحة اللي بعدها.", style = t.bodyMedium, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center); MainButton("جرّب مرة ثانية", Modifier.testTag("page_again")) { failed = false; again++ } }
+        }
         val ratio = page.bitmap.width.toFloat() / page.bitmap.height
         val pw = if (w > h) w else minOf(w, h * ratio); val ph = pw / ratio; val top = (h - ph) / 2f
         fun keep(o: Offset, z: Float): Offset { val mx = ((pw * z - w) / 2f).coerceAtLeast(0f); val my = ((ph * z - h) / 2f).coerceAtLeast(0f); return Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my)) }

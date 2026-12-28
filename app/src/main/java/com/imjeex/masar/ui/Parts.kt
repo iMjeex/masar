@@ -81,7 +81,9 @@ private fun Pill(text: String, icon: ImageVector?, bg: Color, fg: Color, modifie
     Row(modifier.press(src).heightIn(min = 52.dp).clip(CircleShape).background(if (enabled) bg else c.surfaceContainerHigh).clickable(src, ripple(), enabled, role = Role.Button, onClick = onClick).padding(20.dp, 8.dp),
         Arrangement.Center, Alignment.CenterVertically) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp), tint = ink); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = t.labelLarge, color = ink, textAlign = TextAlign.Center)
+        // its words stay on one line: where they do not fit, also with the phone's letters made large, they become a little smaller
+        var fit by remember(text, LocalDensity.current.fontScale) { mutableFloatStateOf(1f) }
+        Text(text, Modifier.testTag("pill"), style = t.labelLarge.copy(fontSize = t.labelLarge.fontSize * fit), color = ink, maxLines = 1, softWrap = false, onTextLayout = { if (it.hasVisualOverflow && fit > .66f) fit -= .04f })
     }
 }
 @Composable fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
