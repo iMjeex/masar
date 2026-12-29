@@ -297,7 +297,10 @@ object PlacedText {
             val c = sb[i]; val k = BRACKETS.indexOf(c)
             if (k >= 0) {
                 val before = i == 0 || sb[i - 1] == ' ' || sb[i - 1] in "([«{"; val after = i + 1 == sb.length || !(sb[i + 1].isLetterOrDigit() || sb[i + 1] in "([«{")
-                val opens = if (before != after) before else open[k / 2] != true
+                // with a gap on either side it leans on the nearer one: what it closes may have begun on the line before
+                fun away(j: Int): Float? { val a = boxes[i] ?: return null; val b = boxes.getOrNull(j) ?: return null; return maxOf(0f, maxOf(a[0], b[0]) - minOf(a[1], b[1])) }
+                val back = if (before && after) away(i - 2) else null; val on = if (before && after) away(i + 2) else null
+                val opens = if (before != after) before else if (back != null && on != null && minOf(back, on) < maxOf(back, on) * .7f) on < back else open[k / 2] != true
                 sb[i] = BRACKETS[if (opens) k / 2 * 2 else k / 2 * 2 + 1]; open[k / 2] = opens
                 if (opens) { if (sb.getOrNull(i + 1) == ' ') drop(i + 1); if (!before) { space(i); i++ } }
                 else { if (i > 0 && sb[i - 1] == ' ') { drop(i - 1); i-- }; if (sb.getOrNull(i + 1)?.isLetterOrDigit() == true) space(i + 1) }

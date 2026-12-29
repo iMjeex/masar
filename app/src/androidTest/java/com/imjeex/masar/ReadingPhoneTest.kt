@@ -58,7 +58,7 @@ class ReadingPhoneTest {
             tap("reader_more"); tap("jump_row"); see("jump_field"); rule.onNodeWithTag("jump_field").performTextInput("7"); rest(1200); tap("jump_go"); rest(1500); until("page 7") { book(b.id).page == 7 }
             tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.isEmpty()) { ui.swipe(w * 9 / 10, y + down * 60, w / 4, y + down * 60, 40); rest(700) }; until("a highlight") { runBlocking { lib.dao.highlightList() }.isNotEmpty() }; tap("marker_done"); rest(700); shot("24_marked")
             // a long press takes a word, and the finger goes on to take more
-            ui.swipe(arrayOf(android.graphics.Point(w / 2, y + 260), android.graphics.Point(w / 2, y + 260), android.graphics.Point(w / 2, y + 260)), 150); rest(1200); see("held_bar"); shot("25_held"); tap("held_close"); rest(500)
+            rule.onNodeWithTag("pdf_page_6").performTouchInput { longClick(Offset(width * .5f, height * .5f)) }; rest(1200); see("held_bar"); shot("25_held"); tap("held_close"); rest(500)
             tap("pin_btn"); see("nail_cancel"); ui.click(w / 2, y + 260); until("the nail, on a word") { book(b.id).nail?.inText == true }
             // the same page larger, its own words laid anew, and marked there too
             runBlocking { lib.prefs { it.copy(size = 1.5f) } }; see("laid_page_6"); rest(1500); shot("26_larger"); val had = runBlocking { lib.dao.highlightList() }.size; tap("marker_btn"); see("marker_done"); for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.size == had) { ui.swipe(w * 8 / 10, y + 300 + down * 70, w / 4, y + 300 + down * 70, 40); rest(700) }; shot("26b_marked_larger"); tap("marker_done"); until("marked on the larger page") { runBlocking { lib.dao.highlightList() }.size > had }
@@ -89,7 +89,7 @@ class ReadingPhoneTest {
     /** Everything works on the book's own page: the voice, the marker, the colours and the margins, and the words are right though the file names its letters turned round. */
     @Test fun d_onThePageItself() {
         runBlocking { lib.prefs { ReadPrefs(fold = false) } }
-        val b = add(asset("turned_ar.pdf")); until("its words", 90) { book(b.id).text == Book.TEXT }; val said = runBlocking { lib.dao.pageText(b.id, 0)!! }; val truth = ins.context.assets.open("turned_ar.txt").bufferedReader().readText().split("\n\n"); assertEquals(truth.take(3), said.split("\n\n").take(3))
+        val b = add(asset("turned_ar.pdf")); until("its words", 90) { book(b.id).text == Book.TEXT }; val said = runBlocking { lib.dao.pageText(b.id, 0)!! }; val truth = ins.context.assets.open("turned_ar.txt").bufferedReader().readText().split("\n\n"); assertEquals(truth.take(3), said.split("\n\n").take(3)); said.filter { it !in '\u064B'..'\u0652' }.let { x -> assertTrue("a bracket closes what began on the line before: ${x.substringAfter("سهلة").take(16)}", "جدا!» ثم" in x) }
         page(b.id) {
             tap("read"); see("pdf_page_0"); rest(1500); shot("50_page"); tap("tool_btn_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; see("pdf_pager"); see("listen_bar"); rest(900); shot("51_listening"); tap("listen_stop"); rest(700)
             tap("marker_btn"); see("marker_done"); val w = ui.displayWidth; val y = ui.displayHeight * 2 / 5; for (down in 0..3) if (runBlocking { lib.dao.highlightList() }.none { it.bookId == b.id }) { ui.swipe(w * 9 / 10, y + down * 40, w / 4, y + down * 40, 40); rest(700) }
@@ -98,7 +98,7 @@ class ReadingPhoneTest {
             val n = runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id }; rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1500); tap("marker_btn"); see("marker_done")
             for (down in 0..5) if (runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id } == n) { ui.swipe(w * 8 / 10, y + 120 + down * 60, w / 4, y + 120 + down * 60, 40); rest(700) }
             until("marked while large") { runBlocking { lib.dao.highlightList() }.count { it.bookId == b.id } > n }; tap("marker_done"); rest(700); shot("52b_marked_large"); rule.onNodeWithTag("pdf_pager").performTouchInput { doubleClick(Offset(width / 2f, height * .4f)) }; rest(1200)
-            tap("font_btn"); see("display_sheet"); tap("paper_ليلي"); rest(900); shot("53_night"); tap("paper_ورق"); rest(500); tap("display_tab_PAGE"); tap("crop_false"); rest(1500); shot("54_whole"); tap("crop_true"); rest(900)
+            tap("font_btn"); see("display_sheet"); tap("display_tab_COLOURS"); tap("paper_ليلي"); rest(900); shot("53_night"); tap("paper_ورق"); rest(500); tap("display_tab_PAGE"); tap("crop_false"); rest(1500); shot("54_whole"); tap("crop_true"); rest(900)
             // another letter: the same page in it, and the panel stays
             tap("display_tab_FONT"); tap("font_Scheherazade"); see("laid_page_0"); see("display_sheet"); rest(1500); shot("55_letter"); tap("display_close"); rest(700); shot("56_text")
         }

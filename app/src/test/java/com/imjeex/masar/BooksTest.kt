@@ -29,6 +29,12 @@ class BooksTest {
     private suspend fun book(id: Long, vararg pages: String) { lib.dao.putBook(Book(id, "كتاب $id", "", pages.size, 0, 0, Book.WANT, hash = "h$id", text = Book.TEXT)); lib.dao.dropPages(id); lib.dao.putPages(pages.mapIndexed { i, s -> PageText(id, i, s) }) }
     private fun mark(id: Long, words: String) = text.indexOf(words).let { Highlight(id, 1, 0, it, it + words.length, words) }
 
+    /** A word that its marks have broken in pieces on the paper is one word again, and two words stay two. */
+    @Test fun aWordInPiecesIsOne() {
+        fun w(t: String, line: Int, x: Float) = com.imjeex.masar.pdf.WordAt(t, line, com.imjeex.masar.pdf.Spot(x - .05f, 0f, x, .1f), listOf(com.imjeex.masar.pdf.Spot(x - .05f, 0f, x, .1f)), true)
+        val l = com.imjeex.masar.pdf.whole(listOf(w("الأشعار،", 0, .9f), w("وقُ", 0, .8f), w("مْص", 0, .7f), w("الأوبار", 0, .6f), w("في", 1, .9f), w("ها", 1, .8f), w("شيء", 1, .7f)), "الأشعار، وقمص الأوبار في ها شيء")
+        assertEquals(listOf("الأشعار،", "وقُمْص", "الأوبار", "في", "ها", "شيء"), l.map { it.text }); assertEquals(.65f, l[1].spot.left, .001f); assertEquals(.8f, l[1].spot.right, .001f); assertEquals(2, l[1].letters.size)
+    }
     @Test fun changingAWordMovesEverythingOnThePage() = runBlocking {
         lib.dao.putHighlights(listOf(mark(1, "يقرأ في الضوء"), mark(2, "كل مساء"))); val nail = text.indexOf("الرجل"); val stop = text.indexOf("كل")
         lib.dao.setPlace(1, 5, 0, stop, "كل مساء"); lib.nailText(1, 0, nail); assertEquals(2, lib.replaceWord(1, "الضوء", "النور الخافت"))
