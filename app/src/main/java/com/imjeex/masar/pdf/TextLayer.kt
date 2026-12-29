@@ -6,6 +6,7 @@ import io.legere.pdfiumandroid.PdfiumCore
 import java.io.Closeable
 import java.io.File
 import java.text.Normalizer
+import java.util.zip.CRC32
 import kotlin.math.abs
 
 /**
@@ -15,7 +16,7 @@ import kotlin.math.abs
  * comes out with words split by raised marks, runs in the wrong order, and some two-letter glyphs
  * (يـر، لـم، يـن، لـه) written backwards. Every fix here was checked against a real Hindawi book.
  */
-class TextLayer(ctx: Context, file: File) : Closeable {
+class TextLayer(private val ctx: Context, private val file: File) : Closeable {
     private val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     private val core = PdfiumCore(ctx)
     private val doc = core.newDocument(fd)
@@ -54,35 +55,29 @@ class TextLayer(ctx: Context, file: File) : Closeable {
         }
         out
     } finally { page.close() } }
-    private fun glyphs(index: Int): List<Glyph> = doc.openPage(index).let { page -> try { val tp = page.openTextPage(); try {
-        val n = tp.textPageCountChars(); val all = if (n > 0) tp.textPageGetText(0, n) else null
-        List(minOf(n.coerceAtLeast(0), all?.length ?: 0)) { i -> val b = tp.textPageGetCharBox(i); if (b == null) Glyph(all!![i], 0f, 0f, 0f, 0f) else Glyph(all!![i], minOf(b.left, b.right), maxOf(b.left, b.right), minOf(b.top, b.bottom), maxOf(b.top, b.bottom)) }
+    /** What the odd codes of its fonts stand for: see [Decipher]. Told once for a file by its pages, and kept. */
+    val codes: Map<Char, String> by lazy {
+        val sum = CRC32(); file.inputStream().use { i -> val b = ByteArray(1 shl 16); val n = i.read(b); if (n > 0) sum.update(b, 0, n) }
+        val kept = File(ctx.cacheDir, "codes1-${file.length()}-${sum.value}")
+        fun some(most: Int) = minOf(most, count).let { n -> (0 until n).map { (it * 2 + 1) * count / (2 * n) }.distinct().mapNotNull { p -> runCatching { stored(p) }.getOrNull() } }
+        runCatching { kept.readLines().associate { it.substringBefore(' ').toInt(16).toChar() to it.substringAfter(' ') } }.getOrNull()
+            ?: (if (Decipher.needed(some(40))) Decipher.learn(some(400)) else emptyMap()).also { m -> runCatching { kept.writeText(m.entries.joinToString("\n") { "%x %s".format(it.key.code, it.value) }) } }
+    }
+    private fun glyphs(index: Int): List<Glyph> = Decipher.read(stored(index), codes).let { l -> l.mapIndexed { i, g ->
+        // a stretch that stands alone between two words is their dash
+        if (g.c == '\u0640' && l.getOrNull(i - 1)?.c?.isWhitespace() == true && l.getOrNull(i + 1)?.c?.isWhitespace() == true && g.r > g.l) Glyph('–', g.l, g.r, g.bot, g.top) else g } }
+    /** The characters of a page as the file names them, one by one: the text given all at once leaves some of them out, and every letter after that would have the place of its neighbour. */
+    private fun stored(index: Int): List<Glyph> = doc.openPage(index).let { page -> try { val tp = page.openTextPage(); try {
+        List(tp.textPageCountChars().coerceAtLeast(0)) { i -> val b = tp.textPageGetCharBox(i)
+            val c = when (val u = tp.textPageGetUnicode(i)) { '\u0000' -> '\uFFFD'; '\u0002' -> '-'; else -> u }     // no name at all; the hyphen that cuts a word at a line's end
+            if (b == null) Glyph(c, 0f, 0f, 0f, 0f) else Glyph(c, minOf(b.left, b.right), maxOf(b.left, b.right), minOf(b.top, b.bottom), maxOf(b.top, b.bottom)) }
     } finally { tp.close() } } finally { page.close() } }
 
     private fun read(index: Int, raw: Boolean): List<Line> {
-        val page = doc.openPage(index)
-        try {
-            val tp = page.openTextPage()
-            try {
-                val n = tp.textPageCountChars()
-                if (n <= 0) return emptyList()
-                val all = tp.textPageGetText(0, n) ?: return emptyList()
-                val chars = ArrayList<Ch>(n)
-                for (i in 0 until minOf(n, all.length)) {
-                    // a stretch (kashida) glyph with no letter of its own is left out (tested on two real books: keeping it
-                    // as a joiner reorders letters in stretched poetry)
-                    if (all[i] == '\uFFFE' || all[i] == '\uFFFF' || all[i] == '\uFFFD') continue
-                    val c = all[i]
-                    val b = tp.textPageGetCharBox(i)
-                    val l = b?.let { minOf(it.left, it.right) } ?: 0f
-                    val r = b?.let { maxOf(it.left, it.right) } ?: 0f
-                    val bot = b?.let { minOf(it.top, it.bottom) } ?: 0f
-                    val top = b?.let { maxOf(it.top, it.bottom) } ?: 0f
-                    chars.add(Ch(c, l, r, bot, top))
-                }
-                return if (raw) rawBuild(chars) else build(chars)
-            } finally { tp.close() }
-        } finally { page.close() }
+        // a stretch (kashida) glyph with no letter of its own is left out (tested on two real books: keeping it
+        // as a joiner reorders letters in stretched poetry)
+        val chars = glyphs(index).filter { it.c != '\uFFFE' && it.c != '\uFFFF' && it.c != '\uFFFD' }.map { Ch(it.c, it.l, it.r, it.bot, it.top) }
+        return if (chars.isEmpty()) emptyList() else if (raw) rawBuild(chars) else build(chars)
     }
 
     override fun close() { runCatching { doc.close() }; runCatching { fd.close() } }
@@ -213,13 +208,14 @@ class TextLayer(ctx: Context, file: File) : Closeable {
 
         /**
          * Turns page lines into the page text: drops running headers and page numbers (the reader shows its
-         * own) and joins wrapped lines into paragraphs.
+         * own; [sizes]: how large each is) and joins wrapped lines into paragraphs.
          */
-        fun pageText(lines: List<Line>, headers: Set<String>, ligFix: Boolean = false, indents: Boolean = false): String {
+        fun pageText(lines: List<Line>, headers: Set<String>, ligFix: Boolean = false, indents: Boolean = false, sizes: Map<String, Float> = emptyMap()): String {
+            fun extra(l: Line) = ONLY_NUMBER.matches(l.text) || l.text in headers && l.size <= (sizes[l.text] ?: l.size) * 1.15f
             // the typesetter's slug ("BOOK_1.indd 40  10/14/2025 4:02 PM") is not part of the book
             val ls = lines.filterNot { SLUG.containsMatchIn(it.text) }.map { if (ligFix) it.copy(text = fixText(it.text)) else it }.toMutableList()
-            while (ls.isNotEmpty() && (ONLY_NUMBER.matches(ls.first().text) || ls.first().text in headers)) ls.removeAt(0)
-            while (ls.isNotEmpty() && (ONLY_NUMBER.matches(ls.last().text) || ls.last().text in headers)) ls.removeAt(ls.lastIndex)
+            while (ls.isNotEmpty() && extra(ls.first())) ls.removeAt(0)
+            while (ls.isNotEmpty() && extra(ls.last())) ls.removeAt(ls.lastIndex)
             if (ls.isEmpty()) return ""
             val left = ls.minOf { it.left }; val right = ls.maxOf { it.right }; val w = right - left
             val paras = ArrayList<String>(); val cur = StringBuilder()
@@ -233,10 +229,13 @@ class TextLayer(ctx: Context, file: File) : Closeable {
                 if (short || bigGap) { paras.add(cur.toString()); cur.clear() }
             }
             if (cur.isNotEmpty()) paras.add(cur.toString())
-            return paras.joinToString("\n\n") { it.replace(STOP_BEFORE, " $2$1") }
+            return paras.joinToString("\n\n") { it.replace(STOP_BEFORE, " $2$1").replace(ASKED) { m -> "؟؛،"["?;,".indexOf(m.value)].toString() } }
         }
         /** The full stop after a number that ends an Arabic paragraph comes out in front of it: "عام .١٩١٠". */
         private val STOP_BEFORE = Regex("(?<=[\\u0600-\\u06FF]) ([.،؛])([\\u0660-\\u0669]{1,4}|\\d{3,4})$")
+
+        /** A Latin question mark, semicolon or comma after an Arabic word. */
+        private val ASKED = Regex("(?<=[\\u0621-\\u0652][»)\\].! ]{0,2})[?;,](?![A-Za-z\\d])")
 
         /** The mark of broken lam-alef ligatures (InDesign Arabic): never found in correctly extracted text. */
         val LIG_SIGN = Regex("األأ|اإلإ|ألأن")
@@ -314,18 +313,21 @@ class TextLayer(ctx: Context, file: File) : Closeable {
          */
         fun bookText(layer: TextLayer, plain: TextLayer?, alive: () -> Unit = {}): List<String> {
             fun each(f: (Int) -> List<Line>) = List(layer.count) { p -> alive(); runCatching { f(p) }.getOrDefault(emptyList()) }
-            fun headers(l: List<List<Line>>) = findHeaders(l.map { it.firstOrNull()?.text }) + findHeaders(l.map { it.lastOrNull()?.text })
+            fun first(l: List<Line>) = l.firstOrNull { !ONLY_NUMBER.matches(it.text) }
+            fun headers(l: List<List<Line>>) = findHeaders(l.map { first(it)?.text }) + findHeaders(l.map { first(it.asReversed())?.text })
+            // where a chapter begins its name is drawn large: there it is its title
+            fun usual(l: List<List<Line>>, of: Set<String>) = l.flatMap { p -> listOfNotNull(first(p), first(p.asReversed())) }.filter { it.text in of }.groupBy({ it.text }, { it.size }).mapValues { (_, v) -> v.sorted()[v.size / 2] }
             var lines = each(layer::lines)
             // Arabic typeset in InDesign gives its lam-alef ligatures back broken: only such books get them repaired,
             // and they read best from the PDF's own lines and spaces (glyph boxes split their words and lines)
             val ligatures = lines.sumOf { pg -> pg.sumOf { l -> LIG_SIGN.findAll(l.text).count() } } >= 5
             if (ligatures) lines = each(layer::rawLines)
             // repeated first and last lines (the book's title, a printer's code) are not the book's words
-            val top = headers(lines); val known = if (ligatures) wordsOf(lines.map { pageText(it, top, true) }) else emptySet()
-            val said = lines.map { l -> if (l.isEmpty()) "" else pageText(l, top, ligatures).let { if (ligatures) splitGlued(it, known) else it } }
+            val top = headers(lines); val small = usual(lines, top); val known = if (ligatures) wordsOf(lines.map { pageText(it, top, true) }) else emptySet()
+            val said = lines.map { l -> if (l.isEmpty()) "" else pageText(l, top, ligatures, sizes = small).let { if (ligatures) splitGlued(it, known) else it } }
             if (PlacedText.broken(said) > .001 || Lexicon.strange(said) > .01) {
-                val rows = List(layer.count) { p -> alive(); best(layer, plain, p).map { Line(it.text, it.left, it.right, it.y, it.rtl, it.size) } }; val ends = headers(rows)
-                val placed = rows.map { l -> if (l.isEmpty()) "" else pageText(l, ends, indents = true) }
+                val rows = List(layer.count) { p -> alive(); best(layer, plain, p).map { Line(it.text, it.left, it.right, it.y, it.rtl, it.size) } }; val ends = headers(rows); val low = usual(rows, ends)
+                val placed = rows.map { l -> if (l.isEmpty()) "" else pageText(l, ends, indents = true, sizes = low) }
                 if (Lexicon.better(placed, said)) return placed.map { if (garbled(it)) "" else it }
             }
             return said.map { if (garbled(it)) "" else it }
@@ -340,7 +342,10 @@ class TextLayer(ctx: Context, file: File) : Closeable {
         fun findHeaders(firstLines: List<String?>): Set<String> {
             val counts = firstLines.filterNotNull().groupingBy { it }.eachCount()
             val min = maxOf(3, (firstLines.size * 0.05).toInt())
-            return counts.filter { it.value >= min }.keys
+            // a chapter's name stands at the top of its own pages only: three of them near each other are enough
+            val near = HashSet<String>(); val at = HashMap<String, ArrayList<Int>>(); for ((p, t) in firstLines.withIndex()) if (t != null) at.getOrPut(t) { ArrayList() }.add(p)
+            for ((t, l) in at) if (t.length < 60 && (2 until l.size).any { l[it] - l[it - 2] <= 8 }) near.add(t)
+            return counts.filter { it.value >= min }.keys + near
         }
 
         /** True when most of a sample of the book's pages hold real, unbroken text. A file that cannot be read throws: that is not the same as having no text. */
