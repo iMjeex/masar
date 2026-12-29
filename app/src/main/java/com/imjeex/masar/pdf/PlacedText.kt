@@ -36,9 +36,9 @@ object PlacedText {
 
     /**
      * How a file names two letters that are drawn as one: in the order they are read, or turned. It keeps to one way where its line runs as it is read, and to one,
-     * maybe the other, where it runs from left to right. [reading] and [across]: are they turned there? Null where that is not known.
+     * maybe the other, where it runs from left to right. [reading] and [across]: are they turned there? Null where that is not known. [opens]: does this bracket open, whatever its name says?
      */
-    class Habit(val reading: Boolean? = null, val across: Boolean? = null)
+    class Habit(val reading: Boolean? = null, val across: Boolean? = null, val opens: Map<Char, Boolean> = emptyMap())
 
     /** Something that stands on the line: a letter with its marks, or a stretch ([c] is 0) that only fills its place. */
     private class Item(val c: Char, val l: Float, val r: Float, val bot: Float, val top: Float, val at: Int, val word: Int, val loose: Boolean = false, val tan: Boolean = false, val way: Int = 0, val lean: Float = 0f, val space: Int = 0) { val marks = ArrayList<Char>(); /** where each mark is drawn */ val over = HashMap<Char, Glyph>(); val mid get() = (l + r) / 2 }
@@ -74,7 +74,15 @@ object PlacedText {
         val none = cost(Habit()); var best = Habit()
         fun pick(make: (Boolean) -> Habit): Boolean? { val straight = cost(make(false)); val turned = cost(make(true)); return if (abs(straight - turned) < 8f || minOf(straight, turned) > none) null else turned < straight }
         best = Habit(pick { Habit(it, null) }, null); val r = best.reading
-        return Habit(r, pick { Habit(r, it) })
+        return Habit(r, pick { Habit(r, it) }, opens(pages))
+    }
+    /** A bracket opens when the letter that touches it is on its left. A font draws one name in one way, so what most of them do, all do. */
+    private fun opens(pages: List<List<Glyph>>): Map<Char, Boolean> {
+        val n = HashMap<Char, IntArray>()
+        for (p in pages) for (i in p.indices) if (p[i].c in BRACKETS) { val g = p[i]
+            val by = listOfNotNull(p.getOrNull(i - 1), p.getOrNull(i + 1)).filter { TextLayer.isArabicLetter(it.c) && !mark(it.c) && it.r > it.l }.map { it.l + it.r < g.l + g.r }.distinct()
+            if (by.size == 1) n.getOrPut(g.c) { IntArray(2) }[if (by[0]) 1 else 0]++ }
+        return n.filterValues { it.sum() >= 8 && it.max() >= it.sum() * .9f }.mapValues { it.value[1] > it.value[0] }
     }
 
     fun rows(given: List<Glyph>, habit: Habit = Habit()): List<Row> {
@@ -148,7 +156,9 @@ object PlacedText {
             if (b.items.none { it.c != '\u0000' }) continue
             // columns, or a page number at the far side, are lines of their own
             val sorted = b.items.sortedByDescending { it.mid }; val parts = ArrayList<MutableList<Item>>(); var edge = Float.MAX_VALUE
-            for (x in sorted) { if (parts.isEmpty() || edge - x.r > tall * 6) parts.add(ArrayList()); if (parts.last().isEmpty()) edge = x.l; parts.last().add(x); edge = minOf(edge, x.l) }
+            // and so is a side note: the file wrote whole lines between the letters on the two sides of a wide gap
+            fun apart(a: Item, x: Item): Boolean { if (edge - x.r < tall * .8f || a.c == '\u0000' || x.c == '\u0000') return false; var n = 0; for (k in minOf(a.at, x.at) + 1 until maxOf(a.at, x.at)) if (home[k].let { it != null && it !== b } && ++n > 20) return true; return false }
+            for (x in sorted) { if (parts.isEmpty() || edge - x.r > tall * 6 || apart(parts.last().last(), x)) parts.add(ArrayList()); if (parts.last().isEmpty()) edge = x.l; parts.last().add(x); edge = minOf(edge, x.l) }
             for (p in parts) row(p, b, tall, pairs, habit)?.let { out.add(p.minOf { x -> x.at } to it) }
         }
         val rows = out.sortedBy { it.first }.map { it.second }
@@ -191,7 +201,8 @@ object PlacedText {
                 // لا is told by its letters; of the rest, the file's own habit is surer than a guess
                 val la = j - i == 2 && (seq[i].c == LAM && seq[i + 1].c in ALEFS || seq[i + 1].c == LAM && seq[i].c in ALEFS)
                 val known = if (la) null else when (seq[i].way) { 1 -> habit.reading; 2 -> habit.across; else -> null }
-                val god = j - i == 3 && seq[i].c == 'ه' && seq[i + 1].c == LAM && seq[i + 2].c == LAM
+                // three as one, turned: الله, and لمح as in المحبة
+                val god = j - i == 3 && seq[i + 2].c == LAM && (seq[i].c == 'ه' && seq[i + 1].c == LAM || seq[i].c in "جحخ" && seq[i + 1].c == 'م')
                 if (j - i >= 2 && (god || known ?: (j - i == 2 && pairs.turn(seq[i].c, seq[i + 1].c)))) seq.subList(i, j).reverse()
                 if (j - i == 2 && !la) either.add(seq[i])
                 i = j
@@ -247,7 +258,7 @@ object PlacedText {
             if (!tan) marks.forEach { put(it, x) }
         }
         while (sb.isNotEmpty() && sb.last() == ' ') { sb.setLength(sb.length - 1); boxes.removeAt(boxes.lastIndex) }
-        if (rtl) tidy(sb, boxes)
+        if (rtl) tidy(sb, boxes, habit.opens)
         return if (sb.isEmpty()) null else Row(sb.toString(), lo, hi, band.y, rtl, ink.maxOf { it.top - it.bot }, boxes)
     }
 
@@ -288,8 +299,11 @@ object PlacedText {
     }
     private const val TURN = .4f
 
-    /** Signs lean on the word before them, and brackets are turned to face what they hold: a file may name them as they are drawn. */
-    private fun tidy(sb: StringBuilder, boxes: ArrayList<FloatArray?>) {
+    /**
+     * Signs lean on the word before them, and brackets are turned to face what they hold: a file may name them as they are drawn. [known]: which of them open
+     * all over the book; the others are told by where they stand.
+     */
+    private fun tidy(sb: StringBuilder, boxes: ArrayList<FloatArray?>, known: Map<Char, Boolean>) {
         fun drop(i: Int) { sb.deleteCharAt(i); boxes.removeAt(i) }
         fun space(i: Int) { sb.insert(i, ' '); boxes.add(i, null) }
         var i = 0; val open = HashMap<Int, Boolean>()
@@ -298,15 +312,21 @@ object PlacedText {
             if (k >= 0) {
                 val before = i == 0 || sb[i - 1] == ' ' || sb[i - 1] in "([«{"; val after = i + 1 == sb.length || !(sb[i + 1].isLetterOrDigit() || sb[i + 1] in "([«{")
                 // with a gap on either side it leans on the nearer one: what it closes may have begun on the line before
-                fun away(j: Int): Float? { val a = boxes[i] ?: return null; val b = boxes.getOrNull(j) ?: return null; return maxOf(0f, maxOf(a[0], b[0]) - minOf(a[1], b[1])) }
+                fun away(j: Int): Float? { val a = boxes[i] ?: return null; val b0 = boxes.getOrNull(j) ?: return null
+                    // a number is written from left to right: the end that touches the bracket is its other one
+                    val b = if (!western(sb[j])) b0 else { var f = j; while (f > 0 && western(sb[f - 1])) f--; var t = j; while (t + 1 < sb.length && western(sb[t + 1])) t++; val all = (f..t).mapNotNull { boxes[it] }; floatArrayOf(all.minOf { it[0] }, all.maxOf { it[1] }) }
+                    return maxOf(0f, maxOf(a[0], b[0]) - minOf(a[1], b[1])) }
                 val back = if (before && after) away(i - 2) else null; val on = if (before && after) away(i + 2) else null
-                val opens = if (before != after) before else if (back != null && on != null && minOf(back, on) < maxOf(back, on) * .7f) on < back else open[k / 2] != true
+                // beside a Latin word or a number stands the bracket of another font
+                val other = western(sb.getOrElse(i - 1) { ' ' }) || western(sb.getOrElse(i + 1) { ' ' })
+                val opens = known[c]?.takeIf { !other } ?: if (before != after) before else if (back != null && on != null && minOf(back, on) < maxOf(back, on) * .7f) on < back else open[k / 2] != true
                 sb[i] = BRACKETS[if (opens) k / 2 * 2 else k / 2 * 2 + 1]; open[k / 2] = opens
                 if (opens) { if (sb.getOrNull(i + 1) == ' ') drop(i + 1); if (!before) { space(i); i++ } }
                 else { if (i > 0 && sb[i - 1] == ' ') { drop(i - 1); i-- }; if (sb.getOrNull(i + 1)?.isLetterOrDigit() == true) space(i + 1) }
             } else if (c == 'ا' && i > 1 && sb[i - 1] in "\u064C\u064D" && sb.getOrNull(i + 1)?.let { it in '\u0621'..'\u0652' } != true) { sb.setCharAt(i - 1, '\u064B')
             } else if (c in '\u0621'..'\u064A' && i > 1 && (sb[i - 1] in "\u064C\u064D" || sb[i - 1] == 'ا' && (sb[i - 2] == '\u064B' || sb[i - 2] == '\u0651' && sb.getOrNull(i - 3) == '\u064B')) && !(c == 'ا' && sb[i - 1] == '\u064B')) { space(i); i++     // these end a word, always
             } else if (i > 0 && (c in '\u0621'..'\u064A' && western(sb[i - 1]) || number(c) && i > 2 && sb[i - 1] in '\u0621'..'\u064A' && sb[i - 2] in '\u0621'..'\u064A' && sb[i - 3] in '\u0621'..'\u064A')) { space(i); i++
+            } else if (c in "?;," && (i - 1 downTo maxOf(0, i - 4)).firstOrNull { sb[it].isLetterOrDigit() || mark(sb[it]) }?.let { sb[it] in '\u0621'..'\u0652' } == true && sb.getOrNull(i + 1)?.isLetterOrDigit() != true) { sb.setCharAt(i, "؟؛،"["?;,".indexOf(c)]); i--     // an Arabic question has an Arabic mark
             } else if (c in "،؛؟.!:" && !(c in ".:" && sb.getOrNull(i + 1)?.isDigit() == true)) {
                 if (i > 1 && sb[i - 1] == ' ') { drop(i - 1); i-- }
                 if (sb.getOrNull(i + 1)?.let { it in '\u0621'..'\u064A' } == true) space(i + 1)
@@ -321,7 +341,9 @@ object PlacedText {
         val out = ArrayList<Item?>(); var i = 0
         while (i < l.size) {
             val x = l[i]; if (x == null || !(western(x.c) || x.c in INSIDE)) { out.add(x); i++; continue }
-            var j = i; while (j < l.size && l[j].let { it != null && (western(it.c) || it.c in INSIDE) || it == null && l.getOrNull(j + 1)?.let { n -> n.c.code < 0x250 && n.c.isLetter() } == true && l.getOrNull(j - 1)?.let { p -> p.c.code < 0x250 && p.c.isLetter() } == true }) j++
+            // a gap is inside it when there are Latin letters on both its sides, over a full stop too: B. F. Skinner
+            fun latin(from: Int, step: Int): Boolean { var k = from; while (l.getOrNull(k)?.let { it.c in INSIDE } == true) k += step; return l.getOrNull(k)?.let { it.c.code < 0x250 && it.c.isLetter() } == true }
+            var j = i; while (j < l.size && l[j].let { it != null && (western(it.c) || it.c in INSIDE) || it == null && latin(j + 1, 1) && latin(j - 1, -1) }) j++
             val run = l.subList(i, j)
             if (run.none { it != null && western(it.c) }) out.addAll(run) else {
                 // signs at the ends of the run belong to the Arabic sentence, except what is part of the number

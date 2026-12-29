@@ -142,7 +142,7 @@ class LifeScreensTest {
     /** The sign follows the name while he writes it, one he picked stays, and the old cap is given to diplomas only. */
     @Test fun theSignOfASubject() {
         runBlocking { val t = day("2027-01-05"); app.dao.putCourses(listOf("تحليل البيانات" to "study", "رياضة" to "study", "الدبلوم" to "study", "سوالف" to "study", "إكسل" to "gym").mapIndexed { i, (n, k) -> Course(i + 1L, n, k, 0, t, t) }) }
-        open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 9)); rule.waitUntil(8000) { app.all.value.prefs.ver == 10 }; assertEquals(listOf("chart", "gym", "study", "idea", "gym"), app.all.value.courses.map { it.icon })
+        open("2027-01-05T18:00:00", p = Prefs(true, "مجيد", 900, 0, kinds = 2, ver = 9)); rule.waitUntil(8000) { app.all.value.prefs.ver == 11 }; assertEquals(listOf("chart", "gym", "study", "idea", "gym"), app.all.value.courses.map { it.icon })
         tap("tab_LEARN"); tapDown("new_field"); type("field_name", "تصوير"); see("sign_camera"); type("field_name", "تصوير وطبخ"); type("field_name", "محاسبة"); see("sign_calc"); shot("q0_sign"); tapDown("signs"); shot("q1_signs"); tapDown("pick_music"); see("sign_music"); type("field_name", "كيمياء"); see("sign_music"); tapDown("field_save"); gone("field_sheet"); until("kept") { true }; rule.waitUntil(8000) { app.all.value.courses.last().let { it.name == "كيمياء" && it.icon == "music" } }
     }
     /** Seven columns with the time of each day, and under them the time of each subject, with no bar that says one of them is the most there can be. */
@@ -218,7 +218,7 @@ class LifeScreensTest {
     /** At two in the night the evening he has marked still belongs to yesterday for the old version: the new rule waits for the afternoon, and nothing is cut off. */
     @Test fun updatedInTheMiddleOfHisNight() {
         lived(); runBlocking { app.dao.wipeCourses() }; val d = day("2027-01-05"); open("2027-01-06T02:00:00", p = Prefs(true, "مجيد", 900, 900, fields = listOf("إكسل"), kinds = 2)); rule.waitUntil(8000) { app.all.value.prefs.medals != null }
-        val a = app.all.value; assertEquals(900, a.prefs.dayStart); assertEquals(d, Days.of(now, a.prefs.dayStart)); assertEquals(listOf("إكسل"), a.learning.map { it.name }); now = ms("2027-01-06T15:00:01"); runBlocking { app.back().join() }; rule.waitUntil(5000) { app.all.value.prefs.let { it.dayStart == 0 && it.ver == 10 && it.turn == 0L } }
+        val a = app.all.value; assertEquals(900, a.prefs.dayStart); assertEquals(d, Days.of(now, a.prefs.dayStart)); assertEquals(listOf("إكسل"), a.learning.map { it.name }); now = ms("2027-01-06T15:00:01"); runBlocking { app.back().join() }; rule.waitUntil(5000) { app.all.value.prefs.let { it.dayStart == 0 && it.ver == 11 && it.turn == 0L } }
         assertEquals(d + 1, Days.of(now, app.all.value.prefs.dayStart)); now = ms("2027-01-07T00:00:01"); assertEquals("and from then on at midnight", d + 2, Days.of(now, app.all.value.prefs.dayStart))
     }
     /** What the app he has now wrote on his phone (its own tables, from app/schemas) is all there after the update, in every table. */
