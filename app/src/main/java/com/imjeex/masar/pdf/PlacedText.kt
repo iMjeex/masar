@@ -157,7 +157,7 @@ object PlacedText {
             // columns, or a page number at the far side, are lines of their own
             val sorted = b.items.sortedByDescending { it.mid }; val parts = ArrayList<MutableList<Item>>(); var edge = Float.MAX_VALUE
             // and so is a side note: the file wrote whole lines between the letters on the two sides of a wide gap
-            fun apart(a: Item, x: Item): Boolean { if (edge - x.r < tall * .8f || a.c == '\u0000' || x.c == '\u0000') return false; var n = 0; for (k in minOf(a.at, x.at) + 1 until maxOf(a.at, x.at)) if (home[k].let { it != null && it !== b } && ++n > 20) return true; return false }
+            fun apart(a: Item, x: Item): Boolean { if (edge - x.r < tall * .8f || a.c == '\u0000' || x.c == '\u0000') return false; var n = 0; for (k in minOf(a.at, x.at) + 1 until maxOf(a.at, x.at)) if (home[k].let { it != null && it !== b } && ++n > 10) return true; return false }
             for (x in sorted) { if (parts.isEmpty() || edge - x.r > tall * 6 || apart(parts.last().last(), x)) parts.add(ArrayList()); if (parts.last().isEmpty()) edge = x.l; parts.last().add(x); edge = minOf(edge, x.l) }
             for (p in parts) row(p, b, tall, pairs, habit)?.let { out.add(p.minOf { x -> x.at } to it) }
         }

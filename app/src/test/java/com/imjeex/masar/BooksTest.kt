@@ -248,10 +248,11 @@ class BooksTest {
     }
     /** An old font keeps «،» under Q, «لم» under H and «ين» under a code for nothing: the book's own words tell which is which. */
     @Test fun lettersHiddenUnderOtherCodesAreRead() {
-        val text = ("لم يكن الرجل حزينا، ولم يكن سعيدا، ثم جلس، وقرأ من الكتاب، ثم نام\nوفي المدينة رجال كثيرون من المعلمين، والمهندسين، والعاملين، والفلاحين، والمسافرين، والمحبين\n" +
-            "كان المجلس كبيرا، وكان العالم واسعا، والسلم طويلا، والقلم جميلا، والظلام شديدا، والحلم بعيدا\nوقال إن الذكاء ليس رقما، وإن الصبر أجمل، وإن الوقت يمضي، وإن البيت قريب").split("\n").let { it + it }.joinToString("\n")
+        val text = ("لم يكن الرجل حزينا، ولم يكن سعيدا، ثم جلس، وقرأ كلمة من الكتاب، ثم نام حين غاب النور\nوفي المدينة رجل مسكين، يسأل أين الطريق، ومن أين يأتي الناس، وبين يديه ثمن ثمين، ودين قديم\n" +
+            "كان المجلس كبيرا، والعالم واسعا، والسلم طويلا، والقلم جميلا، والمعلم حاضرا، والحلم بعيدا\nوقال المسلمون إن العلم نور، وإن الظلم ظلام، وإن الألم يمضي، وإن الدين يسر، بين حين وحين").split("\n").let { it + it + it }.joinToString("\n")
         val coded = text.replace("،", "Q").replace("لم", "H").replace(Regex("ين(?=Q|\\s|$)"), "\u0080") + "\nاختبار IQ معروف «الكتاب» و \"القلم\" هنا"
-        val page = laid(coded, false, false).map { if (it.c == 'Q') com.imjeex.masar.pdf.Glyph(it.c, it.l + 3, it.r, it.bot, it.bot + 3) else it }
+        val page = laid(coded, false, false).map { if (it.c == 'Q') com.imjeex.masar.pdf.Glyph(it.c, it.l + 3, it.r, it.bot, it.bot + 3) else it }.toMutableList()
+        page.indexOfFirst { it.c == 'I' }.let { i -> val a = page[i]; val b = page[i + 1]; page[i] = com.imjeex.masar.pdf.Glyph(a.c, b.l, b.r, a.bot, a.top); page[i + 1] = com.imjeex.masar.pdf.Glyph(b.c, a.l, a.r, b.bot, b.top) }      // Latin runs from left to right
         val d = com.imjeex.masar.pdf.Decipher; assertTrue(d.needed(listOf(page))); val codes = d.learn(listOf(page)); assertEquals(mapOf('Q' to "،", 'H' to "لم", '\u0080' to "ين"), codes)
         assertEquals(text + "\nاختبار IQ معروف «الكتاب» و \"القلم\" هنا", com.imjeex.masar.pdf.PlacedText.rows(d.read(page, codes)).joinToString("\n") { it.text })
         val plain = laid(text + "\nاختبار IQ معروف «الكتاب» و \"القلم\" هنا", false, false); assertFalse("a book with nothing hidden is left alone", d.needed(listOf(plain)))
@@ -261,8 +262,8 @@ class BooksTest {
     /** A note beside the text is not read into its lines, a bracket faces what it holds in the whole book, and an Arabic question has an Arabic mark. */
     @Test fun whatStandsBesideTheTextIsReadByItself() {
         val body = laid("كان الرجل يقرأ في الكتاب كل يوم\nوكان الولد يلعب في البيت مع أخيه\nثم جاء الليل ونام الجميع في هدوء", false, false); val left = body.filter { it.r > it.l }.minOf { it.l }
-        val note = laid("العلم نور\nوالجهل ظلام\nفاقرأ كثيرا", false, false).map { com.imjeex.masar.pdf.Glyph(it.c, it.l - 500 + left - 10, it.r - 500 + left - 10, it.bot + 3, it.top + 3) }
-        assertEquals(listOf("كان الرجل يقرأ في الكتاب كل يوم", "وكان الولد يلعب في البيت مع أخيه", "ثم جاء الليل ونام الجميع في هدوء", "العلم نور", "والجهل ظلام", "فاقرأ كثيرا"), com.imjeex.masar.pdf.PlacedText.rows(body + note).map { it.text })
+        val note = laid("الصبر جميل\nوالجهل ظلام\nفاقرأ كثيرا", false, false).map { com.imjeex.masar.pdf.Glyph(it.c, it.l - 500 + left - 10, it.r - 500 + left - 10, it.bot + 3, it.top + 3) }
+        assertEquals(listOf("كان الرجل يقرأ في الكتاب كل يوم", "وكان الولد يلعب في البيت مع أخيه", "ثم جاء الليل ونام الجميع في هدوء", "الصبر جميل", "والجهل ظلام", "فاقرأ كثيرا"), com.imjeex.masar.pdf.PlacedText.rows(body + note).map { it.text })
         assertEquals("هل جاء الرجل؟ نعم، جاء", com.imjeex.masar.pdf.PlacedText.rows(laid("هل جاء الرجل? نعم, جاء", false, false)).single().text)
     }
     /** The name of a chapter that stands at the top of its pages is no part of their text; where it is the title it stays. */
