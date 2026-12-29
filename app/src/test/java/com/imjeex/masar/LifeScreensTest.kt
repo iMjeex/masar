@@ -52,7 +52,7 @@ class LifeScreensTest {
     private fun tapDown(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performClick(); rule.waitForIdle() }
     private fun type(tag: String, s: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performTextReplacement(s); rule.waitForIdle() }
     private fun aside() { rule.onNodeWithTag("message").performTouchInput { swipeLeft() }; rule.waitForIdle() }
-    private fun until(what: String, f: (Life) -> Boolean) { try { rule.waitUntil(10_000) { f(app.all.value.life) } } catch (e: Throwable) { shot("fail_until"); throw AssertionError("$what: ${app.all.value.life}", e) }; rule.waitForIdle() }
+    private fun until(what: String, f: (Life) -> Boolean) { try { rule.waitUntil(10_000) { runCatching { f(app.all.value.life) }.getOrDefault(false) } } catch (e: Throwable) { shot("fail_until"); throw AssertionError("$what: ${app.all.value.life}", e) }; rule.waitForIdle() }
     /** What he earned comes before him, and goes when he has seen it. */
     private fun prize(title: String, name: String) { see("prize"); text("prize_title", title); shot(name); tap("prize_ok"); rule.waitUntil(5000) { rule.onAllNodes(hasTestTag("prize_title") and hasText(title), true).fetchSemanticsNodes().isEmpty() } }
     private fun text(tag: String, s: String) = rule.onAllNodesWithTag(tag, true).onFirst().assertTextEquals(s)
