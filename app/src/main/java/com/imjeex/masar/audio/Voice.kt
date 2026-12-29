@@ -44,7 +44,8 @@ class Pieces(private val texts: List<String>, private var page: Int, private var
             at = r.last + 1
             // is this the last thing the book says?
             val more = Voice.piece(t, at) != null || (page + 1 until texts.size).any { Voice.piece(texts[it], 0) != null }
-            val raw = t.substring(r.first, r.last + 1); val said = raw.replace('\n', ' ').trim()
+            val raw = t.substring(r.first, r.last + 1); val said = Spoken.of(raw, t)
+            if (said.none { it.isLetterOrDigit() }) continue
             val whole = said.length < 60 && at >= t.trimEnd().length && Voice.piece(t, 0)?.first == r.first       // a short line alone on its page
             val ends = raw.endsWith('\n') || t.getOrNull(at) == '\n' || whole
             // a title has no mark at its end: it is given a full stop, so that the voice comes down and rests after it. A sentence
@@ -83,11 +84,14 @@ object Voice {
         var e = s
         while (e < t.length && e - s < max) {
             val c = t[e]; e++
-            if (c == '\n' || c in "!?؟؛" || (c == '.' && (e >= t.length || t[e].isWhitespace()))) return s until e
+            if (c == '\n' || c in "!?؟؛" || (c == '.' && (e >= t.length || t[e].isWhitespace() && !short(t, e - 1)))) return s until e
         }
         if (e < t.length) { val comma = maxOf(t.lastIndexOf('،', e - 1), t.lastIndexOf(',', e - 1)); val cut = if (comma > s + max / 2) comma else t.lastIndexOf(' ', e); if (cut > s) e = cut + 1 }
         return s until e
     }
+
+    /** Is the full stop at [i] that of a short form (د. أحمد, ق. م, J. Tixier), and not the end of a sentence? */
+    private fun short(t: String, i: Int) = i > 0 && t[i - 1].isLetter() && (i == 1 || !t[i - 2].isLetterOrDigit() && t[i - 2] !in '\u064B'..'\u0652') && t.getOrNull(i + 1) != '\n'
 
     /** [plain]: with the phone's own voice, because the natural one failed just now. */
     fun start(ctx: Context, bookId: Long, page: Int, offset: Int, plain: Boolean = false) {

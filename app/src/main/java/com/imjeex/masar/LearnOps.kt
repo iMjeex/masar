@@ -28,6 +28,8 @@ suspend fun App.settle() {
     if (prefsNow().ver == 7 || prefsNow().ver == 8) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 9) }; takeTexts() }
     // every subject had the graduation cap unless he chose otherwise: now it has the sign its name asks for. One he chose is left alone
     if (prefsNow().ver == 9) { dao.putCourses(dao.courseList().filter { it.icon == "study" }.map { it.copy(icon = Subjects.icon(it.name)) }); prefs { it.copy(ver = 10) } }
+    // letters that a font hid under other numbers are read now, and none stands in its neighbour's place: every text is taken once more, and his marks find their places again
+    if (prefsNow().ver == 10) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 11) }; takeTexts() }
     openMonth()
 }
 private const val OLD_START = 15 * 60

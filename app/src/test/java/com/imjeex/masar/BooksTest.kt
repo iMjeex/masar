@@ -172,6 +172,17 @@ class BooksTest {
         assertEquals("ثم مشى وهو يفكر في،", on[1].text); assertTrue(on[1].pause < 100); assertTrue(on[3].text, on[3].text.endsWith("ثم وقف،")); assertTrue(on.last().text.endsWith("بعد."))
     }
 
+    /** Every line here was given to the app's own voice, and it said the first form wrongly: the star as a word, "ق.م" as a name, "(1)" as "one". */
+    @Test fun theVoiceIsGivenWordsOnly() {
+        fun say(t: String, page: String = t) = com.imjeex.masar.audio.Spoken.of(t, page)
+        listOf("في الصباح ، وبعد أن أكمل ، خرج ." to "في الصباح، وبعد أن أكمل، خرج.", "سنة 300 ق.م وسنة 1250 هـ" to "سنة 300 قبل الميلاد وسنة 1250 هجرية", "عام 1990م، ثم" to "عام 1990 ميلادية، ثم", "بين ١٩٣٩ - ١٩٤٥ وقع" to "بين ١٩٣٩-١٩٤٥ وقع",
+            "النقطة ■ الثانية ◆ هنا • ثم" to "النقطة الثانية هنا ثم", "الكـــتاب مفيـــد" to "الكتاب مفيد", "هذا\\ أمر | غريب _ جدا / نعم" to "هذا أمر غريب جدا نعم", "ص.ب 1234" to "صندوق بريد 1234", "انظر ص 45" to "انظر صفحة 45", "وهكذا، إلخ" to "وهكذا، إلى آخره",
+            "قال النبي ﷺ خيرا" to "قال النبي صلى الله عليه وسلم خيرا", "ﻻ يعرف" to "لا يعرف", "بلغت %25 منها" to "بلغت 25% منها", "لماذا؟! حقا!!!" to "لماذا؟ حقا!", "هل فهمت? نعم, فهمت" to "هل فهمت؟ نعم، فهمت", "القرن ال19 كان" to "القرن الـ19 كان", "الكاتب2 يقول" to "الكاتب يقول", "الذكاء(*) مهم [12]" to "الذكاء مهم",
+            "كلمة inter- national هنا" to "كلمة international هنا", "صباحاQ وبعد" to "صباحا وبعد", "الذكاء IQ مهم" to "الذكاء IQ مهم", "دفع 1,500 ريال و 2.5 دولار" to "دفع 1,500 ريال و 2.5 دولار", "التاريخ 15/3/2001 هنا" to "التاريخ 15/3/2001 هنا").forEach { (from, to) -> assertEquals(from, to, say(from)) }
+        assertEquals("a note's number is silent", "إن العلم نور عظيم", say("إن العلم (1) نور عظيم", "إن العلم (1) نور عظيم\n(1) هامش المترجم")); assertEquals("a quantity is said", "شارك (12) رجلا هنا", say("شارك (12) رجلا هنا"))
+        val p = com.imjeex.masar.audio.Pieces(listOf("قال د. أحمد هذا. ثم مضى.\n\n* * *\n\n1"), 0, 0); val all = generateSequence { p.next() }.toList(); assertEquals(listOf("قال د. أحمد هذا.", "ثم مضى."), all.take(2).map { it.text }); assertEquals("the place on the page is that of the page's own words", 0 to 16, all[0].start to all[0].end)
+    }
+
     /** From his book: a letter lost, a ruled line read as 1, a hamza left out. A number that says something else stays. */
     @Test fun chapterNumbersAreSpelledRight() {
         assertEquals(listOf("كلمة تحذيرية", "الفصل الأول", "الفصل الثاني", "الفصل الثالث", "الفصل الرابع", "الفصل الخامس", "الفصل الحادي عشر"),
@@ -234,6 +245,33 @@ class BooksTest {
         val text = "بدأت الحكاية في المعرض الكبير\nوكان الجميع في انتظار الخبر\nلم يكن المجال كبيرًا ولكن المحبين كثير\nخير جليس في الزمان كتاب"
         for (across in listOf(true, false)) for (turned in listOf(true, false)) { val raw = laid(text, across, turned)
             assertEquals("$across $turned", text, com.imjeex.masar.pdf.PlacedText.rows(raw, com.imjeex.masar.pdf.PlacedText.habit(listOf(raw))).joinToString("\n") { it.text }) }
+    }
+    /** An old font keeps «،» under Q, «لم» under H and «ين» under a code for nothing: the book's own words tell which is which. */
+    @Test fun lettersHiddenUnderOtherCodesAreRead() {
+        val text = ("لم يكن الرجل حزينا، ولم يكن سعيدا، ثم جلس، وقرأ كلمة من الكتاب، ثم نام حين غاب النور\nوفي المدينة رجل مسكين، يسأل أين الطريق، ومن أين يأتي الناس، وبين يديه ثمن ثمين، ودين قديم\n" +
+            "كان المجلس كبيرا، والعالم واسعا، والسلم طويلا، والقلم جميلا، والمعلم حاضرا، والحلم بعيدا\nوقال المسلمون إن العلم نور، وإن الظلم ظلام، وإن الألم يمضي، وإن الدين يسر، بين حين وحين").split("\n").let { it + it + it }.joinToString("\n")
+        val coded = text.replace("،", "Q").replace("لم", "H").replace(Regex("ين(?=Q|\\s|$)"), "\u0080") + "\nاختبار IQ معروف «الكتاب» و \"القلم\" هنا"
+        val page = laid(coded, false, false).map { if (it.c == 'Q') com.imjeex.masar.pdf.Glyph(it.c, it.l + 3, it.r, it.bot, it.bot + 3) else it }.toMutableList()
+        page.indexOfFirst { it.c == 'I' }.let { i -> val a = page[i]; val b = page[i + 1]; page[i] = com.imjeex.masar.pdf.Glyph(a.c, b.l, b.r, a.bot, a.top); page[i + 1] = com.imjeex.masar.pdf.Glyph(b.c, a.l, a.r, b.bot, b.top) }      // Latin runs from left to right
+        val d = com.imjeex.masar.pdf.Decipher; assertTrue(d.needed(listOf(page))); val codes = d.learn(listOf(page)); assertEquals(mapOf('Q' to "،", 'H' to "لم", '\u0080' to "ين"), codes)
+        assertEquals(text + "\nاختبار IQ معروف «الكتاب» و \"القلم\" هنا", com.imjeex.masar.pdf.PlacedText.rows(d.read(page, codes)).joinToString("\n") { it.text })
+        val plain = laid(text + "\nاختبار IQ معروف «الكتاب» و \"القلم\" هنا", false, false); assertFalse("a book with nothing hidden is left alone", d.needed(listOf(plain)))
+        // a whole book whose letters were taken for Latin ones
+        val latin = String(text.repeat(2).toByteArray(java.nio.charset.Charset.forName("windows-1256")), Charsets.ISO_8859_1); val all = d.learn(listOf(laid(latin, false, false))); assertEquals("ا", all['\u00C7'])
+    }
+    /** A note beside the text is not read into its lines, a bracket faces what it holds in the whole book, and an Arabic question has an Arabic mark. */
+    @Test fun whatStandsBesideTheTextIsReadByItself() {
+        val body = laid("كان الرجل يقرأ في الكتاب كل يوم\nوكان الولد يلعب في البيت مع أخيه\nثم جاء الليل ونام الجميع في هدوء", false, false); val left = body.filter { it.r > it.l }.minOf { it.l }
+        val note = laid("الصبر جميل\nوالجهل ظلام\nفاقرأ كثيرا", false, false).map { com.imjeex.masar.pdf.Glyph(it.c, it.l - 500 + left - 10, it.r - 500 + left - 10, it.bot + 3, it.top + 3) }
+        assertEquals(listOf("كان الرجل يقرأ في الكتاب كل يوم", "وكان الولد يلعب في البيت مع أخيه", "ثم جاء الليل ونام الجميع في هدوء", "الصبر جميل", "والجهل ظلام", "فاقرأ كثيرا"), com.imjeex.masar.pdf.PlacedText.rows(body + note).map { it.text })
+        assertEquals("هل جاء الرجل؟ نعم، جاء", com.imjeex.masar.pdf.PlacedText.rows(laid("هل جاء الرجل? نعم, جاء", false, false)).single().text)
+    }
+    /** The name of a chapter that stands at the top of its pages is no part of their text; where it is the title it stays. */
+    @Test fun theNameAtTheTopOfAPageIsNotItsText() {
+        val t = com.imjeex.masar.pdf.TextLayer; val first = List(40) { if (it in 10..18 && it % 2 == 0) "حديث المساء" else "سطر رقم $it من الكتاب" }; assertEquals(setOf("حديث المساء"), t.findHeaders(first))
+        fun l(s: String, y: Float, size: Float) = com.imjeex.masar.pdf.TextLayer.Line(s, 0f, 300f, y, true, size)
+        val small = mapOf("حديث المساء" to 6f)
+        assertEquals("وكان اليوم هادئا", t.pageText(listOf(l("حديث المساء", 500f, 6f), l("وكان اليوم هادئا", 480f, 9f)), small.keys, sizes = small)); assertTrue(t.pageText(listOf(l("حديث المساء", 500f, 14f), l("وكان اليوم هادئا", 480f, 9f)), small.keys, sizes = small).startsWith("حديث المساء"))
     }
     @Test fun aNameThatIsNoWordIsLeftAsItStands() = assertEquals("قال كاتشادوريان إن بريلينجر هنا", com.imjeex.masar.pdf.PlacedText.rows(laid("قال كاتشادوريان إن بريلينجر هنا", false, false)).single().text)
     @Test fun theWordsOfArabicAreKnown() {
