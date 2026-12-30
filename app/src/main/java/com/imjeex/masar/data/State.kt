@@ -64,13 +64,15 @@ data class Prefs(
     /** The same for the tree, in whole days of learning; and the grown trees whose days are gone. */
     val treeBase: Double = 0.0,
     val treesKept: List<Long> = emptyList(),
+    /** Until when his appointments have been told; 0 before that was kept. */
+    val rung: Long = 0,
 ) {
     fun rows(): List<Setting> = listOf(
         Setting("onboarded", "$onboarded"), Setting("name", name), Setting("wake", "$wake"), Setting("dayStart", "$dayStart"),
         Setting("sessionMinutes", "$sessionMinutes"), Setting("fields", JSONArray(fields).toString()),
         Setting("salary", "$salary"), Setting("budget", "$budget"), Setting("look", "$look"), Setting("payday", "$payday"), Setting("kinds", "$kinds"), Setting("scene", "$scene"), Setting("asleepAt", "$asleepAt"),
         Setting("ver", "$ver"), Setting("medals", medals?.let { JSONArray(it.sorted()).toString() } ?: ""), Setting("quiet", "$quiet"), Setting("quietFrom", "$quietFrom"), Setting("quietTo", "$quietTo"), Setting("summed", "$summed"), Setting("since", "$since"), Setting("later", later.joinToString(";") { "${it.event},${it.start},${it.at},${if (it.told) 1 else 0}" }), Setting("turn", "$turn"), Setting("summary", "$summary"), Setting("h24", "$h24"), Setting("trial", "$trial"), Setting("hide", "$hide"),
-        Setting("base", base.entries.joinToString(";") { "${it.key}=${it.value}" }), Setting("treeBase", "$treeBase"), Setting("treesKept", treesKept.joinToString(",")),
+        Setting("base", base.entries.joinToString(";") { "${it.key}=${it.value}" }), Setting("treeBase", "$treeBase"), Setting("treesKept", treesKept.joinToString(",")), Setting("rung", "$rung"),
         Setting("run", run?.let { JSONArray(listOf(it.startedAt, it.field, it.total, it.endAt, it.pausedLeft ?: -1)).toString() } ?: ""),
     )
 
@@ -87,7 +89,7 @@ data class Prefs(
                 int("ver", 0, 0..99), m["medals"]?.takeIf { it.isNotEmpty() }?.let { runCatching { JSONArray(it).let { a -> List(a.length()) { i -> a.getString(i) }.toSet() } }.getOrNull() },
                 m["quiet"] == "true", int("quietFrom", d.quietFrom, 0..1439), int("quietTo", d.quietTo, 0..1439), m["summed"]?.toLongOrNull() ?: 0, m["since"]?.toLongOrNull() ?: 0,
                 m["later"].orEmpty().split(";").mapNotNull { x -> x.split(",").mapNotNull { it.toLongOrNull() }.takeIf { it.size == 4 }?.let { Later(it[0], it[1], it[2], it[3] == 1L) } }, m["turn"]?.toLongOrNull() ?: 0, m["summary"]?.toLongOrNull() ?: 0, m["h24"] == "true", m["trial"] == "true", m["hide"] == "true",
-                m["base"].orEmpty().split(";").mapNotNull { x -> x.substringAfterLast("=", "").toIntOrNull()?.let { x.substringBeforeLast("=") to it } }.toMap(), m["treeBase"]?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0, m["treesKept"].orEmpty().split(",").mapNotNull { it.toLongOrNull() },
+                m["base"].orEmpty().split(";").mapNotNull { x -> x.substringAfterLast("=", "").toIntOrNull()?.let { x.substringBeforeLast("=") to it } }.toMap(), m["treeBase"]?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0, m["treesKept"].orEmpty().split(",").mapNotNull { it.toLongOrNull() }, m["rung"]?.toLongOrNull() ?: 0,
             )
         }
     }

@@ -41,7 +41,7 @@ class LifeScreensTest {
     private lateinit var scene: ActivityScenario<MainActivity>
     private val app get() = ApplicationProvider.getApplicationContext<App>()
     private var now = 0L
-    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app) }
+    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app); RingService.now.value = emptyList() }
     @After fun after() { if (::scene.isInitialized) scene.close(); app.end() }
     private fun ms(s: String) = LocalDateTime.parse(s).atZone(Clock.zone).toInstant().toEpochMilli()
     private fun day(s: String) = LocalDate.parse(s).toEpochDay()
@@ -83,7 +83,7 @@ class LifeScreensTest {
     }
 
     @Test fun theWeek() {
-        lived(); open("2027-01-05T18:00:00", "week"); see("week"); shot("e0_week"); tap("cell_4"); see("event_sheet"); shot("e1_event"); text("event_needs", "باقي: اسم الموعد والساعة"); type("event_title", "تجديد الجواز"); text("event_needs", "باقي: الساعة"); tapDown("event_time"); see("time_ok"); shot("e2_time"); tap("time_ok"); text("event_says", "أذكّرك قبله بنص ساعة، ثم 20 دقيقة، ثم 10، ثم دقيقة."); tapDown("event_save"); gone("event_sheet")
+        lived(); open("2027-01-05T18:00:00", "week"); see("week"); shot("e0_week"); tap("cell_4"); see("event_sheet"); shot("e1_event"); text("event_needs", "باقي: اسم الموعد والساعة"); type("event_title", "تجديد الجواز"); text("event_needs", "باقي: الساعة"); tapDown("event_time"); see("time_ok"); shot("e2_time"); tap("time_ok"); text("event_says", "أنبّهك الساعة 7:00 م، وقبلها بـ30 دقيقة."); tapDown("before_2"); text("event_says", "أنبّهك الساعة 7:00 م، وقبلها بـ30 و15 دقيقة."); tapDown("before_1"); tapDown("before_2"); text("event_says", "أنبّهك الساعة 7:00 م."); tapDown("event_alarm_true"); text("event_says", "يرن لين توقفه، الساعة 7:00 م."); shot("e2d_alarm"); tapDown("event_alarm_false"); tapDown("before_1"); shot("e2e_short"); tapDown("event_save"); gone("event_sheet")
         until("kept") { l -> l.events.last().let { it.title == "تجديد الجواز" && it.day == day("2027-01-07") && it.minute == 1140 && it.part == 2 } }; val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); rule.waitUntil(5000) { alarm.scheduledAlarms.any { it.triggerAtMs == ms("2027-01-05T18:30:00") } }
         // held, and carried two rows down
         val from = rule.onNodeWithTag("event_تجديد الجواز", true).fetchSemanticsNode().boundsInRoot; val to = rule.onNodeWithTag("cell_6", true).fetchSemanticsNode().boundsInRoot
@@ -101,7 +101,7 @@ class LifeScreensTest {
         // opened again it shows both, and one is taken off
         tap("to_now"); tap("event_سباحة"); see("event_sheet"); text("event_when", "كل اثنين وأربعاء."); tapDown("weekday_1"); text("event_when", "كل أربعاء."); tapDown("event_save"); gone("event_sheet"); until("Wednesdays only") { l -> l.events.filter { it.title == "سباحة" }.let { x -> x.any { it.on(day("2027-01-13")) } && x.none { it.on(day("2027-01-11")) } } }
     }
-    @Test fun aTimeThatHasPassed() { lived(); open("2027-01-05T22:00:00", "week"); tap("cell_2"); type("event_title", "مكالمة"); tapDown("event_time"); setClock(9, 0); text("event_says", "هالوقت راح، وما فيه تذكير له."); shot("e9_passed"); tapDown("event_tomorrow"); text("event_says", "أذكّرك قبله بنص ساعة، ثم 20 دقيقة، ثم 10، ثم دقيقة."); tapDown("event_save"); gone("event_sheet"); until("tomorrow") { l -> l.events.last().day == day("2027-01-06") } }
+    @Test fun aTimeThatHasPassed() { lived(); open("2027-01-05T22:00:00", "week"); tap("cell_2"); type("event_title", "مكالمة"); tapDown("event_time"); setClock(9, 0); text("event_says", "هالوقت راح، وما فيه تذكير له."); shot("e9_passed"); tapDown("event_tomorrow"); text("event_says", "أنبّهك الساعة 9:00 ص، وقبلها بـ30 دقيقة."); tapDown("event_save"); gone("event_sheet"); until("tomorrow") { l -> l.events.last().day == day("2027-01-06") } }
     @Test fun afterMidnight() { lived(); open("2027-01-06T01:00:00"); see("today"); rule.onNodeWithTag("events").performScrollTo(); shot("f4_midnight"); tapDown("did_موعد أسنان"); until("the evening, done after midnight") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone } }
     private fun saying(i: Int, name: String) { if (::scene.isInitialized) scene.close(); open(LocalDate.of(2027, 1, 1).plusDays(i.toLong()).toString() + "T16:20:00"); see("saying"); rule.onNodeWithTag("saying").performScrollTo(); shot(name) }
     @Test fun aSayingForEachDay() {
@@ -117,8 +117,29 @@ class LifeScreensTest {
         lived(); open("2027-01-05T18:00:00"); val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); 
         fun last() = nm.allNotifications.last()
         now = ms("2027-01-05T18:30:01"); runBlocking { app.sayEvents(ms("2027-01-05T18:30:00")) }; assertEquals("موعد أسنان", shadowOf(last()).contentTitle.toString()); assertEquals("بعد 30 دقيقة، الساعة 7:00 م", shadowOf(last()).contentText.toString())
-        now = ms("2027-01-05T18:59:02"); runBlocking { app.sayEvents(ms("2027-01-05T18:59:00")) }; assertEquals("one notice, not four", 1, nm.size()); assertEquals("بعد دقيقة، الساعة 7:00 م", shadowOf(last()).contentText.toString())
-        now = ms("2027-01-05T19:20:00"); nm.setNotificationsEnabled(true); app.getSystemService(NotificationManager::class.java).cancelAll(); runBlocking { app.sayEvents(ms("2027-01-05T18:59:00")) }; assertEquals("too late is no news", 0, nm.size())
+        now = ms("2027-01-05T19:00:01"); runBlocking { app.sayEvents(ms("2027-01-05T19:00:00")) }; assertEquals("one notice, not two", 1, nm.size()); assertEquals("بدأ الحين، الساعة 7:00 م", shadowOf(last()).contentText.toString())
+        app.getSystemService(NotificationManager::class.java).cancelAll(); now = ms("2027-01-05T19:20:00"); runBlocking { app.back().join() }; assertEquals("told once", 0, nm.size())
+    }
+    /** As he did it: at 8:44 an appointment for 8:45, and the phone locked. It is told at 8:45. */
+    @Test fun setAMinuteBefore() {
+        lived(); open("2027-01-05T20:44:20"); val nm = app.getSystemService(NotificationManager::class.java); val s = shadowOf(nm); val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); val at = ms("2027-01-05T20:45:00"); val e = Event(40, "تجربة", day("2027-01-05"), 2, 20 * 60 + 45)
+        runBlocking { app.saveEvent(e).join() }; assertTrue("the phone is to wake at its time", alarm.scheduledAlarms.any { it.triggerAtMs == at }); now = at + 900; runBlocking { app.sayEvents(at, now) }; assertEquals("تجربة" to "بدأ الحين، الساعة 8:45 م", s.allNotifications.last().let { shadowOf(it).contentTitle.toString() to shadowOf(it).contentText.toString() }); assertTrue(nm.getNotificationChannel(s.allNotifications.last().channelId).let { it.importance == NotificationManager.IMPORTANCE_HIGH && it.shouldVibrate() && it.sound != null })
+        nm.cancelAll(); now = ms("2027-01-05T20:50:00"); runBlocking { app.saveEvent(e.copy(id = 41, title = "فات", minute = 20 * 60 + 40)).join(); app.back().join() }; assertEquals("written down after it began, it is no news", 0, s.size())
+        // the phone was off, or had closed the app for good
+        runBlocking { app.saveEvent(e.copy(id = 42, title = "وهو مقفول", minute = 21 * 60)).join() }; now = ms("2027-01-05T21:12:00"); runBlocking { app.rearm() }; assertEquals("وهو مقفول" to "بدأ الساعة 9:00 م", s.allNotifications.last().let { shadowOf(it).contentTitle.toString() to shadowOf(it).contentText.toString() })
+        rule.waitUntil(5000) { app.all.value.life.events.any { it.id == 42L } }; if (::scene.isInitialized) scene.close(); open("2027-01-05T21:12:00"); see("events"); rule.onNodeWithTag("events").performScrollTo(); text("at_وهو مقفول", "بدأ 9:00 م"); shot("f5_begun")
+    }
+    /** An alarm rings by itself and not as a notice, and both answers end it. */
+    @Test fun anAlarmRingsUntilHeAnswers() {
+        lived(); open("2027-01-05T18:00:00"); val s = shadowOf(app.getSystemService(NotificationManager::class.java)); val at = ms("2027-01-05T19:00:00"); val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); runBlocking { app.saveEvent(app.dao.eventList().first { it.id == 3L }.copy(alarm = true)).join() }
+        now = ms("2027-01-05T18:30:00"); runBlocking { app.sayEvents(now, now) }; assertEquals("half an hour before it is a notice", "بعد 30 دقيقة، الساعة 7:00 م", shadowOf(s.allNotifications.last()).contentText.toString()); app.getSystemService(NotificationManager::class.java).cancelAll()
+        now = at; runBlocking { app.sayEvents(at, at) }; assertEquals(listOf(3L), RingService.now.value.map { it.event.id }); assertEquals(0, s.size()); runBlocking { app.answer(LATER, 3, at).join() }; assertTrue(RingService.now.value.isEmpty()); assertTrue(alarm.scheduledAlarms.any { it.triggerAtMs == at + 600_000 })
+        now = at + 600_000; runBlocking { app.sayEvents(now, now) }; assertEquals("and again", 1, RingService.now.value.size); runBlocking { app.answer(STOP, 3, at).join() }; assertTrue(RingService.now.value.isEmpty()); assertTrue("stopping is not doing", runBlocking { app.dao.eventDoneList() }.none { it.event == 3L })
+        now = at + 20 * 60_000; app.tellBegun(app.all.value.life.events.first { it.id == 3L }, at); assertEquals("nobody answered", "بدأ الساعة 7:00 م", shadowOf(s.allNotifications.last()).contentText.toString())
+    }
+    @Test fun theRingingPage() {
+        now = ms("2027-01-05T20:45:00"); val e = Event(1, "موعد أسنان", day("2027-01-05"), 2, 20 * 60 + 45); RingService.now.value = listOf(RingService.Ring(e, now)); val s = ActivityScenario.launch(RingActivity::class.java)
+        see("ringing"); shot("t0_ringing"); tap("ring_stop"); rule.waitUntil(5000) { RingService.now.value.isEmpty() }; s.close()
     }
     @Test fun todayWithEverything() {
         lived(); open("2027-01-05T18:00:00"); see("today"); see("events"); gone("focus"); assertEquals("his old tasks are still his", 3, app.all.value.life.focus.size)
@@ -202,7 +223,7 @@ class LifeScreensTest {
         lived(); open("2027-01-05T18:00:00"); val nm = app.getSystemService(NotificationManager::class.java); val s = shadowOf(nm); val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)); val at = ms("2027-01-05T19:00:00"); runBlocking { app.saveEvent(app.dao.eventList().first { it.id == 3L }.copy(sound = "content://settings/system/alarm_alert")).join() }
         now = ms("2027-01-05T18:30:01"); runBlocking { app.sayEvents(ms("2027-01-05T18:30:00")) }; val n = s.allNotifications.last(); assertEquals(listOf("تم", "ذكّرني بعد 10 دقايق"), n.actions.map { it.title.toString() }); assertEquals("content://settings/system/alarm_alert", nm.getNotificationChannel(n.channelId).sound.toString())
         runBlocking { app.answer("later", 3, at).join() }; assertEquals("put away", 0, s.size()); assertTrue(alarm.scheduledAlarms.any { it.triggerAtMs == now + 600_000 }); now += 600_000; runBlocking { app.sayEvents(now) }; assertEquals("بعد 20 دقيقة، الساعة 7:00 م", shadowOf(s.allNotifications.last()).contentText.toString())
-        runBlocking { app.answer("done", 3, at).join() }; until("done from the notice") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone }; assertEquals(0, s.size()); now = ms("2027-01-05T18:50:01"); runBlocking { app.sayEvents(ms("2027-01-05T18:50:00")) }; assertEquals("done, so no more", 0, s.size())
+        runBlocking { app.answer("done", 3, at).join() }; until("done from the notice") { l -> EventDone(3, day("2027-01-05")) in l.eventsDone }; assertEquals(0, s.size()); now = ms("2027-01-05T19:00:01"); runBlocking { app.sayEvents(ms("2027-01-05T19:00:00")) }; assertEquals("done, so no more", 0, s.size())
     }
     /** Switched off, on again and moved while they run: everything is told, and once. */
     @Test fun quietHoursChangedWhileTheyRun() {
@@ -369,6 +390,8 @@ class LifeScreensTest {
     }
     /** From the second stage, as it is on his phone now. */
     @Test fun theUpdateKeepsHisMoney() = update(2)
+    /** The one that is on his phone now: his appointments go on being told half an hour before, with a short tone. */
+    @Test fun theUpdateKeepsHisAppointments() = update(5)
     /** And from the third, with its week. */
     @Test fun theUpdateKeepsHisWeek() = update(3)
     @Test fun theUpdateKeepsHisBooks() = update(4)
@@ -379,10 +402,10 @@ class LifeScreensTest {
             o.getJSONArray("setupQueries").let { a -> repeat(a.length()) { d.execSQL(a.getString(it)) } }; d.version = from
             d.execSQL("INSERT INTO money_month VALUES (1,5,25000,20814,NULL)"); d.execSQL("INSERT INTO money_category VALUES (3,'قهوة وشاهي','coffee',2,2,0,0)"); d.execSQL("INSERT INTO money_spend VALUES (9,1,3,0,1500,6,'قهوة')"); d.execSQL("INSERT INTO mood VALUES (20810,4,'زين')")
             if (from >= 3) { d.execSQL("INSERT INTO event (id,title,day,part,minute,weekly,color,until) VALUES (1,'نادي',20820,2,1200,1,3,0)"); d.execSQL("INSERT INTO event_done VALUES (1,20820)"); d.execSQL("INSERT INTO session VALUES (7,20810,'إكسل',1500,1)") }
-            if (from >= 4) { d.execSQL("INSERT INTO book VALUES (5,'كتاب','مؤلف',300,120,2,1,20800,0)"); d.execSQL("INSERT INTO book VALUES (6,'ثاني','',90,90,0,2,20700,20750)"); d.execSQL("INSERT INTO reading VALUES (8,5,20810,30)") }
+            if (from == 4) { d.execSQL("INSERT INTO book VALUES (5,'كتاب','مؤلف',300,120,2,1,20800,0)"); d.execSQL("INSERT INTO book VALUES (6,'ثاني','',90,90,0,2,20700,20750)"); d.execSQL("INSERT INTO reading VALUES (8,5,20810,30)") }
         }
         runBlocking { val m = app.moneyNow(); assertEquals(listOf(Month(1, 5, 250_00, 20814)), m.months); assertEquals(listOf(Spend(9, 1, 3, 0, 15_00, 6, "قهوة")), m.spends); assertEquals(1, m.everyCategory.size); assertEquals(listOf(Mood(20810, 4, "زين")), app.dao.moodList()); if (from >= 3) { assertEquals(listOf(Event(1, "نادي", 20820, 2, 1200, true, 3)), app.lifeNow().events); assertTrue(app.lifeNow().events[0].on(20827)); assertEquals(1, app.dao.sessionList().size); assertEquals(1, app.dao.eventDoneList().size) } else assertEquals(Life(), app.lifeNow())
-            if (from >= 4) { val l = app.lifeNow(); assertEquals("his typed books stay as they were", listOf(Book(5, "كتاب", "مؤلف", 300, 120, 2, Book.READING, 20800, 0), Book(6, "ثاني", "", 90, 90, 0, Book.DONE, 20700, 20750)), l.books); assertEquals(listOf(Reading(8, 5, 20810, 30)), l.readings) }
+            if (from == 4) { val l = app.lifeNow(); assertEquals("his typed books stay as they were", listOf(Book(5, "كتاب", "مؤلف", 300, 120, 2, Book.READING, 20800, 0), Book(6, "ثاني", "", 90, 90, 0, Book.DONE, 20700, 20750)), l.books); assertEquals(listOf(Reading(8, 5, 20810, 30)), l.readings) }
             app.dao.putBooks(listOf(Book(1, "ك", "", 10, 0, 0, 1))); val text = app.backup(); val l = app.lifeNow(); app.library.deleteBook(1); app.restore(Backup.read(text)!!); assertEquals(l, app.lifeNow()); assertEquals(m.spends, app.moneyNow().spends) }
     }
 }

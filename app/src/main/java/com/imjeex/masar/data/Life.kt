@@ -12,10 +12,12 @@ import java.time.LocalDate
 
 /** Something in his week. [day]: the calendar's day. [minute]: when it begins, or -1 when it only belongs to a [part] of the day.
  *  [again]: it comes back, until [until] when that is not 0; how, says [every]. [sound]: the address of its tone, "" for the phone's own. [loud]: it is heard in the quiet hours too.
- *  [date]: the day of the month it was made for, when [day] is another one: what belongs to the 31st and was changed in February is still for the 31st; of a weekly one, its weekdays as bits from Sunday on, when they are more than the one of [day]. [link]: the one it goes on from, when he gave that another time or day. */
+ *  [date]: the day of the month it was made for, when [day] is another one: what belongs to the 31st and was changed in February is still for the 31st; of a weekly one, its weekdays as bits from Sunday on, when they are more than the one of [day]. [link]: the one it goes on from, when he gave that another time or day.
+ *  [before]: the reminders he wants ahead of it, as bits; when it begins it is always told. [alarm]: then it rings until he answers, not once. */
 @Entity(tableName = "event")
 data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val part: Int, val minute: Int = -1, @ColumnInfo(name = "weekly") val again: Boolean = false, val color: Int = 0, val until: Long = 0,
-    @ColumnInfo(defaultValue = "0") val every: Int = WEEK, @ColumnInfo(defaultValue = "") val sound: String = "", @ColumnInfo(defaultValue = "0") val loud: Boolean = false, @ColumnInfo(defaultValue = "0") val date: Int = 0, @ColumnInfo(defaultValue = "0") val link: Long = 0) {
+    @ColumnInfo(defaultValue = "0") val every: Int = WEEK, @ColumnInfo(defaultValue = "") val sound: String = "", @ColumnInfo(defaultValue = "0") val loud: Boolean = false, @ColumnInfo(defaultValue = "0") val date: Int = 0, @ColumnInfo(defaultValue = "0") val link: Long = 0,
+    @ColumnInfo(defaultValue = "1") val before: Int = HALF, @ColumnInfo(defaultValue = "0") val alarm: Boolean = false) {
     fun on(d: Long): Boolean = if (!again) d == day else d >= day && (until == 0L || d <= until) && when (every) {
         DAY -> true
         // the 31st falls on the last day of a shorter month
@@ -29,7 +31,9 @@ data class Event(@PrimaryKey val id: Long, val title: String, val day: Long, val
     fun after(d: Long): Long? = maxOf(d + 1, day).let { from -> (from..from + 31).firstOrNull { on(it) } }
     /** For putting a day in order: what has no time stands at the head of its part. */
     val order get() = if (minute >= 0) minute * 2 + 1 else partStart(part) * 2
-    companion object { const val WEEK = 0; const val DAY = 1; const val MONTH = 2 }
+    /** How many minutes ahead it is told, and at its own time. */
+    val leads get() = listOfNotNull(30.takeIf { before and HALF != 0 }, 15.takeIf { before and QUARTER != 0 }, 0)
+    companion object { const val HALF = 1; const val QUARTER = 2; const val WEEK = 0; const val DAY = 1; const val MONTH = 2 }
 }
 /** The hour a part stands for when none is given. */
 val partHour = listOf(9, 15, 20)
@@ -56,7 +60,7 @@ data class Book(@PrimaryKey val id: Long, val title: String, val author: String,
     @ColumnInfo(defaultValue = "0") val lastOpenedAt: Long = 0, @ColumnInfo(defaultValue = "0") val lastOffset: Int = 0, @ColumnInfo(defaultValue = "") val lastSnippet: String = "",
     @ColumnInfo(defaultValue = "0") val text: Int = NOT_LOOKED, @Embedded(prefix = "nail_") val nail: Nail? = null) {
     val share get() = if (state == DONE) 1f else if (pages <= 0) 0f else (page.toFloat() / pages).coerceIn(0f, 1f)
-    val percent get() = if (state == DONE) 100 else if (pages <= 0) 0 else (page * 100 / pages).coerceIn(0, 100)
+    val percent get() = if (state == DONE) 100 else if (pages <= 0) 0 else if (page <= 0) 0 else (page * 100 / pages).coerceIn(1, 100)
     /** Counted from 0, as the readers count. */
     val lastPage get() = (page - 1).coerceAtLeast(0)
     val started get() = page > 0

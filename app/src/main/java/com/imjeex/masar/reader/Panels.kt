@@ -307,16 +307,10 @@ private var playing = 0
 
 private class Found(val page: Int, val offset: Int, val words: String)
 
-/** Finds words in the book, and corrects a word on every page. */
+/** Finds words in the book. */
 @Composable
-fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: (page: Int, offset: Int, letters: Int) -> Unit, onChanged: () -> Unit) {
-    val lib = LocalContext.current.app.library
-    val scope = rememberCoroutineScope()
+fun SearchSheet(texts: List<String>, onDismiss: () -> Unit, onGo: (page: Int, offset: Int, letters: Int) -> Unit) {
     var q by remember { mutableStateOf("") }
-    var with by remember { mutableStateOf("") }
-    var replacing by remember { mutableStateOf(false) }
-    var sure by remember { mutableStateOf(false) }
-    var said by remember { mutableStateOf("") }
     val found by produceState<List<Found>>(emptyList(), q, texts) {
         value = if (q.trim().length < 2) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             texts.asSequence().flatMapIndexed { p, tx ->
@@ -326,15 +320,8 @@ fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: 
         }
     }
     Sheet(onDismiss, "search_sheet", "البحث في الكتاب", scroll = false, guard = false) {
-        Field(q, { q = it; said = "" }, "كلمة أو جملة", "find_field")
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(said.ifEmpty { if (q.trim().length < 2) "" else if (found.isEmpty()) "ما لقيتها" else if (found.size >= 500) "أول 500 نتيجة" else "النتائج: ${found.size}" }, Modifier.weight(1f).testTag("find_count"), style = t.bodyMedium, color = c.onSurfaceVariant)
-            if (q.isNotBlank()) TextButton({ replacing = !replacing }, Modifier.offset(x = 12.dp).testTag("replace_open")) { Text("صحّحها في كل الكتاب", color = c.secondary) }
-        }
-        if (replacing) Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Field(with, { with = it }, "الصحيح، أو فاضي للحذف", "replace_field", Modifier.weight(1f))
-            MainButton("صحّح", Modifier.padding(top = 8.dp).testTag("replace_all"), enabled = q.isNotBlank()) { sure = true }
-        }
+        Field(q, { q = it }, "كلمة أو جملة", "find_field")
+        Text(if (q.trim().length < 2) "" else if (found.isEmpty()) "ما لقيتها" else if (found.size >= 500) "أول 500 نتيجة" else "النتائج: ${found.size}", Modifier.padding(vertical = 12.dp).testTag("find_count"), style = t.bodyMedium, color = c.onSurfaceVariant)
         LazyColumn(Modifier.heightIn(max = 420.dp)) {
             items(found) { f ->
                 Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { onGo(f.page, f.offset, q.trim().length) }.padding(vertical = 10.dp)) {
@@ -343,9 +330,6 @@ fun SearchSheet(bookId: Long, texts: List<String>, onDismiss: () -> Unit, onGo: 
                 }
             }
         }
-    }
-    if (sure) Ask("تأكيد التصحيح", (if (with.isBlank()) "تنحذف كلمة «${q.trim()}»" else "تتغير كلمة «${q.trim()}» إلى «${with.trim()}»") + " في كل الكتاب. ولو جات جزء من كلمة أطول ما تتغير.", "صحّح", { sure = false }, loses = false) {
-        scope.launch { val n = lib.replaceWord(bookId, q.trim(), with.trim()); replacing = false; onChanged(); said = if (n == 0) "ما لقيتها ككلمة كاملة" else "تصحّحت ${com.imjeex.masar.data.times(n)}" }
     }
 }
 

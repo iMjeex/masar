@@ -159,7 +159,7 @@ private fun NowCard(b: Book, onPage: () -> Unit, onRead: () -> Unit) = Card(Modi
         BookCover(b, Modifier.width(92.dp).aspectRatio(.69f))
         Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
             Text(b.title, style = t.titleLarge, color = c.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis); if (b.author.isNotBlank()) Text(b.author, style = t.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Bar(b.share); Row { Text("صفحة ${b.page} من ${b.pages}", Modifier.weight(1f).testTag("page_${b.title}"), style = t.bodySmall, color = c.onSurfaceVariant); Text(percent(b.percent), style = t.titleSmall, color = c.secondary) }
+            ReadBar(b); Text("صفحة ${b.page} من ${b.pages}", Modifier.testTag("page_${b.title}"), style = t.bodySmall, color = c.onSurfaceVariant)
         }
     }
     MainButton(if (b.nailApart) "أكمل من المسمار، صفحة ${b.nail!!.page + 1}" else "أكمل القراءة", Modifier.fillMaxWidth().padding(top = 12.dp).testTag("read_now"), Icons.BookOpen, onClick = onRead)
@@ -172,34 +172,36 @@ private fun ShelfCard(s: Shelf?, l: List<Book>, look: Look, alone: Boolean, onSh
         CardTitle(s?.name ?: if (alone) "رفّك" else "بدون رف", Modifier.weight(1f)); Text(if (l.isEmpty()) "فاضي" else booksCount(l.size), style = t.bodySmall, color = c.onSurfaceVariant)
         if (s != null) Icon(Icons.EllipsisVertical, null, Modifier.padding(start = 8.dp).offset(x = 8.dp).size(20.dp), tint = c.onSurfaceVariant)
     }
-    if (l.isEmpty()) return@Card Board()
+    if (l.isEmpty()) return@Card
     when (look) {
-        Look.COVERS -> Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            // the board stays where it is while the books move along it
-            Board(Modifier.padding(top = 148.dp))
+        Look.COVERS -> Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             val row = rememberLazyListState()
             LazyRow(Modifier.fadeEnd { row.canScrollForward }, row, horizontalArrangement = Arrangement.spacedBy(14.dp)) { items(l, { it.id }) { b -> CoverTile(b, { onOpen(b) }) { onRead(b) } } }
         }
         Look.SPINES -> l.chunked(8).forEach { row -> Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Row(Modifier.fillMaxWidth().height(158.dp), Arrangement.spacedBy(1.dp), Alignment.Bottom) { row.forEach { b -> Spine(b, Modifier.weight(1f, false)) { onOpen(b) } } }; Board()
+            Row(Modifier.fillMaxWidth().height(158.dp), Arrangement.spacedBy(1.dp), Alignment.Bottom) { row.forEach { b -> Spine(b, Modifier.weight(1f, false)) { onOpen(b) } } }; HorizontalDivider(color = c.outline)     // spines stand on something
         } }
         Look.LIST -> l.forEach { b -> BookRow(b) { onOpen(b) } }
     }
 }
 
-@Composable private fun Board(modifier: Modifier = Modifier) = Image(painterResource(R.drawable.shelf), null, modifier.fillMaxWidth().height(18.dp), contentScale = ContentScale.FillBounds)
+/** How much of a book he has read, as a bar and its number: together wherever a book is shown. */
+@Composable
+fun ReadBar(b: Book, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Bar(b.share, Modifier.weight(1f)); Text(percent(b.percent), Modifier.testTag("read_${b.title}"), style = t.labelMedium, color = c.secondary, maxLines = 1)
+}
 
 /** How the book stands, in a word; null while it is being read. */
 @Composable
 fun says(b: Book): String? = when { b.state == Book.DONE -> "قريته"; !isHere(b) -> "ينتظر ملفه"; b.started -> null; else -> pagesCount(b.pages) }
 
-/** A cover on the board: a touch opens the book's page, a long press goes straight to reading. */
+/** A cover: a touch opens the book's page, a long press goes straight to reading. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CoverTile(b: Book, onOpen: () -> Unit, onRead: () -> Unit) = Column(Modifier.width(103.dp).combinedClickable(role = Role.Button, onLongClickLabel = "اقرأ", onLongClick = onRead, onClick = onOpen).testTag("book_${b.title}")) {
     BookCover(b, Modifier.fillMaxWidth().height(149.dp).shadow(5.dp, MaterialTheme.shapes.extraSmall), t.titleSmall)
-    Text(b.title, Modifier.padding(top = 22.dp), style = t.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    val word = says(b); if (word != null) Text(word, style = t.bodySmall, color = if (b.state == Book.DONE) c.tertiary else c.onSurfaceVariant, maxLines = 1) else Bar(b.share, Modifier.padding(vertical = 6.dp).semantics { contentDescription = "قريت ${percent(b.percent)}" })
+    Text(b.title, Modifier.padding(top = 10.dp), style = t.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val word = says(b); if (word != null) Text(word, style = t.bodySmall, color = if (b.state == Book.DONE) c.tertiary else c.onSurfaceVariant, maxLines = 1) else ReadBar(b)
 }
 
 @Composable
@@ -214,7 +216,7 @@ private fun BookRow(b: Book, onOpen: () -> Unit) = Row(Modifier.fillMaxWidth().c
     BookCover(b, Modifier.width(54.dp).aspectRatio(.69f), t.labelSmall)
     Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
         Text(b.title, style = t.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); if (b.author.isNotBlank()) Text(b.author, style = t.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val word = says(b); Text(word ?: "صفحة ${b.page} من ${b.pages}، ${percent(b.percent)}", style = t.bodySmall, color = if (b.state == Book.DONE) c.tertiary else c.onSurfaceVariant); if (word == null) Bar(b.share)
+        val word = says(b); Text(word ?: "صفحة ${b.page} من ${b.pages}", style = t.bodySmall, color = if (b.state == Book.DONE) c.tertiary else c.onSurfaceVariant); if (word == null) ReadBar(b)
     }
 }
 

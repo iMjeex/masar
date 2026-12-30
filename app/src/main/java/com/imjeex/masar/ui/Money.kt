@@ -150,13 +150,13 @@ private fun MoneyHome(all: All, b: Money, mo: Month, m: Moment, app: App, say: S
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             val bills = b.duesOf(mo); val goals = b.plansOf(Due.GOAL)
-            Tile("التزاماتك", if (bills.isEmpty()) "إيجار، جوال، أقساط" else "دفعت ${bills.count { it.paid }} من\u00A0${bills.size}", R.drawable.money_bills, Modifier.weight(1f).testTag("go_bills")) { go("bills") }
+            Tile("الالتزامات", if (bills.isEmpty()) "إيجار، جوال، أقساط" else "دفعت ${bills.count { it.paid }} من\u00A0${bills.size}", R.drawable.money_bills, Modifier.weight(1f).testTag("go_bills")) { go("bills") }
             Tile("الادخار", if (goals.isEmpty()) "أضف هدف ادخار" else goals.maxBy { b.share(it) }.let { "${it.name} \u200E${(b.share(it) * 100).toInt()}%" }, jar(goals.maxOfOrNull { b.share(it) } ?: 0f), Modifier.weight(1f).testTag("go_goals")) { go("goals") }
         }
         Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) {
             val debts = b.plansOf(Due.DEBT); val owe = debts.sumOf { (it.target - b.reached(it)).coerceAtLeast(0) }; val more = b.incomesOf(mo).sumOf { it.amount }
             Tile("الديون", if (debts.isEmpty()) "ما عليك شي مسجل" else if (owe == 0L) "سددتها كلها" else "باقي ${money(owe)}", chain(if (owe == 0L) 1f else debts.sumOf { b.reached(it).coerceAtMost(it.target) }.toFloat() / debts.sumOf { it.target }), Modifier.weight(1f).testTag("go_debts")) { go("debts") }
-            Tile("دخلك", if (more == 0L) if (b.carried(mo) > 0) "معه فائض ${secret(b.carried(mo))}" else "الراتب والدخل الإضافي" else "جاك زيادة\u00A0${money(more)}", R.drawable.money_salary, Modifier.weight(1f).testTag("go_incomes")) { go("incomes") }
+            Tile("الدخل", if (more == 0L) if (b.carried(mo) > 0) "معه فائض ${secret(b.carried(mo))}" else "الراتب والدخل الإضافي" else "جاك زيادة\u00A0${money(more)}", R.drawable.money_salary, Modifier.weight(1f).testTag("go_incomes")) { go("incomes") }
         }
         Card(Modifier.fillMaxWidth(), pad = 0) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) { CardTitle("المصاريف", Modifier.weight(1f)); TextButton({ go("spends") }, Modifier.defaultMinSize(minWidth = 1.dp).testTag("go_spends")) { Text("كلها", style = t.titleSmall, color = c.tertiary) } }
@@ -208,7 +208,7 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val text = secret(free.coerceAtLeast(0)); Text(text, Modifier.testTag("free"), style = t.displayLarge.copy(fontSize = if (text.length > 7) 34.sp else 44.sp, lineHeight = 54.sp), color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
                 }
-                Text(if (mo.salary == 0L) "يطلع لك المتبقي هنا بعد نزول الراتب" else if (late) "وصل موعد راتبك" else if (left == 1) "باقي يوم" else "باقي ${days(left)}" + if (income > 0 && free in 1..<income && !LocalCovered.current) "، والآمن ${percent(free, income)} من دخلك" else "", style = t.bodyMedium, color = c.onSurfaceVariant)
+                Text(if (mo.salary == 0L) "يطلع لك المتبقي هنا بعد نزول الراتب" else if (late) "وصل موعد راتبك" else if (left == 1) "باقي يوم" else "باقي ${days(left)}" + if (income > 0 && free in 1..<income && !LocalCovered.current) "، والآمن ${percent(free, income)} من الدخل" else "", style = t.bodyMedium, color = c.onSurfaceVariant)
             }
             Image(painterResource(R.drawable.money_pouch), null, Modifier.size(96.dp))
         }
@@ -216,14 +216,14 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
         // these two move with every tick on a bill; the safe one does not, for what is not paid yet is held out of it
         if (mo.salary > 0) Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
             val owed = b.counted(mo); val sum = owed.sumOf { it.amount }
-            Column(Modifier.weight(1f)) { Text("معك الحين", style = t.bodySmall, color = c.onSurfaceVariant); Text(secret(b.inHand(mo)), Modifier.testTag("in_hand"), style = t.titleMedium, maxLines = 1) }
-            if (sum > 0) Column(Modifier.weight(1f)) { Text("دفعت من التزاماتك", style = t.bodySmall, color = c.onSurfaceVariant); Text("${money(owed.filter { it.paid }.sumOf { it.amount })} من ${money(sum)}", Modifier.testTag("paid_of"), style = t.titleMedium, maxLines = 1) }
+            Column(Modifier.weight(1f)) { Text("الموجود الحين", style = t.bodySmall, color = c.onSurfaceVariant); Text(secret(b.inHand(mo)), Modifier.testTag("in_hand"), style = t.titleMedium, maxLines = 1) }
+            if (sum > 0) Column(Modifier.weight(1f)) { Text("المدفوع من الالتزامات", style = t.bodySmall, color = c.onSurfaceVariant); Text("${money(owed.filter { it.paid }.sumOf { it.amount })} من ${money(sum)}", Modifier.testTag("paid_of"), style = t.titleMedium, maxLines = 1) }
         }
         if (free < 0 && income > 0) Note("التزاماتك وصرفك أكثر من دخلك بـ${secret(-free)} ريال. أجّل منها اللي تقدر عليه.", Icons.Info, 0, Modifier.padding(top = 12.dp))
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(if (how) "أخفِها" else "تفاصيل الحسبة", style = t.titleSmall, color = c.tertiary); Icon(Icons.ChevronDown, null, Modifier.size(16.dp).graphicsLayer { rotationZ = if (how) 180f else 0f }, tint = c.tertiary) }
         AnimatedVisibility(how) {
             Column(Modifier.padding(top = 6.dp)) {
-                Line("دخلك", b.earned(mo), "incomes", go, own = true); if (b.carried(mo) > 0) Line("فائض راتب ${b.before(mo)?.let { Days.salaryMonth(it.nextPay) }.orEmpty()}", b.carried(mo), "incomes", go, "line_carry", own = true); Line("الفواتير", -b.held(mo, Due.BILL), "bills", go); Line("الادخار", -b.held(mo, Due.GOAL), "goals", go); Line("أقساط الديون", -b.held(mo, Due.DEBT), "debts", go); Line("اللي صرفته", -b.spent(mo), "spends", go)
+                Line("الدخل", b.earned(mo), "incomes", go, own = true); if (b.carried(mo) > 0) Line("فائض راتب ${b.before(mo)?.let { Days.salaryMonth(it.nextPay) }.orEmpty()}", b.carried(mo), "incomes", go, "line_carry", own = true); Line("الفواتير", -b.held(mo, Due.BILL), "bills", go); Line("الادخار", -b.held(mo, Due.GOAL), "goals", go); Line("أقساط الديون", -b.held(mo, Due.DEBT), "debts", go); Line("اللي صرفته", -b.spent(mo), "spends", go)
                 HorizontalDivider(Modifier.padding(vertical = 4.dp), color = c.outlineVariant); Line("الباقي", free, null, go, own = true); val wait = b.duesOf(mo).filter { !it.paid }.sumOf { it.amount }
                 if (wait > 0) Text("منها ${money(wait)} ريال محجوزة لشي ما دفعته للحين.", style = t.bodySmall, color = c.onSurfaceVariant)
                 Text("الفواتير والأقساط محجوزة من راتبك حتى قبل ما تدفعها، عشان ما تنصرف بالغلط.", style = t.bodySmall, color = c.onSurfaceVariant)
@@ -256,7 +256,7 @@ private fun QuickCard(b: Money, mo: Month, today: Long, dayStart: Int, app: App,
             Text((if (q.back) "+" else "") + money(sum(i, q)), Modifier.testTag("sum_$i"), style = t.titleMedium); Icon(Icons.Pencil, null, Modifier.size(16.dp), tint = c.outline)
         }
     }
-    read.filter { !it.back }.firstNotNullOfOrNull { b.billIn(mo, it.name) }?.let { Note("«${it.name}» محجوزة من راتبك في «التزاماتك». لو هذي هي، علّمها مدفوعة هناك بدل ما تنحسب مرتين.", Icons.Info, 4, Modifier.padding(top = 8.dp).testTag("quick_bill")) }
+    read.filter { !it.back }.firstNotNullOfOrNull { b.billIn(mo, it.name) }?.let { Note("«${it.name}» محجوزة من راتبك في «الالتزامات». لو هذي هي، علّمها مدفوعة هناك بدل ما تنحسب مرتين.", Icons.Info, 4, Modifier.padding(top = 8.dp).testTag("quick_bill")) }
     // the button has to come up over the keyboard as the lines are read
     val seen = remember { BringIntoViewRequester() }; val keys = WindowInsets.isImeVisible; LaunchedEffect(read.size, keys) { if (read.isNotEmpty() && keys) { delay(350); seen.bringIntoView() } }
     if (read.isNotEmpty()) Box(Modifier.bringIntoViewRequester(seen).padding(bottom = 6.dp)) {
@@ -340,17 +340,17 @@ fun CategoryLine(b: Money, mo: Month, x: Category, modifier: Modifier = Modifier
 @Composable
 private fun Where(b: Money, mo: Month, m: Moment, dayStart: Int) = Card(Modifier.fillMaxWidth().testTag("where")) {
     val drains = b.drains(mo); val held = b.duesOf(mo).sumOf { it.amount }; val income = b.income(mo).coerceAtLeast(1)
-    CardTitle("توزيع راتبك"); val covered = LocalCovered.current
+    CardTitle("توزيع الراتب"); val covered = LocalCovered.current
     if (mo.salary == 0L) { Text("يطلع لك التوزيع هنا بعد نزول الراتب.", Modifier.testTag("where_waits"), style = t.bodyMedium, color = c.onSurfaceVariant); return@Card }
     if (drains.isEmpty() && held == 0L) { Text("أول ما تسجّل فاتورة أو مصروف يطلع لك التوزيع هنا.", style = t.bodyMedium, color = c.onSurfaceVariant); return@Card }
     val parts = buildList {
-        if (held > 0) add(Triple("التزاماتك", held, c.secondary)); drains.forEach { add(Triple(it.name, it.amount, moneyColor(it.category.color))) }
+        if (held > 0) add(Triple("الالتزامات", held, c.secondary)); drains.forEach { add(Triple(it.name, it.amount, moneyColor(it.category.color))) }
         if (!covered) b.free(mo).let { if (it > 0) add(Triple("الباقي", it, c.surfaceContainerHighest)) }
     }
     val sum = parts.sumOf { it.second }.toFloat()
     val pcts = if (covered || b.free(mo) >= 0) shares(parts.map { it.second }) else parts.map { percent(it.second, income) }
     Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
-        Canvas(Modifier.size(124.dp).semantics { contentDescription = "توزيع راتبك: " + parts.indices.joinToString("، ") { "${parts[it].first} ${pcts[it]}" } }) {
+        Canvas(Modifier.size(124.dp).semantics { contentDescription = "توزيع الراتب: " + parts.indices.joinToString("، ") { "${parts[it].first} ${pcts[it]}" } }) {
             val w = 22.dp.toPx(); var at = -90f; val gap = if (parts.size > 1) 2f else 0f
             parts.forEach { (_, a, color) -> val turn = 360f * a / sum; drawArc(color, at + gap / 2, (turn - gap).coerceAtLeast(.5f), false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w)); at += turn }
         }

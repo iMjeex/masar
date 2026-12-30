@@ -81,7 +81,7 @@ private fun Source(value: String, tag: String, onChange: (String) -> Unit) = Fie
 fun ExtraSheet(app: App, close: () -> Unit, say: Say) = Sheet(close, "extra_sheet", "مصدر دخل إضافي") {
     var sum by rememberSaveable { mutableStateOf("") }; var from by rememberSaveable { mutableStateOf("") }; var saved by remember { mutableStateOf(false) }
     MoneyField(sum, { sum = it }, "المبلغ", "income_amount", big = true); Source(from, "income_from") { from = it }
-    MainButton("أضفه", Modifier.fillMaxWidth().testTag("income_save"), enabled = amount(sum) > 0) { if (!saved) { saved = true; app.addIncome(amount(sum), from.trim()); say("انضاف ${money(amount(sum))} لدخلك", null) {}; close() } }
+    MainButton("أضفه", Modifier.fillMaxWidth().testTag("income_save"), enabled = amount(sum) > 0) { if (!saved) { saved = true; app.addIncome(amount(sum), from.trim()); say("انضاف ${money(amount(sum))} للدخل", null) {}; close() } }
 }
 
 @Composable
@@ -100,7 +100,7 @@ fun BillSheet(d: Due?, mo: Month, m: Moment, app: App, close: () -> Unit) = Shee
     if (d?.paid != true && mo.salary > 0) Since(now) { now = it }
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("bill_save"), enabled = name.isNotBlank() && amount(sum) > 0) { if (!saved) { saved = true; app.saveBill(d, name.trim(), amount(sum), monthly, now); ask(); close() } }
     if (d != null && d.paid && d.monthly) Remove("وقّفها من الشهر الجاي", "bill_stop", "إيقاف «${d.name}»", "ما تنزل لك الشهر الجاي، واللي دفعته هالشهر يبقى محسوب.", "وقّفها") { app.stopBill(d); close() }
-    if (d != null) Remove("احذف الفاتورة", "bill_remove", "حذف «${d.name}»", if (d.month < 0) "ما تنزل لك مع راتبك الجاي." else if (d.paid) "تنشال هي ودفعتها كأنها ما انسجلت، ويرجع ${money(d.amount)} لـ«آمن للصرف» و«معك الحين». لو دفعتها فعلاً، وقّفها بدل ما تحذفها." else "يرجع ${money(d.amount)} لـ«آمن للصرف» وحد يومك، وما تنزل لك الشهر الجاي.") { app.dropDue(d); close() }
+    if (d != null) Remove("احذف الفاتورة", "bill_remove", "حذف «${d.name}»", if (d.month < 0) "ما تنزل لك مع راتبك الجاي." else if (d.paid) "تنشال هي ودفعتها كأنها ما انسجلت، ويرجع ${money(d.amount)} لـ«آمن للصرف» و«الموجود الحين». لو دفعتها فعلاً، وقّفها بدل ما تحذفها." else "يرجع ${money(d.amount)} لـ«آمن للصرف» وحد يومك، وما تنزل لك الشهر الجاي.") { app.dropDue(d); close() }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

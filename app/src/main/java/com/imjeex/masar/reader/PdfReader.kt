@@ -45,6 +45,7 @@ import com.imjeex.masar.data.Highlight
 import com.imjeex.masar.data.Ids
 import com.imjeex.masar.data.Nail
 import com.imjeex.masar.data.Shelves
+import com.imjeex.masar.data.toolName
 import com.imjeex.masar.data.Word
 import com.imjeex.masar.pdf.Chapters
 import com.imjeex.masar.pdf.PageImage
@@ -105,8 +106,8 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
     val cur = slide ?: pager.currentPage
     val paper = Color(p.pageColor); val filter = remember(p.pageColor, p.textColor) { paint(p.pageColor, p.textColor) }
     // the text of the book, and where its words stand on these pages: with them everything he does with words is done on the page itself
-    val ctx = LocalContext.current; var version by remember { mutableIntStateOf(0) }
-    val texts by produceState<List<String>?>(null, book.text, version) { value = if (book.hasText) app.library.texts(s.id) else null }
+    val ctx = LocalContext.current; 
+    val texts by produceState<List<String>?>(null, book.text) { value = if (book.hasText) app.library.texts(s.id) else null }
     val words = remember { Opening.words(ctx.applicationContext, app.library.pdf(s.id)) }; DisposableEffect(words) { onDispose { words.close() } }
     val speaking by Voice.state.collectAsState()
     var marker by remember { mutableStateOf(false) }; var editing by remember { mutableStateOf<Highlight?>(null) }; var noting by remember { mutableStateOf<Highlight?>(null) }; var newWord by remember { mutableStateOf<Word?>(null) }
@@ -207,7 +208,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
         val nailHere = nail?.page == cur
         ReaderTop(quiet, book.title, chapters?.getOrNull(chapter)?.title?.ifEmpty { null }, { nav.back() }) {
             if ("pin" !in hidden) ToolIcon(if (nailHere) Icons.PinOff else Icons.Pin, if (nailHere) "شيل المسمار" else "ثبّت المسمار", false, "pin_btn") { if (nailHere) pullNail() else nailing = true }
-            if (book.hasText && "marker" !in hidden) ToolIcon(Icons.Highlighter, "قلم التظليل", false, "marker_btn") { marker = true }
+            if (book.hasText && "marker" !in hidden) ToolIcon(Icons.Highlighter, toolName("marker"), false, "marker_btn") { marker = true }
             ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { open = Open.MORE }
         }
         ReaderBottom(quiet, cur, pdf.count, cur, pdf.count, !ltr, { slide = it }, { slide?.let { i -> leap(i); slide = null } }, above = {
@@ -216,12 +217,12 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
             ListenBar(p, chapters.orEmpty(), ::listen) { picking = true }
             if (cur >= pdf.count - 1) FinishedIt(book, today, ::say)
         }) {
-            if ("chapters" !in hidden) Tool(Icons.List, "الفصول", "tool_btn_chapters") { open = Open.CHAPTERS }
-            if ("font" !in hidden) Tool(Icons.Palette, "العرض", "font_btn") { open = Open.LOOK }
-            if (book.hasText && "listen" !in hidden) Tool(Icons.Headphones, "استماع", "tool_btn_listen", speaking?.playing == true) { listen() }
-            if ("sounds" !in hidden) Tool(Icons.AudioLines, "أصوات", "tool_btn_sounds", sound != null) { open = Open.SOUNDS }
-            if (book.hasText && "search" !in hidden) Tool(Icons.Search, "بحث", "search_btn") { open = Open.SEARCH }
-            if (!book.hasText && "jump" !in hidden) Tool(Icons.Hash, "صفحة", "jump_btn") { open = Open.JUMP }
+            if ("chapters" !in hidden) Tool(Icons.List, toolName("chapters"), "tool_btn_chapters") { open = Open.CHAPTERS }
+            if ("font" !in hidden) Tool(Icons.Palette, toolName("font"), "font_btn") { open = Open.LOOK }
+            if (book.hasText && "listen" !in hidden) Tool(Icons.Headphones, toolName("listen"), "tool_btn_listen", speaking?.playing == true) { listen() }
+            if ("sounds" !in hidden) Tool(Icons.AudioLines, toolName("sounds"), "tool_btn_sounds", sound != null) { open = Open.SOUNDS }
+            if (book.hasText && "search" !in hidden) Tool(Icons.Search, toolName("search"), "search_btn") { open = Open.SEARCH }
+            if (!book.hasText && "jump" !in hidden) Tool(Icons.Hash, toolName("jump"), "jump_btn") { open = Open.JUMP }
         }
         ModeHint(if (nailing) "المس السطر اللي وقفت عنده" else null, "إلغاء", "nail_cancel") { nailing = false }
         ModeHint(if (marker) "مرّر إصبعك على السطر عشان تظلّله" else null, "خلصت", "marker_done") { marker = false }
@@ -240,7 +241,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
     when (open) {
         Open.CHAPTERS -> ChaptersSheet(book, chapters, cur, Int.MAX_VALUE, close) { ch -> close(); leap(ch.page, ch.offset) }
         Open.SOUNDS -> SoundsSheet(p, close)
-        Open.SEARCH -> SearchSheet(s.id, texts.orEmpty(), close, { page, off, n -> close(); leap(page, off, n) }) { version++ }
+        Open.SEARCH -> SearchSheet(texts.orEmpty(), close, { page, off, n -> close(); leap(page, off, n) })
         Open.JUMP -> JumpDialog(pdf.count, close) { page -> close(); leap(page) }
         Open.TOOLS -> ToolsSheet(p, close)
         Open.MORE -> Sheet(close, "more_sheet", book.title) { Column {
@@ -248,8 +249,8 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
                 ActionRow(Icons.Pin, "روح للمسمار", Modifier.testTag("goto_pin"), sub = "صفحة ${n.page + 1}") { close(); leap(n.page, if (n.inText) n.offset else 0) }
                 ActionRow(Icons.PinOff, "شيل المسمار", Modifier.testTag("remove_pin")) { close(); pullNail() }
             }
-            if ("jump" !in hidden) ActionRow(Icons.Hash, "روح لصفحة", Modifier.testTag("jump_row")) { open = Open.JUMP }
-            if ("highlights" !in hidden && book.hasText) ActionRow(Icons.Highlighter, "محفوظات الكتاب", Modifier.testTag("to_marks")) { close(); nav.go(Screen.Kept(s.id)) }
+            if ("jump" !in hidden) ActionRow(Icons.Hash, toolName("jump"), Modifier.testTag("jump_row")) { open = Open.JUMP }
+            if ("highlights" !in hidden && book.hasText) ActionRow(Icons.Highlighter, toolName("highlights"), Modifier.testTag("to_marks")) { close(); nav.go(Screen.Kept(s.id)) }
             ActionRow(Icons.BookOpen, "صفحة الكتاب", Modifier.testTag("to_book")) { close(); nav.go(Screen.BookPage(s.id)) }
             ActionRow(Icons.Settings, "رتّب أزرار القارئ", Modifier.testTag("to_tools")) { open = Open.TOOLS }
         } }
