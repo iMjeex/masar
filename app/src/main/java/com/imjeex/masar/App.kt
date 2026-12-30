@@ -73,7 +73,7 @@ class App : Application() {
 
     private val taking = Mutex()
     /** Books that came in and were not looked at yet, or whose look was cut off: their words are taken out of the file, one book after the other. */
-    fun takeTexts() = scope.launch { taking.withLock {
+    fun takeTexts() = scope.launch(Dispatchers.IO) { taking.withLock {
         library.settle(dao.bookList())
         dao.bookList().filter { (it.text < Book.TEXT || library.anew(it.id).exists()) && library.pdf(it.id).exists() }.sortedByDescending { it.addedAt }.forEach { b -> runCatching { library.takeText(this@App, b.id) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; android.util.Log.w("masar", "text of a book", it) } }
     } }

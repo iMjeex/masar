@@ -268,10 +268,10 @@ class BooksTest {
     }
     /** The name of a chapter that stands at the top of its pages is no part of their text; where it is the title it stays. */
     @Test fun theNameAtTheTopOfAPageIsNotItsText() {
-        val t = com.imjeex.masar.pdf.TextLayer; val first = List(40) { if (it in 10..18 && it % 2 == 0) "عبيد العاطفة" else "سطر رقم $it من الكتاب" }; assertEquals(setOf("عبيد العاطفة"), t.findHeaders(first))
+        val t = com.imjeex.masar.pdf.TextLayer; val first = List(40) { if (it in 10..18 && it % 2 == 0) "حديث المساء" else "سطر رقم $it من الكتاب" }; assertEquals(setOf("حديث المساء"), t.findHeaders(first))
         fun l(s: String, y: Float, size: Float) = com.imjeex.masar.pdf.TextLayer.Line(s, 0f, 300f, y, true, size)
-        val small = mapOf("عبيد العاطفة" to 6f)
-        assertEquals("وعلى المنوال نفسه", t.pageText(listOf(l("عبيد العاطفة", 500f, 6f), l("وعلى المنوال نفسه", 480f, 9f)), small.keys, sizes = small)); assertTrue(t.pageText(listOf(l("عبيد العاطفة", 500f, 14f), l("وعلى المنوال نفسه", 480f, 9f)), small.keys, sizes = small).startsWith("عبيد العاطفة"))
+        val small = mapOf("حديث المساء" to 6f)
+        assertEquals("وكان اليوم هادئا", t.pageText(listOf(l("حديث المساء", 500f, 6f), l("وكان اليوم هادئا", 480f, 9f)), small.keys, sizes = small)); assertTrue(t.pageText(listOf(l("حديث المساء", 500f, 14f), l("وكان اليوم هادئا", 480f, 9f)), small.keys, sizes = small).startsWith("حديث المساء"))
     }
     @Test fun aNameThatIsNoWordIsLeftAsItStands() = assertEquals("قال كاتشادوريان إن بريلينجر هنا", com.imjeex.masar.pdf.PlacedText.rows(laid("قال كاتشادوريان إن بريلينجر هنا", false, false)).single().text)
     @Test fun theWordsOfArabicAreKnown() {
