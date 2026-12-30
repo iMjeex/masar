@@ -36,7 +36,7 @@ fun Series.changed(e: Event, seen: Long, to: Event, today: Long, carried: Boolea
     if (!e.again && !new.again) { val x = new.copy(link = e.link, until = 0, date = 0); return Series(events.map { if (it.id == e.id) x else it }, done, x) }
     val after = events.filter { it.id != e.id && it.day > e.day }.sortedBy { it.day }; val kind = e.again && new.again && new.every == e.every
     /** What a later piece had as [e] has it, it goes on having as he has it now. */
-    fun like(p: Event) = p.copy(title = if (p.title == e.title) new.title else p.title, color = if (p.color == e.color) new.color else p.color, sound = if (p.sound == e.sound) new.sound else p.sound, loud = if (p.loud == e.loud) new.loud else p.loud).let { if (p.minute == e.minute && p.part == e.part) it.copy(minute = new.minute, part = new.part) else it }
+    fun like(p: Event) = p.copy(title = if (p.title == e.title) new.title else p.title, color = if (p.color == e.color) new.color else p.color, sound = if (p.sound == e.sound) new.sound else p.sound, loud = if (p.loud == e.loud) new.loud else p.loud, before = if (p.before == e.before) new.before else p.before, alarm = if (p.alarm == e.alarm) new.alarm else p.alarm).let { if (p.minute == e.minute && p.part == e.part) it.copy(minute = new.minute, part = new.part) else it }
     if (kind && new.day == seen && (e.every != Event.WEEK || new.days == e.days) && new.minute == e.minute && new.part == e.part) { val x = new.copy(day = e.day, until = e.until, date = e.date, link = e.link); return Series(events.map { if (it.id == e.id) x else if (it in after) like(it) else it }, done, x) }
 
     // his day is past the end of this piece: he means the one that holds then, and says anew what was only to come

@@ -181,15 +181,17 @@ private fun Block(e: Event, done: Boolean, modifier: Modifier) = Row(modifier.he
 
 private const val ONCE = -1
 /** The phone's own list of tones, with a taste of each. */
-private fun tonePicker(now: String) = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL).putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "صوت التنبيه")
-    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true).putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
-    .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, if (now.isEmpty()) RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) else Uri.parse(now))
-private fun pickedTone(i: Intent?): String = i?.let { IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java) }?.takeIf { it != RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) }?.toString().orEmpty()
+/** The phone's own list: of its alarms for an alarm, of its notices for a short tone. */
+private fun kindOf(alarm: Boolean) = if (alarm) RingtoneManager.TYPE_ALARM else RingtoneManager.TYPE_NOTIFICATION
+private fun tonePicker(now: String, alarm: Boolean) = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, kindOf(alarm)).putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, if (alarm) "صوت المنبه" else "صوت التنبيه")
+    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true).putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, RingtoneManager.getDefaultUri(kindOf(alarm)))
+    .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, if (now.isEmpty()) RingtoneManager.getDefaultUri(kindOf(alarm)) else Uri.parse(now))
+private fun pickedTone(i: Intent?, alarm: Boolean): String = i?.let { IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java) }?.takeIf { it != RingtoneManager.getDefaultUri(kindOf(alarm)) }?.toString().orEmpty()
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EventSheet(e: Event?, day0: Long, today: Long, l: Life, app: App, say: Say, another: (() -> Unit)? = null, shown: LongRange = weekOf(day0)..weekOf(day0) + 6, close: () -> Unit) = Sheet(close, "event_sheet", if (e == null) "نشاط أو موعد" else "عدّل «${e.title}»") {
-    var title by rememberSaveable { mutableStateOf(e?.title.orEmpty()) }; var picked by rememberSaveable { mutableLongStateOf(day0) }; var minute by rememberSaveable { mutableIntStateOf(e?.minute ?: -1) }; var every by rememberSaveable { mutableIntStateOf(if (e?.again == true) e.every else ONCE) }; var sound by rememberSaveable { mutableStateOf(e?.sound.orEmpty()) }; var loud by rememberSaveable { mutableStateOf(e?.loud ?: false) }; var color by rememberSaveable { mutableIntStateOf(e?.color ?: 1) }; var days by rememberSaveable { mutableIntStateOf(if (e != null && e.again && e.every == Event.WEEK) e.days else bitOf(day0)) }
+    var title by rememberSaveable { mutableStateOf(e?.title.orEmpty()) }; var picked by rememberSaveable { mutableLongStateOf(day0) }; var minute by rememberSaveable { mutableIntStateOf(e?.minute ?: -1) }; var every by rememberSaveable { mutableIntStateOf(if (e?.again == true) e.every else ONCE) }; var sound by rememberSaveable { mutableStateOf(e?.sound.orEmpty()) }; var loud by rememberSaveable { mutableStateOf(e?.loud ?: false) }; var before by rememberSaveable { mutableIntStateOf(e?.before ?: Event.HALF) }; var alarm by rememberSaveable { mutableStateOf(e?.alarm ?: false) }; var other by rememberSaveable { mutableStateOf("") }; var color by rememberSaveable { mutableIntStateOf(e?.color ?: 1) }; var days by rememberSaveable { mutableIntStateOf(if (e != null && e.again && e.every == Event.WEEK) e.days else bitOf(day0)) }
     var picking by remember { mutableStateOf(false) }; var timing by remember { mutableStateOf(false) }; var saved by remember { mutableStateOf(false) }; val ask = askNotices(); val now = Clock.now(); val again = every != ONCE; val draft = LocalDraft.current; val quiet = app.all.collectAsState().value.prefs.hush
     if (e != null && (day0 <= today || another != null)) KeptAtOnce { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (day0 <= today) { val done = l.isDone(e, day0); Chip(if (done) "تم" else "علّمه تم", done, Modifier.testTag("event_done")) { app.toggleEvent(e, day0) } }
@@ -216,17 +218,25 @@ fun EventSheet(e: Event?, day0: Long, today: Long, l: Life, app: App, say: Say, 
     }
     SettingRow(Icons.Clock, "الساعة", null, if (minute >= 0) Days.clock(minute) else "اختر الساعة", Modifier.testTag("event_time")) { timing = true }
     val part = if (minute >= 0) partOf(minute) else e?.part ?: 0; val timed = minute >= 0 || e != null && e.minute < 0     // one from before, without an hour, may stay so
-    val shape = Event(e?.id ?: 0, title, day, part, minute, again, color, 0, maxOf(every, 0), sound, loud, if (every == Event.WEEK) daysOf(days, day) else dateOf(e, day0, day, every))
+    val shape = Event(e?.id ?: 0, title, day, part, minute, again, color, 0, maxOf(every, 0), sound, loud, if (every == Event.WEEK) daysOf(days, day) else dateOf(e, day0, day, every), before = before, alarm = alarm)
     val start = if (minute < 0) 0L else eventMs(if (again) (shape.after(today - 1).let { d -> if (d == today && eventMs(d, minute) <= now) shape.after(today) else d } ?: day) else day, minute)
-    val late = minute >= 0 && !again && start <= now; val leads = if (minute < 0) emptyList() else LEADS.filter { val at = start - it * 60_000L; (again || at > now) && (loud || !quiet.has(at)) }
-    val rest = leads.drop(1).joinToString("") { "، ثم " + when (it) { 20 -> "20 دقيقة"; 10 -> "10"; else -> "دقيقة" } }
+    val late = minute >= 0 && !again && start <= now; val (ahead, gone) = shape.leads.filter { it > 0 }.partition { again || start - it * 60_000L > now }; fun names(l: List<Int>) = l.joinToString(" و") + " دقيقة"
     if (again) Text(when (every) { Event.DAY -> if (day > today) "كل يوم، من ${dayName(day, today)}." else "كل يوم."; Event.MONTH -> shape.anchor.let { n -> "كل شهر يوم $n." + if (n > 28) " وفي الشهر الأقصر يجي آخر يوم منه." else "" }; else -> "كل ${(0..6L).map { weekOf(day0) + it }.filter { shape.days and bitOf(it) != 0 }.joinToString(" و") { Days.weekday(it).removePrefix("ال") }}." }, Modifier.testTag("event_when"), style = t.bodySmall, color = c.onSurfaceVariant)
-    if (minute >= 0) Text(if (late) "هالوقت راح، وما فيه تذكير له." else when (leads.firstOrNull()) { null -> if (quiet.has(start - 60_000L)) "هذا وقت هدوئك، فما يرن. يجيك إشعار باسمه لما يخلص." else "باقي عليه أقل من دقيقة."; 30 -> "أذكّرك قبله بنص ساعة$rest."; 20 -> "أذكّرك قبله بـ20 دقيقة$rest."; 10 -> "أذكّرك قبله بـ10 دقايق$rest."; else -> "أذكّرك قبله بدقيقة." }, Modifier.testTag("event_says"), style = t.bodySmall, color = if (late) c.error else c.onSurfaceVariant)
+    if (minute >= 0) Text(when {
+        late -> "هالوقت راح، وما فيه تذكير له."
+        !loud && quiet.has(start) -> "هذا وقت هدوئك، فما يرن. يجيك إشعار باسمه لما يخلص."
+        else -> (if (alarm) "يرن لين توقفه، الساعة ${Days.clock(minute)}" else "أنبّهك الساعة ${Days.clock(minute)}") + (if (ahead.isEmpty()) "." else "، وقبلها بـ${names(ahead)}.") + if (gone.isEmpty()) "" else " والتنبيه اللي قبلها بـ${names(gone)} فات وقته."
+    }, Modifier.testTag("event_says"), style = t.bodySmall, color = if (late) c.error else c.onSurfaceVariant)
     if (minute >= 0 && l.events.any { it.minute >= 0 }) Unheard()
     if (late && day == today) Chip("خلّه بكرة", false, Modifier.testTag("event_tomorrow")) { picked = today + 1 }
     if (minute >= 0) {
-        val ctx = LocalContext.current; val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (r.resultCode == Activity.RESULT_OK) { sound = pickedTone(r.data); draft?.touched = true } }
-        SettingRow(Icons.Music, "صوت التنبيه", null, remember(sound) { ctx.toneName(sound) }, Modifier.testTag("event_sound")) { runCatching { pick.launch(tonePicker(sound)) }.onFailure { say("ما لقيت قائمة الأصوات في جوالك", null) {} } }
+        val ctx = LocalContext.current; val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (r.resultCode == Activity.RESULT_OK) { sound = pickedTone(r.data, alarm); draft?.touched = true } }
+        Text("تنبيه قبل الموعد (اختياري)", style = t.titleSmall, color = c.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { listOf(Event.HALF to "30 دقيقة", Event.QUARTER to "15 دقيقة").forEach { (k, name) -> Chip(name, before and k != 0, Modifier.testTag("before_$k")) { before = before xor k } } }
+        Text("لما يجي وقته", style = t.titleSmall, color = c.onSurfaceVariant)
+        // each kind keeps the tone he picked for it
+        Segments(listOf(false to "نغمة قصيرة", true to "منبه"), alarm, "event_alarm", Modifier.fillMaxWidth()) { v -> if (v != alarm) { draft?.touched = true; alarm = v; val was = sound; sound = other; other = was } }
+        SettingRow(Icons.Music, if (alarm) "صوت المنبه" else "صوت التنبيه", null, remember(sound) { ctx.toneName(sound) }, Modifier.testTag("event_sound")) { runCatching { pick.launch(tonePicker(sound, alarm)) }.onFailure { say("ما لقيت قائمة الأصوات في جوالك", null) {} } }
         if (quiet.on) Chip("يرن حتى في وقت الهدوء", loud, Modifier.testTag("event_loud")) { loud = !loud }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { listOf(1, 0, 4, 3, 5, 6, 2).forEach { i -> Box(Modifier.weight(1f).height(48.dp).clip(CircleShape).selectable(i == color, role = Role.RadioButton, onClick = draft.touching { color = i }).semantics { contentDescription = "لون ${i + 1}" }, Alignment.Center) { Box(Modifier.size(if (i == color) 36.dp else 28.dp).clip(CircleShape).background(moneyColor(i)).then(if (i == color) Modifier.border(3.dp, c.onSurface, CircleShape) else Modifier)) } } }
@@ -234,7 +244,7 @@ fun EventSheet(e: Event?, day0: Long, today: Long, l: Life, app: App, say: Say, 
     MainButton("احفظ", Modifier.fillMaxWidth().testTag("event_save"), enabled = needs.isEmpty()) {
         if (!saved) {
             saved = true; val p = part; val base = e ?: Event(Ids.next(), "", day, p)
-            val new = base.copy(title = title.trim(), day = day, part = p, minute = minute, again = again, color = color, every = maxOf(every, 0), sound = sound, loud = loud, date = if (every == Event.WEEK) shape.date else 0)
+            val new = base.copy(title = title.trim(), day = day, part = p, minute = minute, again = again, color = color, every = maxOf(every, 0), sound = sound, loud = loud, before = before, alarm = alarm, date = if (every == Event.WEEK) shape.date else 0)
             if (e == null) { app.saveEvent(new); if (day !in shown) say("انحفظ ${dayName(day, today)}", "تراجع") { app.dropEvent(new) } }
             else {
                 val was = l.series(e); val w = was.changed(e, day0, new, today); app.swap(was, w)
@@ -304,7 +314,7 @@ fun EventsCard(all: All, m: Moment, app: App, say: Say, onWeek: () -> Unit) = Ca
             if (d <= today) Box(Modifier.size(48.dp).clip(CircleShape).toggleable(done, role = Role.Checkbox) { if (it) feel.performHapticFeedback(HapticFeedbackType.Confirm); app.toggleEvent(e, d) }.semantics { contentDescription = e.title }.testTag("did_${e.title}"), Alignment.Center) { Tick(done) } else Spacer(Modifier.width(48.dp))
             Row(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClickLabel = "عدّل") { edit = e to d }.padding(8.dp, 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(moneyColor(e.color))); Text(e.title, Modifier.weight(1f), style = t.bodyLarge, color = if (done) c.onSurfaceVariant else c.onSurface, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (e.minute >= 0) Text(Days.clock(e.minute), style = t.titleSmall, color = c.onSurfaceVariant)
+                val begun = !done && d == today && e.minute in 0..Clock.minuteOfDay(m.now); if (e.minute >= 0) Text(if (begun) "بدأ ${Days.clock(e.minute)}" else Days.clock(e.minute), Modifier.testTag("at_${e.title}"), style = t.titleSmall, color = if (begun) c.tertiary else c.onSurfaceVariant)
             }
         } }
     }

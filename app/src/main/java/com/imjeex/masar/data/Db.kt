@@ -205,7 +205,7 @@ interface BooksDao {
 /** 2: money came. 3: the week, books, journal, goals and sleep. 4: courses, and how an activity comes back and sounds. 5: books that are read here, with their shelves, marks and words. Each version is written down in app/schemas, so an update keeps what is there. */
 @Database(entities = [Habit::class, Done::class, Session::class, Mood::class, Setting::class, Month::class, Income::class, Due::class, Plan::class, Category::class, Item::class, Spend::class,
     Event::class, EventDone::class, Focus::class, Review::class, Book::class, Reading::class, Journal::class, Aim::class, Step::class, Sleep::class, Course::class,
-    Shelf::class, PageText::class, Highlight::class, Word::class], version = 5, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5)])
+    Shelf::class, PageText::class, Highlight::class, Word::class], version = 6, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6)])
 @ColumnTypeConverters(Lists::class)
 abstract class MasarDb : RoomDatabase() {
     abstract fun dao(): MasarDao

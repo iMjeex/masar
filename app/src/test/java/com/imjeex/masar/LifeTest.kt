@@ -37,12 +37,14 @@ class LifeTest {
         val e = Event(1, "أسنان", sun, 0, 9 * 60); assertEquals("the hour stays in the same part", listOf(e.copy(day = sun + 2)), moved(e, sun, sun + 2, 0)); assertEquals("and moves with the part", 20 * 60, moved(e, sun, sun, 2).single().minute); assertEquals(-1, moved(e.copy(minute = -1), sun, sun, 2).single().minute)
         val gym = e.copy(again = true); val l = moved(gym, sun + 14, sun + 16, 0); assertEquals("the weeks before keep their day", 2, l.size); assertTrue(l[0].on(sun + 7) && !l[0].on(sun + 14)); assertTrue(l[1].on(sun + 16) && l[1].on(sun + 23) && !l[1].on(sun + 14)); assertEquals(1, moved(gym, sun, sun + 1, 0).size)
     }
-    @Test fun fourReminders() {
+    @Test fun remindedWhenItBeginsAndBefore() {
         val e = Event(1, "أسنان", sun, 2, 19 * 60); fun r(now: String, l: Life = Life(listOf(e))) = reminders(l, at(now)).map { ((it.third - it.first) / 60_000).toInt() }
-        assertEquals(listOf(30, 20, 10, 1), r("2027-01-03T15:00:00")); assertEquals(listOf(10, 1), r("2027-01-03T18:45:00")); assertEquals(emptyList<Int>(), r("2027-01-03T19:00:00")); assertEquals("done, so nothing more", emptyList<Int>(), r("2027-01-03T15:00:00", Life(listOf(e), setOf(EventDone(1, sun)))))
-        assertEquals("without an hour there is none", emptyList<Int>(), r("2027-01-03T10:00:00", Life(listOf(e.copy(minute = -1))))); assertEquals("this week, the next, and the one after the days ahead", 12, r("2027-01-03T15:00:00", Life(listOf(e.copy(again = true)))).size); assertEquals("just after midnight, from the evening before", at("2027-01-02T23:35:00"), reminders(Life(listOf(e.copy(minute = 5))), at("2027-01-02T23:00:00")).first().first)
+        assertEquals(listOf(30, 0), r("2027-01-03T15:00:00")); assertEquals("a minute before, as he did it", listOf(0), r("2027-01-03T18:59:20")); assertEquals(emptyList<Int>(), r("2027-01-03T19:00:00"))
+        fun ahead(b: Int) = r("2027-01-03T15:00:00", Life(listOf(e.copy(before = b))))
+        assertEquals("its own time cannot be taken off", listOf(listOf(0), listOf(15, 0), listOf(30, 15, 0)), listOf(ahead(0), ahead(Event.QUARTER), ahead(Event.HALF or Event.QUARTER))); assertEquals("done, so nothing more", emptyList<Int>(), r("2027-01-03T15:00:00", Life(listOf(e), setOf(EventDone(1, sun)))))
+        assertEquals("without an hour there is none", emptyList<Int>(), r("2027-01-03T10:00:00", Life(listOf(e.copy(minute = -1))))); assertEquals("this week, the next, and the one after the days ahead", 6, r("2027-01-03T15:00:00", Life(listOf(e.copy(again = true)))).size); assertEquals("just after midnight, from the evening before", at("2027-01-02T23:35:00"), reminders(Life(listOf(e.copy(minute = 5))), at("2027-01-02T23:00:00")).first().first)
     }
-    @Test fun farAwayIsNotForgotten() { val e = Event(1, "أسنان", sun + 40, 1, 16 * 60); assertEquals(at("2027-02-12T15:30:00"), reminders(Life(listOf(e)), at("2027-01-03T10:00:00")).first().first); assertEquals(4, reminders(Life(listOf(e)), at("2027-01-03T10:00:00")).size) }
+    @Test fun farAwayIsNotForgotten() { val e = Event(1, "أسنان", sun + 40, 1, 16 * 60); assertEquals(at("2027-02-12T15:30:00"), reminders(Life(listOf(e)), at("2027-01-03T10:00:00")).first().first); assertEquals(2, reminders(Life(listOf(e)), at("2027-01-03T10:00:00")).size) }
     @Test fun changedFromAWeekOn() {
         val gym = Event(1, "نادي", sun + 3, 2, 20 * 60, again = true); val seen = sun + 17
         val l = changed(gym, seen, gym.copy(day = seen + 1)); assertEquals(2, l.size); assertTrue("the weeks that were stay", l[0].on(sun + 3) && l[0].on(sun + 10) && !l[0].on(seen)); assertTrue(l[1].on(seen + 1) && l[1].on(seen + 8) && l[1].id != 1L)
@@ -80,7 +82,7 @@ class LifeTest {
         val m = Event(2, "فواتير", day("2027-01-27"), 1, 960, true, every = Event.MONTH); assertTrue(m.on(day("2027-02-27")) && m.on(day("2027-12-27")) && !m.on(day("2027-02-26")) && !m.on(day("2026-12-27")))
         val z = m.copy(day = day("2027-01-31")); assertTrue("the last day of a shorter month", z.on(day("2027-02-28")) && z.on(day("2027-04-30")) && z.on(day("2027-03-31")) && !z.on(day("2027-03-30")) && z.on(day("2028-02-29")))
         assertEquals(day("2027-02-27"), m.after(day("2027-01-27"))); assertEquals(day("2027-01-27"), m.after(sun)); assertEquals(sun + 40, Event(3, "x", sun + 40, 0).after(sun)); assertNull(Event(3, "x", sun, 0).after(sun))
-        assertEquals("the reminder of next month is already known", at("2027-02-27T15:30:00"), reminders(Life(listOf(m)), at("2027-01-28T10:00:00")).first().first); assertEquals("every day, four each", 4, reminders(Life(listOf(d)), at("2027-01-03T10:00:00")).count { it.third == eventMs(sun + 1, 540) })
+        assertEquals("the reminder of next month is already known", at("2027-02-27T15:30:00"), reminders(Life(listOf(m)), at("2027-01-28T10:00:00")).first().first); assertEquals("every day, two each", 2, reminders(Life(listOf(d)), at("2027-01-03T10:00:00")).count { it.third == eventMs(sun + 1, 540) })
         // carried and changed: what was stays
         val c = moved(d, sun + 5, sun + 5, 2); assertEquals(2, c.size); assertTrue(c[0].on(sun + 4) && !c[0].on(sun + 5) && c[1].on(sun + 5) && c[1].minute == 1200); val e = moved(m, day("2027-03-27"), day("2027-03-28"), 1); assertTrue(e[0].on(day("2027-02-27")) && !e[0].on(day("2027-03-27")) && e[1].on(day("2027-04-28")))
         assertEquals(listOf(true, true), changed(d, sun + 5, d.copy(day = sun + 5, every = Event.WEEK)).map { it.again }); assertFalse(stopped(d, sun + 5).on(sun + 5)); assertTrue(stopped(d, sun + 5).on(sun + 4))
@@ -96,6 +98,7 @@ class LifeTest {
         assertEquals(listOf(0, 4, 7, 11), on(moved(g, sun + 2, sun + 4, 2))); assertEquals("over the other one", listOf(2, 5, 9, 12), on(moved(g, sun, sun + 5, 2))); assertEquals("onto the other one", listOf(2, 9), on(moved(g, sun, sun + 2, 2)))
         val s = Series(listOf(g), setOf(EventDone(1, sun), EventDone(1, sun + 2))); val w = s.changed(g, sun, g.copy(day = sun, minute = 600, part = 0), sun + 2); assertEquals("what he did stays done on its own day", setOf(sun, sun + 2), w.done.map { it.day }.toSet()); assertTrue(w.done.all { d -> w.events.first { it.id == d.event }.on(d.day) })
         val b = BackupData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), Money(), Life(events = listOf(g))); assertEquals(listOf(g), Backup.read(Backup.write(b))!!.life.events)
+        val x = Event(9, "نادي", sun, 2, 1140, true, date = bitOf(sun + 5) or bitOf(sun + 6), before = Event.QUARTER, alarm = true); assertEquals("Fridays and Saturdays, and how it is told", listOf(x), Backup.read(Backup.write(b.copy(life = Life(events = listOf(x)))))!!.life.events)
     }
     /** Made for the 31st and touched in February, it is for the 31st again in March. */
     @Test fun the31stIsNotLost() {
@@ -193,15 +196,15 @@ class LifeTest {
     }
     @Test fun askedToBeRemindedLater() {
         val e = Event(1, "أسنان", sun, 2, 19 * 60); val start = at("2027-01-03T19:00:00"); fun r(now: String, asked: String) = reminders(Life(listOf(e)), at(now), later = listOf(Later(1, start, at(asked)))).map { ((it.first - at("2027-01-03T18:00:00")) / 1000).toInt() }
-        assertEquals("not twice in one minute", listOf(40 * 60 + 20, 50 * 60, 59 * 60), r("2027-01-03T18:30:20", "2027-01-03T18:40:20")); assertEquals("after it has begun too", listOf(60 * 60 + 20), r("2027-01-03T18:50:20", "2027-01-03T19:00:20")); assertEquals("moved meanwhile", listOf(30, 40, 50, 59).map { it * 60 }, r("2027-01-03T18:00:00", "2027-01-03T18:05:00").filter { it >= 1800 })
+        assertEquals("not twice in one minute", listOf(40 * 60 + 20, 60 * 60), r("2027-01-03T18:30:20", "2027-01-03T18:40:20")); assertEquals("after it has begun too", listOf(60 * 60 + 20), r("2027-01-03T18:50:20", "2027-01-03T19:00:20")); assertEquals("moved meanwhile", listOf(30, 60).map { it * 60 }, r("2027-01-03T18:00:00", "2027-01-03T18:05:00").filter { it >= 1800 })
         assertEquals("he asked for it himself, so it is heard", at("2027-01-03T18:40:20"), reminders(Life(listOf(e)), at("2027-01-03T18:30:20"), Quiet(true, 18 * 60 + 35, 23 * 60), listOf(Later(1, start, at("2027-01-03T18:40:20")))).single().first)
     }
     @Test fun theQuietHours() {
         val q = Quiet(true, 8 * 60, 15 * 60); fun ev(h: Int, m: Int = 0, loud: Boolean = false) = Event(h * 100L + m, "م$h", sun, 1, h * 60 + m, loud = loud)
         fun r(e: Event) = reminders(Life(listOf(e)), at("2027-01-03T06:00:00"), q).map { ((it.third - it.first) / 60_000).toInt() }
         fun miss(e: Event) = missed(Life(listOf(e)), at("2027-01-03T06:00:00"), q)
-        assertEquals("asleep", emptyList<Int>(), r(ev(13))); assertEquals("unless he marked it", 4, r(ev(13, loud = true)).size); assertEquals(listOf(10, 1), r(ev(15, 10))); assertEquals("before they begin it still rings", listOf(30, 20, 10, 1), r(ev(8))); assertEquals("only what lies before them", listOf(30, 20), r(ev(8, 15)))
-        assertEquals(mapOf(at("2027-01-03T15:00:00") to listOf(ev(13))), miss(ev(13))); assertTrue("he was told", miss(ev(8)).isEmpty() && miss(ev(13, loud = true)).isEmpty() && miss(ev(16)).isEmpty()); assertEquals("its last ones were not heard", at("2027-01-03T15:00:00"), miss(ev(8, 15)).keys.single()); assertEquals("just at their end", at("2027-01-03T15:00:00"), miss(ev(15)).keys.single()); assertEquals(emptyList<Int>(), r(ev(15))); assertEquals(listOf(1), r(ev(15, 1))); assertTrue(miss(ev(15, 1)).isEmpty()); assertTrue(missed(Life(listOf(ev(13)), setOf(EventDone(1300, sun))), at("2027-01-03T06:00:00"), q).isEmpty())
+        assertEquals("asleep", emptyList<Int>(), r(ev(13))); assertEquals("unless he marked it", 2, r(ev(13, loud = true)).size); assertEquals(listOf(0), r(ev(15, 10))); assertEquals("before they begin it still rings", listOf(30), r(ev(8))); assertEquals("only what lies before them", listOf(30), r(ev(8, 15)))
+        assertEquals(mapOf(at("2027-01-03T15:00:00") to listOf(ev(13))), miss(ev(13))); assertTrue("he was told", miss(ev(7, 59)).isEmpty() && miss(ev(13, loud = true)).isEmpty() && miss(ev(16)).isEmpty()); assertEquals("its last ones were not heard", at("2027-01-03T15:00:00"), miss(ev(8, 15)).keys.single()); assertTrue("just at their end it rings", miss(ev(15)).isEmpty()); assertEquals(listOf(0), r(ev(15))); assertEquals(listOf(0), r(ev(15, 1))); assertTrue(miss(ev(15, 1)).isEmpty()); assertTrue(missed(Life(listOf(ev(13)), setOf(EventDone(1300, sun))), at("2027-01-03T06:00:00"), q).isEmpty())
         val n = Quiet(true, 23 * 60, 7 * 60); assertTrue(n.has(at("2027-01-03T23:30:00")) && n.has(at("2027-01-03T02:00:00")) && !n.has(at("2027-01-03T07:00:00"))); assertEquals(at("2027-01-04T07:00:00"), n.end(at("2027-01-03T23:30:00"))); assertEquals(at("2027-01-03T07:00:00"), n.end(at("2027-01-03T02:00:00"))); assertFalse(Quiet(true, 60, 60).has(at("2027-01-03T01:00:00")) || Quiet(false, 0, 600).has(at("2027-01-03T01:00:00")))
     }
     @Test fun whatWaitsAfterThisWeek() {

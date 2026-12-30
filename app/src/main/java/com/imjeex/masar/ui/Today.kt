@@ -221,7 +221,7 @@ private fun BookTile(all: All, modifier: Modifier, onBook: (Book?) -> Unit) {
     Card(modifier.testTag("today_book"), { onBook(b) }, 14) {
         Text("كتابي الحالي", style = t.titleSmall, color = c.onSurfaceVariant)
         if (b == null) Text("افتح كتاب من مكتبتك، ويطلع لك هنا وين وصلت.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant)
-        else { Text(b.title, Modifier.padding(vertical = 4.dp), style = t.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); Spacer(Modifier.weight(1f)); Bar(b.share); Text(if (b.pages > 0) "صفحة ${b.page} من ${b.pages}" else percent(b.percent), Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
+        else { Text(b.title, Modifier.padding(vertical = 4.dp), style = t.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis); Spacer(Modifier.weight(1f)); ReadBar(b); if (b.pages > 0) Text("صفحة ${b.page} من ${b.pages}", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
     }
 }
 

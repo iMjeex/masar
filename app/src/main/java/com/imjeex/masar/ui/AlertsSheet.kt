@@ -35,6 +35,8 @@ fun AlertsSheet(close: () -> Unit) = Sheet(close, "alerts_sheet", "التنبي�
     Text("جوالك يوقف التطبيقات المقفلة عشان يوفر البطارية، ومعها تنبيهاتها. هذي الخطوات تخلي مسار ينبهك بوقته.", style = t.bodyMedium, color = c.onSurfaceVariant)
     Step("السماح بالإشعارات", "بدونها ما يطلع لك أي تنبيه.", seen?.first, "افتح الإشعارات", "alert_allow") { Heard.allow(ctx) }
     Step("بدون توفير للبطارية", "يطلع لك سؤال من الجوال، اختر السماح.", seen?.second, "اسمح له", "alert_awake") { Heard.keepAwake(ctx) }
+    if (seen != null && Heard.silent(ctx)) Step("صوت المواعيد", "إشعار المواعيد مكتوم من إعدادات جوالك.", null, "رجّع صوتها", "alert_sound") { Heard.unsilence(ctx) }
+    if (seen != null && !Heard.full(ctx)) Step("المنبه والجوال مقفول", "بدونها يرن المنبه، بس ما تطلع شاشته على القفل.", null, "اسمح له", "alert_full") { Heard.letFull(ctx) }
     if (Heard.strict) Step("التشغيل بالخلفية في هونر", "ابحث عن مسار بالقائمة، وأطفئ «إدارة تلقائية»، وشغّل الثلاثة: التشغيل التلقائي، والتشغيل الثانوي، والتشغيل في الخلفية. ما أقدر أعرف من هنا إذا سويتها، فتأكد بنفسك.", null, "افتح القائمة", "alert_launch") { Heard.launch(ctx) }
     Step("جرّبها", if (waits) "سكّر التطبيق الحين. إذا وصلك التنبيه خلال دقيقة، فكل شي مضبوط." else "يوصلك تنبيه تجربة بعد دقيقة، وأنت مسكّر التطبيق.", null, if (waits) "عيد التجربة" else "أرسل تنبيه تجربة", "alert_try") { Heard.tryOut(ctx.app); waits = true }
 }

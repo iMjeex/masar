@@ -62,6 +62,12 @@ class SessionService : Service() {
 /** What stands between him and a reminder while the app is closed. */
 object Heard {
     fun allowed(ctx: Context) = NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    /** The phone holds the sound of appointments back: he, or the phone, turned it off among its notices. */
+    fun silent(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).getNotificationChannel("events")?.let { it.importance < NotificationManager.IMPORTANCE_DEFAULT } == true
+    fun unsilence(ctx: Context) = ctx.first(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, "events"), page(ctx))
+    /** May an alarm take the whole locked screen? */
+    fun full(ctx: Context) = Build.VERSION.SDK_INT < 34 || ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+    fun letFull(ctx: Context) = ctx.first(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${ctx.packageName}")), page(ctx))
     /** The phone may not put the app to sleep to save its battery. */
     fun awake(ctx: Context) = ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
     /** Phones that close apps by a rule of their own, which only he can change. */

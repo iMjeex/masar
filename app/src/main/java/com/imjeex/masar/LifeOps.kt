@@ -21,12 +21,14 @@ suspend fun App.lifeNow() = Life(dao.eventList(), dao.eventDoneList().toSet(), d
 
 // ---------------------------------------------------------------- the week
 /** What was said about it no longer holds. */
-private fun App.hush(e: Event) = getSystemService(NotificationManager::class.java).cancel("event", noticeId(e))
+private fun App.hush(e: Event) { RingService.quiet(e.id); getSystemService(NotificationManager::class.java).cancel("event", noticeId(e)) }
 private fun noticeId(e: Event) = (e.id % 1_000_000_007).toInt()
-fun App.saveEvent(e: Event) = write { dao.putEvents(listOf(e)); hush(e); ringEvents() }
+fun App.saveEvent(e: Event) = Clock.now().let { since -> write { dao.putEvents(listOf(e)); hush(e); changed(since) } }
 fun App.dropEvent(e: Event) = write { dao.dropEvent(e.id); hush(e); ringEvents() }
+/** Something changed at [since], perhaps moments before it begins: what has begun by now is told, but not what was over when he changed it. */
+private suspend fun App.changed(since: Long) { val now = Clock.now(); sayEvents(since + 1, now); ringEvents(now) }
 /** What he has made of an activity takes the place of what it was; the other way round it is taken back. */
-fun App.swap(old: Series, new: Series) = write { db.swap(old, new); old.events.forEach { hush(it) }; ringEvents() }
+fun App.swap(old: Series, new: Series) = Clock.now().let { since -> write { db.swap(old, new); old.events.forEach { hush(it) }; changed(since) } }
 fun App.toggleEvent(e: Event, day: Long) = write { if (dao.undoEvent(e.id, day) == 0) dao.putEventsDone(listOf(EventDone(e.id, day))); hush(e); ringEvents() }
 
 fun App.saveReview(r: Review) = write { dao.putReviews(listOf(r)) }
@@ -37,10 +39,9 @@ fun App.saveAim(a: Aim, steps: List<Step>) = write { dao.putAims(listOf(a)); val
 fun App.hideAim(a: Aim, hidden: Boolean) = write { dao.putAims(listOf(a.copy(hidden = hidden))) }
 fun App.tickStep(s: Step) = write { dao.putSteps(listOf(s.copy(done = !s.done))) }
 
-// ---------------------------------------------------------------- before an appointment: half an hour, 20 minutes, 10, and one
-val LEADS = listOf(30, 20, 10, 1)
+// ---------------------------------------------------------------- an appointment: when it begins, and before it as he chose
 private const val CHANNEL = "events"
-private const val SOON = 10     // minutes of "remind me later"
+const val SOON = 10     // minutes of "remind me later"
 
 /** Hours in which nothing rings. */
 data class Quiet(val on: Boolean = false, val from: Int = 0, val to: Int = 0) {
@@ -60,12 +61,12 @@ private fun times(l: Life, now: Long): List<Time> {
 /** Every reminder that is to come: when, for what, and when that begins. In the quiet hours only what he marked is heard. When he asked to be reminded [later], that comes, and what would have rung before it does not. */
 fun reminders(l: Life, now: Long, q: Quiet = Quiet(), later: List<Later> = emptyList()): List<Triple<Long, Event, Long>> = times(l, now).flatMap { x ->
     val asked = later.lastOrNull { it.event == x.e.id && it.start == x.at }?.at
-    (LEADS.map { x.at - it * 60_000L }.filter { (x.e.loud || !q.has(it)) && (asked == null || it > asked + 120_000L) } + listOfNotNull(asked)).map { Triple(it, x.e, x.at) }
+    (x.e.leads.map { x.at - it * 60_000L }.filter { (x.e.loud || !q.has(it)) && (asked == null || it > asked + 120_000L) } + listOfNotNull(asked)).map { Triple(it, x.e, x.at) }
 }.filter { it.first > now }.sortedBy { it.first }
-/** What began in the quiet hours, or just at their end, so that its last reminder was not heard: it is told when they end. */
-fun missed(l: Life, now: Long, q: Quiet, later: List<Later> = emptyList(), since: Long = 0): Map<Long, List<Event>> = unheard(l, now, q, later, since).groupBy({ q.end(it.at - 60_000L) }, { it.e })
-/** Of the times around [now], those whose last reminder the quiet hours hold back, but for what he asked to hear later and did. */
-private fun unheard(l: Life, now: Long, q: Quiet, later: List<Later>, since: Long) = times(l, now).filter { x -> x.at > since && !x.e.loud && q.has(x.at - 60_000L) && later.none { it.told && it.event == x.e.id && it.start == x.at } }.sortedBy { it.at }
+/** What began in the quiet hours, so that it was not heard: it is told when they end. */
+fun missed(l: Life, now: Long, q: Quiet, later: List<Later> = emptyList(), since: Long = 0): Map<Long, List<Event>> = unheard(l, now, q, later, since).groupBy({ q.end(it.at) }, { it.e })
+/** Of the times around [now], those that the quiet hours hold back, but for what he asked to hear later and did. */
+private fun unheard(l: Life, now: Long, q: Quiet, later: List<Later>, since: Long) = times(l, now).filter { x -> x.at > since && !x.e.loud && q.has(x.at) && later.none { it.told && it.event == x.e.id && it.start == x.at } }.sortedBy { it.at }
 
 private fun App.eventWait(at: Long) = PendingIntent.getBroadcast(this, 5, Intent(this, EventReceiver::class.java).putExtra("at", at), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 /** Sets the next reminder, or the end of the quiet hours when there is something to tell then, or none. */
@@ -77,10 +78,15 @@ suspend fun App.ringEvents(now: Long = Clock.now()) {
 /** Says what was due from [at] until [now], for the phone may wake late. Each appointment has one notice, and the next one takes its place. */
 suspend fun App.sayEvents(at: Long, now: Long = Clock.now()) {
     val l = lifeNow(); val p = prefsNow(); val q = p.hush
-    reminders(l, at - 1, q, p.later).filter { x -> x.first <= now && (x.third > now || p.later.any { it.at == x.first && it.event == x.second.id }) }.associateBy { it.second.id }.values.forEach { (_, e, start) -> tell(e, start) }
-    val told = p.later.map { if (it.at in at..now) it.copy(told = true) else it }; if (told != p.later) prefs { it.copy(later = told) }
+    // of one that has begun only that is told, and not when it is long over
+    reminders(l, at - 1, q, p.later).filter { x -> x.first <= now && (x.third > now || x.first >= x.third && now - x.first < LATE) }.associateBy { it.second.id }.values.forEach { (due, e, start) -> tell(e, start, due) }
+    val told = p.later.map { if (it.at in at..now) it.copy(told = true) else it }; prefs { it.copy(later = told, rung = now) }
     val late = missed(l, at - 1, q, told, p.since).filterKeys { it in maxOf(at, p.summed + 1)..now }; if (late.isNotEmpty()) { tellMissed(late.values.flatten()); prefs { it.copy(summed = now) } }
 }
+/** The phone was off, or had closed the app for good, when something began: it is told when he is back. */
+suspend fun App.catchUp() { val now = Clock.now(); val p = prefsNow(); if (p.rung == 0L) prefs { it.copy(rung = now) } else sayEvents(maxOf(p.rung + 1, now - LATE), now) }
+/** An hour after it began it is no news. */
+private const val LATE = 60 * 60_000L
 /** The quiet hours ended while the phone was off: what he missed in them is told now. */
 suspend fun App.sayLate() {
     val now = Clock.now(); val p = prefsNow(); if (!p.quiet) return
@@ -90,10 +96,10 @@ suspend fun App.sayLate() {
 /** Other quiet hours. What the ones he is in have held back until now is told first; the new ones begin with nothing behind them. */
 fun App.setQuiet(f: (Prefs) -> Prefs) = write {
     val now = Clock.now(); val p = prefsNow(); if (p.hush.has(now)) held(lifeNow(), now, p.hush, p.later, p.since).let { if (it.isNotEmpty()) tellMissed(it) }
-    prefs { f(it).copy(summed = now, since = now) }; remind(); ringEvents()
+    prefs { f(it).copy(summed = now, since = now, rung = now) }; remind(); ringEvents()
 }
 /** What has begun in the quiet hours that go on at [now], and was not heard. */
-fun held(l: Life, now: Long, q: Quiet, later: List<Later> = emptyList(), since: Long = 0): List<Event> = unheard(l, now, q, later, since).filter { x -> x.at <= now && q.end(x.at - 60_000L) == q.end(now) }.map { it.e }
+fun held(l: Life, now: Long, q: Quiet, later: List<Later> = emptyList(), since: Long = 0): List<Event> = unheard(l, now, q, later, since).filter { x -> x.at <= now && q.end(x.at) == q.end(now) }.map { it.e }
 
 private fun App.week(code: Int) = PendingIntent.getActivity(this, code, Intent(this, MainActivity::class.java).putExtra("tab", "WEEK"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 /** A channel's tone cannot be changed once it is there, so every tone he picks has a channel of its own. */
@@ -104,15 +110,19 @@ private fun App.channelOf(sound: String): String {
     }); return id
 }
 fun Context.toneName(sound: String): String = if (sound.isEmpty()) "صوت الجوال" else runCatching { RingtoneManager.getRingtone(this, Uri.parse(sound))?.getTitle(this) }.getOrNull() ?: "صوت مختار"
-private fun App.act(e: Event, start: Long, what: String) = PendingIntent.getBroadcast(this, noticeId(e), Intent(this, EventReceiver::class.java).setAction(what).putExtra("event", e.id).putExtra("start", start), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+fun App.act(e: Event, start: Long, what: String) = PendingIntent.getBroadcast(this, noticeId(e), Intent(this, EventReceiver::class.java).setAction(what).putExtra("event", e.id).putExtra("start", start), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+/** [due]: when it was to be told. At its time an alarm rings; what comes before that, or late, is a notice. */
+private fun App.tell(e: Event, start: Long, due: Long) { if (!(e.alarm && due >= start && Clock.now() - due < 2 * 60_000L && Heard.allowed(this) && RingService.ring(this, e, start))) notice(e, start, if (e.alarm) "" else e.sound) }
+/** It rang and nobody answered. */
+fun App.tellBegun(e: Event, start: Long) = notice(e, start, "")
 /** With its own tone; and when the phone does not take that one, with its usual one: a reminder must come. */
-private fun App.tell(e: Event, start: Long) { if (runCatching { tell(e, start, channelOf(e.sound)) }.isFailure) runCatching { tell(e, start, channelOf("")) } }
-private fun App.tell(e: Event, start: Long, channel: String) {
+private fun App.notice(e: Event, start: Long, sound: String) { if (runCatching { post(e, start, channelOf(sound)) }.isFailure) runCatching { post(e, start, channelOf("")) } }
+private fun App.post(e: Event, start: Long, channel: String) {
     val now = Clock.now(); val left = ((start - now + 59_999) / 60_000).toInt()
     getSystemService(NotificationManager::class.java).notify("event", noticeId(e), NotificationCompat.Builder(this, channel).setSmallIcon(R.drawable.ic_flame).setContentTitle(e.title)
-        .setContentText(if (left > 0) "بعد ${minutes(left)}، الساعة ${Days.clock(e.minute)}" else "بدأ الساعة ${Days.clock(e.minute)}").setContentIntent(week(6)).setAutoCancel(true)
+        .setContentText(if (left > 0) "بعد ${minutes(left)}، الساعة ${Days.clock(e.minute)}" else if (now - start < 60_000L) "بدأ الحين، الساعة ${Days.clock(e.minute)}" else "بدأ الساعة ${Days.clock(e.minute)}").setContentIntent(week(6)).setAutoCancel(true)
         .addAction(0, "تم", act(e, start, DONE)).addAction(0, "ذكّرني بعد $SOON دقايق", act(e, start, LATER))
-        .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER).setTimeoutAfter((start - now).coerceAtLeast(0) + 15 * 60_000L).build())
+        .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER).setTimeoutAfter((start - now).coerceAtLeast(0) + 6 * 3_600_000L).build())
 }
 private fun App.tellMissed(l: List<Event>) {
     val lines = l.map { "${it.title}، ${Days.clock(it.minute)}" }
@@ -120,12 +130,16 @@ private fun App.tellMissed(l: List<Event>) {
         .setStyle(NotificationCompat.InboxStyle().also { s -> lines.take(6).forEach { s.addLine(it) } }).setContentIntent(week(7)).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build())
 }
 private const val DONE = "done"
-private const val LATER = "later"
-/** What he pressed under a notice. */
+const val LATER = "later"
+const val STOP = "stop"
+/** What he pressed under a notice. Of alarms that ring together the answer is for all. */
 fun App.answer(what: String, id: Long, start: Long) = write {
-    val e = dao.eventList().firstOrNull { it.id == id } ?: return@write; hush(e)
-    if (what == DONE) dao.putEventsDone(listOf(EventDone(id, Days.of(start, 0))))
-    else { val now = Clock.now(); prefs { p -> p.copy(later = p.later.filter { it.at > now - 3_600_000L && !(it.event == id && it.start == start) } + Later(id, start, now + SOON * 60_000L)) } }
+    val ringing = RingService.now.value.map { it.event.id to it.start }; val all = if (ringing.any { it.first == id }) ringing else listOf(id to start)
+    all.forEach { (k, at) ->
+        val e = dao.eventList().firstOrNull { it.id == k } ?: return@forEach RingService.quiet(k); hush(e)
+        if (what == DONE) dao.putEventsDone(listOf(EventDone(k, Days.of(at, 0))))
+        else if (what == LATER) { val now = Clock.now(); prefs { p -> p.copy(later = p.later.filter { it.at > now - 3_600_000L && !(it.event == k && it.start == at) } + Later(k, at, now + SOON * 60_000L)) } }
+    }
     ringEvents()
 }
 class EventReceiver : BroadcastReceiver() {
