@@ -125,11 +125,13 @@ object Relay {
         val things: List<Any> = (lines + p.pictures.indices.toList()).sortedBy { if (it is Line) it.t else p.pictures[it as Int].t.toFloat() }
         var para = ArrayList<Line>(); var indent = false; var centre = false; var end = 0f
         fun close() { if (para.isNotEmpty()) flush(para, indent, centre); para = ArrayList() }
+        /** Of another size: but the few words that end a paragraph may only be short of high letters. */
+        fun other(x: Line, was: Line) = ((x.b - x.t) / (was.b - was.t)).let { it > 1.45f || it < .55f && x.at.size > 4 }
         for (x in things) {
             if (x is Int) { close(); val b = p.pictures[x]; if (y > 0) y += tall * k * .3f; val s = minOf(maxOf(k, 1f) * 1f, width / b.w); pics.add(Pic(x, (width - b.w * s) / 2, y, s)); y += b.h * s + tall * k * .5f; end = b.b.toFloat(); continue }
             x as Line; val was = para.lastOrNull(); val near = if (x.rtl) right - x.r else x.l - left; val far = if (x.rtl) x.l - left else right - x.r; val middle = near > across * .08f && abs(near - far) < across * .06f + tall * .5f
-            val fresh = was == null || middle != centre || x.rtl != was.rtl || (if (was.rtl) was.l - left else right - was.r) > across * .12f || near > tall * .55f && !middle || (x.t + x.b - was.t - was.b) / 2 > pitch * 1.45f || abs((x.b - x.t) / (was.b - was.t) - 1) > .45f
-            if (fresh && !(middle && was != null && centre && (x.t + x.b - was.t - was.b) / 2 < pitch * 1.45f && abs((x.b - x.t) / (was.b - was.t) - 1) < .45f)) { close()
+            val fresh = was == null || middle != centre || x.rtl != was.rtl || (if (was.rtl) was.l - left else right - was.r) > across * .12f || near > tall * .55f && !middle || (x.t + x.b - was.t - was.b) / 2 > pitch * 1.45f || other(x, was)
+            if (fresh && !(middle && was != null && centre && (x.t + x.b - was.t - was.b) / 2 < pitch * 1.45f && !other(x, was))) { close()
                 // the white between two parts stays, as much as a line of it
                 if (y > 0 && x.t - end > pitch * .75f) y += minOf((x.t - end) - (pitch - tall), pitch * 1.2f).coerceAtLeast(0f) * k * .6f
                 indent = near > tall * .55f && !middle; centre = middle }

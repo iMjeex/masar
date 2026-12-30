@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Bars(darkTop: Boolean, darkBottom: Boolean) = SideEffect { WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = darkTop; isAppearanceLightNavigationBars = darkBottom } }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun Main(all: All, m: Moment, night: Boolean) {
         val way = rememberSaveable(saver = Way.Saver) { Way() }; val tab = way.tab; val books = way.books; val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder(); val bar = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val feel = LocalHapticFeedback.current
@@ -128,7 +129,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         // over a book it stands under the bar on top: the reader's buttons and the finger that turns pages are below
-        if (reading) message(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp))
+        if (reading) message(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(top = 60.dp))
         Celebration(all, app)
     }
 

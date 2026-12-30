@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -124,6 +129,17 @@ object Light {
     fun put(w: android.view.Window, v: Float?) { w.attributes = w.attributes.apply { screenBrightness = v ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }
 }
 
+/** Reading, the book has the whole screen: the phone's bars are away, and come back with the reader's own tools. A finger from the edge brings them for a moment. */
+@Composable
+fun PhoneBars(show: Boolean) {
+    val view = LocalView.current; val window = LocalContext.current.activity()?.window ?: return; val owner = LocalLifecycleOwner.current; val now by androidx.compose.runtime.rememberUpdatedState(show)
+    fun put(on: Boolean) = WindowCompat.getInsetsController(window, view).run { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; if (on) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars()) }
+    LaunchedEffect(show) { put(show) }
+    // the phone brings them back when the app was left
+    DisposableEffect(owner) { full++; val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) put(now) }; owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o); if (--full == 0) put(true) } }
+}
+private var full = 0
+
 /** Clock and battery drawn dark on a light page, and light on a dark one. */
 @Composable
 fun SystemIcons(darkPage: Boolean) {
@@ -134,14 +150,16 @@ fun SystemIcons(darkPage: Boolean) {
 
 /** A finger up or down the outer edge changes the brightness, over the book only. */
 @Composable
-fun BoxScope.BrightnessEdge() {
+fun BoxScope.BrightnessEdge(kept: Float?, onSet: (Float) -> Unit) {
     val window = LocalContext.current.activity()?.window ?: return
     var level by remember { mutableFloatStateOf(Light.level ?: 0.5f) }
     var showing by remember { mutableStateOf(false) }
+    // a ready look has the brightness he gave it last
+    LaunchedEffect(kept) { if (kept != null && kept != Light.level) { level = kept; Light.set(window, kept) } }
     DisposableEffect(Unit) { Light.put(window, Light.level); lit++; onDispose { if (--lit == 0) Light.put(window, null) } }
     // narrower than the text margin, so touches on the lines reach them
     Box(Modifier.align(Alignment.CenterStart).width(16.dp).fillMaxHeight().pointerInput(Unit) {
-        detectVerticalDragGestures(onDragStart = { level = Light.level ?: level; showing = true }, onDragEnd = { showing = false }, onDragCancel = { showing = false }) { ch, dy ->
+        detectVerticalDragGestures(onDragStart = { level = Light.level ?: level; showing = true }, onDragEnd = { showing = false; onSet(level) }, onDragCancel = { showing = false }) { ch, dy ->
             ch.consume(); level = (level - dy / (size.height * 0.7f)).coerceIn(0.02f, 1f); Light.set(window, level)
         }
     })
@@ -155,10 +173,11 @@ fun BoxScope.BrightnessEdge() {
 private var lit = 0
 
 /** The bar on top of the page. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BoxScope.ReaderTop(show: Boolean, title: String, sub: String?, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit) =
     AnimatedVisibility(show, Modifier.align(Alignment.TopCenter), enter = fadeIn() + slideInVertically { -it / 3 }, exit = fadeOut() + slideOutVertically { -it / 3 }) {
-        Row(Modifier.fillMaxWidth().background(c.background).statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(c.background).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBtn(Icons.ArrowRight, "رجوع", Modifier.testTag("back"), c.secondary, onBack)
             Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                 OneLine(title, t.titleSmall, c.secondary)
@@ -177,11 +196,12 @@ fun ToolIcon(icon: ImageVector, name: String, on: Boolean, tag: String, onColor:
     }
 
 /** The panel under the page: where the reader is, a slider through the book, and the tools. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BoxScope.ReaderBottom(show: Boolean, page: Int, pages: Int, at: Int, count: Int, rtl: Boolean, onSlide: (Int) -> Unit, onSlideEnd: () -> Unit,
                           above: @Composable () -> Unit = {}, tools: @Composable RowScope.() -> Unit) =
     AnimatedVisibility(show, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(c.background).navigationBarsPadding().padding(20.dp, 12.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(c.background).windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(20.dp, 12.dp)) {
             above()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("صفحة ${page + 1} من $pages", Modifier.testTag("page_label"), style = t.bodySmall, color = c.onBackground)
@@ -216,6 +236,10 @@ fun BoxScope.ModeHint(text: String?, done: String, tag: String, onDone: () -> Un
             }
         }
     }
+
+/** He has gone to another place while the voice reads on, or rests: the way back to it. */
+@Composable
+fun BackToVoice(page: Int?, modifier: Modifier = Modifier, onBack: () -> Unit) = Chip(if (page == null) "ارجع للصوت" else "ارجع للصوت، صفحة ${page + 1}", false, modifier.testTag("to_voice"), Icons.Headphones, onBack)
 
 @Composable
 fun JumpDialog(count: Int, onDismiss: () -> Unit, onGo: (Int) -> Unit) = Sheet(onDismiss, "jump_sheet", guard = false, title = "روح لصفحة") {

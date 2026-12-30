@@ -2,6 +2,8 @@ package com.imjeex.masar.data
 
 /** How the shelves are shown. */
 enum class Look { COVERS, SPINES, LIST }
+/** Two looks that are ready: warm paper for a lit room, dark paper for a dark one. */
+enum class Mode(val title: String, val about: String, val page: Int, val ink: Int) { EYE("راحة العين", "نهار أو غرفة منوّرة", 0xFFF4ECD8.toInt(), 0xFF2B2118.toInt()), NIGHT("الليل", "غرفة مظلمة", 0xFF16130F.toInt(), 0xFFCFC4B1.toInt()) }
 enum class Order { READ, ADDED, NAME, PROGRESS }
 
 /** What he chose for his books and for reading. Kept beside the app's other settings, each under a name of its own. */
@@ -27,11 +29,19 @@ data class ReadPrefs(
     /** Who reads an Arabic book aloud; empty: the phone's own voice. */
     val voice: String = "ammar",
     val soundVolume: Float = 0.5f,
+    /** How bright he keeps the screen in each of the two ready looks; 0: as the phone has it. */
+    val eyeLight: Float = 0f,
+    val nightLight: Float = 0f,
 ) {
+    /** The ready look he reads in, or null when he chose colours of his own. */
+    val mode get() = Mode.entries.firstOrNull { it.page == pageColor && it.ink == textColor }
+    val light: Float? get() = when (mode) { Mode.EYE -> eyeLight; Mode.NIGHT -> nightLight; null -> 0f }.takeIf { it > 0f }
+    /** [v]: the brightness he has just set; it belongs to the look he is in. */
+    fun lit(v: Float) = when (mode) { Mode.EYE -> copy(eyeLight = v); Mode.NIGHT -> copy(nightLight = v); null -> this }
     /** Does he want the page laid out anew, or as the book has it? */
     val relaid get() = letter.isNotEmpty() || size != 1f || spacing != 1f
     fun rows(): List<Setting> = mapOf("look" to look.name, "order" to order.name, "lang" to lang, "letter" to letter, "size" to "$size", "gap" to "$spacing", "textColor" to "$textColor", "pageColor" to "$pageColor", "fold" to "$fold", "justify" to "$justify",
-        "trim" to "$crop", "hiddenTools" to hiddenTools.joinToString(","), "voiceSpeed" to "$voiceSpeed", "voice" to voice, "soundVolume" to "$soundVolume").map { (k, v) -> Setting(BEFORE + k, v) }
+        "trim" to "$crop", "hiddenTools" to hiddenTools.joinToString(","), "voiceSpeed" to "$voiceSpeed", "voice" to voice, "soundVolume" to "$soundVolume", "eyeLight" to "$eyeLight", "nightLight" to "$nightLight").map { (k, v) -> Setting(BEFORE + k, v) }
 
     companion object {
         const val BEFORE = "read_"; const val SIZE_MAX = 2.6f
@@ -41,7 +51,7 @@ data class ReadPrefs(
             fun num(k: String, or: Float, range: ClosedFloatingPointRange<Float>) = m[k]?.toFloatOrNull()?.takeIf { it in range } ?: or
             return ReadPrefs(Look.entries.firstOrNull { it.name == m["look"] } ?: d.look, Order.entries.firstOrNull { it.name == m["order"] } ?: d.order, m["lang"] ?: d.lang, m["letter"] ?: d.letter, num("size", d.size, 1f..SIZE_MAX), num("gap", d.spacing, 1f..2f),
                 m["textColor"]?.toIntOrNull() ?: d.textColor, m["pageColor"]?.toIntOrNull() ?: d.pageColor, on("fold", d.fold), on("justify", d.justify), on("trim", d.crop),
-                m["hiddenTools"].orEmpty().split(",").filter { it.isNotEmpty() }.toSet(), num("voiceSpeed", d.voiceSpeed, .5f..2f), m["voice"] ?: d.voice, num("soundVolume", d.soundVolume, 0f..1f))
+                m["hiddenTools"].orEmpty().split(",").filter { it.isNotEmpty() }.toSet(), num("voiceSpeed", d.voiceSpeed, .5f..2f), m["voice"] ?: d.voice, num("soundVolume", d.soundVolume, 0f..1f), num("eyeLight", 0f, 0f..1f), num("nightLight", 0f, 0f..1f))
         }
     }
 }

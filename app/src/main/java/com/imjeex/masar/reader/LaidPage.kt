@@ -6,9 +6,11 @@ import android.graphics.Paint
 import android.graphics.Rect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -38,13 +40,13 @@ import kotlin.math.roundToInt
 
 /** A page of the book laid out anew on lines as wide as the screen: its own words larger or further apart, or written in another letter. */
 class LaidSheet(val width: Int, val height: Int, val map: PageMap, val written: Boolean, private val pieces: List<Piece>, private val texts: List<Written>) {
-    class Piece(val from: ImageBitmap, val src: IntOffset, val size: IntSize, val at: IntOffset, val to: IntSize)
+    class Piece(val from: ImageBitmap, val src: IntOffset, val size: IntSize, val at: IntOffset, val to: IntSize, val photo: Boolean = false)
     class Written(val text: String, val x: Float, val base: Float, val size: Float, val color: Int)
 
-    fun draw(s: DrawScope, filter: ColorFilter, face: android.graphics.Typeface?, colour: (Int) -> Int) = with(s) {
-        for (p in pieces) drawImage(p.from, p.src, p.size, p.at, p.to, colorFilter = filter, filterQuality = FilterQuality.Medium)
+    fun draw(s: DrawScope, tone: Tone, face: android.graphics.Typeface?) = with(s) {
+        for (p in pieces) drawImage(p.from, p.src, p.size, p.at, p.to, colorFilter = if (p.photo && tone.dark) null else tone.filter, filterQuality = FilterQuality.Medium)
         if (texts.isNotEmpty()) drawIntoCanvas { cv -> val pen = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = face }
-            for (w in texts) { pen.textSize = w.size; pen.color = colour(w.color); cv.nativeCanvas.drawText(w.text, w.x, w.base, pen) } }
+            for (w in texts) { pen.textSize = w.size; pen.color = tone.of(w.color); cv.nativeCanvas.drawText(w.text, w.x, w.base, pen) } }
     }
 
     companion object {
@@ -90,7 +92,7 @@ class LaidSheet(val width: Int, val height: Int, val map: PageMap, val written: 
                         x0 += b.w + 1; high = maxOf(high, b.h) }
                 }
                 for (q in laid.pictures) { val b = cut.pictures[q.picture]; val one = IntArray(b.w * b.h) { j -> val i = (b.t + j / b.w) * w + b.l + j % b.w; if (cut.owner[i] > 0) 0 else px[i] or (255 shl 24) }
-                    pieces.add(Piece(Bitmap.createBitmap(one, b.w, b.h, Bitmap.Config.ARGB_8888).asImageBitmap(), IntOffset.Zero, IntSize(b.w, b.h), IntOffset(q.x.roundToInt(), q.y.roundToInt()), IntSize((b.w * q.scale).roundToInt().coerceAtLeast(1), (b.h * q.scale).roundToInt().coerceAtLeast(1)))) }
+                    pieces.add(Piece(Bitmap.createBitmap(one, b.w, b.h, Bitmap.Config.ARGB_8888).asImageBitmap(), IntOffset.Zero, IntSize(b.w, b.h), IntOffset(q.x.roundToInt(), q.y.roundToInt()), IntSize((b.w * q.scale).roundToInt().coerceAtLeast(1), (b.h * q.scale).roundToInt().coerceAtLeast(1)), Photos.find(one, b.w, b.h).any { it.l == 0 && it.t == 0 && it.r == b.w && it.b == b.h })) }
                 LaidSheet(width, laid.height.roundToInt(), PageMap(text, laid.spots.filter { it.second >= 0 }), face != null, pieces, texts)
             }
         }
@@ -117,12 +119,12 @@ const val NAIL = 0xFFC4482C.toInt()
 /** What a finger does on a page. The places are parts of the page's width and height. */
 class Touches(val tap: (Float, Float) -> Unit, val hold: (Float, Float) -> Unit, val drag: (Float, Float, Float, Float) -> Unit, val mark: (IntRange) -> Unit)
 
-/** A page that is laid anew: longer than the screen, it moves up and down under the finger. */
-@OptIn(kotlinx.coroutines.FlowPreview::class)
+/** A page that is laid anew: longer than the screen, it moves up and down under the finger. The phone's bars come and go over it, and it stands still. [follow]: it goes along with the voice. [onHand]: he moved it himself; is what the voice says still in sight? */
+@OptIn(kotlinx.coroutines.FlowPreview::class, ExperimentalLayoutApi::class)
 @Composable
-fun LaidPageView(sheet: LaidSheet, index: Int, filter: ColorFilter, colour: (Int) -> Int, face: android.graphics.Typeface?, night: Boolean, marks: Marks, marker: Boolean, focus: Focus?, current: Boolean, touches: Touches, onSeen: (Int) -> Unit) {
+fun LaidPageView(sheet: LaidSheet, index: Int, tone: Tone, paper: Color, face: android.graphics.Typeface?, night: Boolean, marks: Marks, marker: Boolean, focus: Focus?, current: Boolean, follow: Boolean, touches: Touches, onHand: (Boolean) -> Unit, onSeen: (Int) -> Unit) {
     val density = LocalDensity.current; val scroll = remember { ScrollState(0) }; val now by rememberUpdatedState(touches); val map by rememberUpdatedState(sheet.map)
-    val top = WindowInsets.statusBars.getTop(density) + with(density) { 28.dp.roundToPx() }; val bottom = WindowInsets.navigationBars.getBottom(density) + with(density) { 48.dp.roundToPx() }
+    val top = WindowInsets.statusBarsIgnoringVisibility.getTop(density) + with(density) { 28.dp.roundToPx() }; val bottom = WindowInsets.navigationBarsIgnoringVisibility.getBottom(density) + with(density) { 48.dp.roundToPx() }
     BoxWithConstraints(Modifier.fillMaxSize().testTag("laid_page_$index")) {
         val high = with(density) { maxHeight.roundToPx() }; val side = (with(density) { maxWidth.roundToPx() } - sheet.width) / 2f
         val room = maxOf(high, sheet.height + top + bottom)
@@ -133,7 +135,13 @@ fun LaidPageView(sheet: LaidSheet, index: Int, filter: ColorFilter, colour: (Int
         suspend fun show(offset: Int, quick: Boolean) { val s = map.spots(offset, offset + 1).firstOrNull() ?: return; val to = if (offset <= map.from(0f)) 0 else (s.top * sheet.height).toInt(); if (quick) scroll.scrollTo(to) else scroll.animateScrollTo(to) }
         LaunchedEffect(sheet, room) { withFrameNanos { }; show(seen, true) }
         LaunchedEffect(focus?.serial) { focus?.let { seen = it.offset; withFrameNanos { }; show(it.offset, true) } }
-        LaunchedEffect(marks.voice.firstOrNull()) { marks.voice.firstOrNull()?.let { s -> val at = top + s.top * sheet.height - scroll.value; if (at < top || at > high * .68f) scroll.animateScrollTo((s.top * sheet.height).toInt().coerceAtLeast(0)) } }
+        val said by rememberUpdatedState(marks.voice); val hand by rememberUpdatedState(onHand); var held by remember { mutableStateOf(false) }
+        fun inSight() = said.any { s -> top + s.bottom * sheet.height - scroll.value > 0 && top + s.top * sheet.height - scroll.value < high }
+        LaunchedEffect(scroll) { scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) held = true } }
+        LaunchedEffect(sheet) { snapshotFlow { scroll.isScrollInProgress }.collect { going -> if (!going && held) { held = false; if (said.isNotEmpty()) hand(inSight()) } } }
+        LaunchedEffect(marks.voice.firstOrNull(), follow) { if (follow && !held) marks.voice.firstOrNull()?.let { s -> val at = top + s.top * sheet.height - scroll.value; if (at < top || at > high * .68f) scroll.animateScrollTo((s.top * sheet.height).toInt().coerceAtLeast(0)) } }
+        // what the voice says has come into sight again by itself: they go on together
+        LaunchedEffect(marks.voice.firstOrNull(), follow, current) { if (current && !follow && !held && marks.voice.isNotEmpty()) { withFrameNanos { }; if (inSight()) hand(true) } }
         LaunchedEffect(sheet, current) { if (current) snapshotFlow { scroll.value }.debounce(250).collect { v -> if (scroll.isScrollInProgress) return@collect; val f = if (v == 0) 0 else map.from(v / sheet.height.toFloat()); seen = f; onSeen(f) } }
         Box(Modifier.fillMaxSize().verticalScroll(scroll, enabled = !marker)) {
             var from by remember { mutableStateOf(Offset.Zero) }; var stroke by remember { mutableStateOf<IntRange?>(null) }
@@ -143,10 +151,12 @@ fun LaidPageView(sheet: LaidSheet, index: Int, filter: ColorFilter, colour: (Int
                 .pointerInput(sheet, marker) { if (!marker) detectDragGesturesAfterLongPress(onDragStart = { from = it }) { ch, _ -> ch.consume(); now.drag(x(from.x), y(from.y), x(ch.position.x), y(ch.position.y)) } }
                 .semantics { contentDescription = "صفحة ${index + 1}" }) {
                 drawContext.transform.translate(side, top.toFloat())
-                sheet.draw(this, filter, face, colour)
+                sheet.draw(this, tone, face)
                 paintMarks(marks, night, { it * sheet.width }, { it * sheet.height })
                 stroke?.let { s -> paintMarks(Marks(pens = map.spots(s.first, s.last + 1)), night, { it * sheet.width }, { it * sheet.height }) }
             }
         }
+        // no line passes behind the camera
+        with(density) { WindowInsets.displayCutout.getTop(density).toDp() }.let { if (it > 0.dp) Box(Modifier.fillMaxWidth().height(it).background(paper)) }
     }
 }

@@ -23,8 +23,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -35,6 +33,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.imjeex.masar.app
@@ -56,15 +56,10 @@ import com.imjeex.masar.pdf.BookPages
 import com.imjeex.masar.ui.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
-
-/** White paper and black ink become the colours he reads in; what lies between them stays between them. */
-private fun paint(paper: Int, ink: Int): ColorFilter {
-    fun row(shift: Int, at: Int): FloatArray { val p = paper shr shift and 255; val k = ink shr shift and 255; return FloatArray(5).also { it[at] = (p - k) / 255f; it[4] = k.toFloat() } }
-    return ColorFilter.colorMatrix(ColorMatrix(row(16, 0) + row(8, 1) + row(0, 2) + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
-}
 
 /** The book, open: its own pages, and on them everything that is done with its words. A book of pictures has no words, and shows what is left. */
 @Composable
@@ -83,6 +78,7 @@ fun PdfReader(s: Screen.Pdf, all: Shelves, nav: Nav, today: Long, tell: Say) {
     VoiceProblem()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, today: Long, tell: Say) {
     val app = LocalContext.current.app
@@ -104,7 +100,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
     var slide by remember { mutableStateOf<Int?>(null) }
     var zoomed by remember { mutableStateOf(false) }
     val cur = slide ?: pager.currentPage
-    val paper = Color(p.pageColor); val filter = remember(p.pageColor, p.textColor) { paint(p.pageColor, p.textColor) }
+    val paper = Color(p.pageColor); val tone = remember(p.pageColor, p.textColor) { Tone(p.pageColor, p.textColor) }
     // the text of the book, and where its words stand on these pages: with them everything he does with words is done on the page itself
     val ctx = LocalContext.current; 
     val texts by produceState<List<String>?>(null, book.text) { value = if (book.hasText) app.library.texts(s.id) else null }
@@ -124,9 +120,14 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
     var place by remember { mutableIntStateOf(start) }; var at by remember { mutableIntStateOf(if (s.page < 0) book.lastOffset else s.offset) }
     var focus by remember { mutableStateOf(Focus(start, at, s.flash)) }
     val latest by rememberUpdatedState(book); val said by rememberUpdatedState(texts)
-    fun save() { if (!moved) return; val page = place; val from = at; val line = said?.getOrNull(page).orEmpty().drop(from).take(90).replace('\n', ' '); val b = latest
+    /** The page goes along with the voice, until he goes somewhere else himself: from then on it is left where he put it. */
+    var follow by remember { mutableStateOf(Voice.state.value.let { v -> v == null || v.bookId != s.id || s.page < 0 || v.page == start }) }
+    var led by remember { mutableIntStateOf(-1) }
+    fun voice() = Voice.state.value?.takeIf { it.bookId == s.id }
+    // while the voice reads, the place in the book is the voice's: what he only looks at meanwhile does not take it
+    fun save() { if (!moved || voice()?.playing == true) return; val page = place; val from = at; val line = said?.getOrNull(page).orEmpty().drop(from).take(90).replace('\n', ' '); val b = latest
         app.shelve { dao.setPlace(s.id, com.imjeex.masar.logic.Clock.now(), page, from, line.ifEmpty { if (b.lastPage == page && b.lastOffset == from) b.lastSnippet else "" }) } }
-    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { clock.onPage(it); if (it != place) { moved = true; place = it; at = if (focus.page == it) focus.offset else 0 }; if (held?.first != it) held = null; zoomed = false } }
+    LaunchedEffect(pager) { snapshotFlow { pager.currentPage }.collect { clock.onPage(it); if (it != led && voice()?.let { v -> v.page != it } == true) follow = false; if (it != place) { moved = true; place = it; at = if (focus.page == it) focus.offset else 0 }; if (held?.first != it) held = null; zoomed = false } }
     LaunchedEffect(place, at) { delay(400); save() }
     // closed: saved now. When the phone ends the app behind the screen, the voice may have read on since: its place stands.
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -140,22 +141,33 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
         app.shelve { if (word != null) nailText(s.id, page, word, said?.getOrNull(page).orEmpty().drop(word).take(24)) else setNail(s.id, Nail(page, false, 0, y, "صفحة ${page + 1}", com.imjeex.masar.logic.Clock.now())) }
         if (was == null) say("ثبّت المسمار هنا") else tell("نقلت المسمار هنا", "تراجع") { app.shelve { setNail(s.id, was) } } }
     fun pullNail() { val was = latest.nail; app.shelve { setNail(s.id, null) }; tell("شلت المسمار", "تراجع") { app.shelve { setNail(s.id, was) } } }
-    fun show(page: Int, offset: Int, flash: Int = 0) { val to = page.coerceIn(0, pdf.count - 1); held = null; focus = Focus(to, offset, flash); if (to == place) at = offset; scope.launch { pager.scrollToPage(to) } }
+    fun show(page: Int, offset: Int, flash: Int = 0) { val to = page.coerceIn(0, pdf.count - 1); held = null; if (voice()?.let { it.page != to || offset !in it.start..maxOf(it.start, it.end) } == true) follow = false; focus = Focus(to, offset, flash); if (to == place) at = offset; scope.launch { pager.scrollToPage(to) } }
     /** Far from where he reads: the way back is offered with it. */
     fun leap(page: Int, offset: Int = 0, flash: Int = 0) { val from = place; val was = at; show(page, offset, flash); if (page.coerceIn(0, pdf.count - 1) != from) tell("رحت لصفحة ${page.coerceIn(0, pdf.count - 1) + 1}", "ارجع") { show(from, was) } }
 
-    // the page follows the voice, also after the screen was off
-    var heard by remember { mutableStateOf(false) }
-    LaunchedEffect(speaking?.page, speaking == null) {
+    // the page follows the voice, also after the screen was off; never out from under his finger
+    var heard by remember { mutableStateOf(-1) }
+    LaunchedEffect(speaking?.page, (speaking?.end ?: 0) > (speaking?.start ?: 0), speaking == null, follow) {
         val v = speaking
-        if (v == null) { if (heard) app.library.dao.book(s.id)?.let { b -> if (b.lastPage != pager.currentPage) show(b.lastPage, b.lastOffset) }; heard = false }
-        else if (v.bookId == s.id && v.end > v.start) { heard = true; if (v.page != pager.currentPage && v.page < pdf.count) { focus = Focus(v.page, v.start); pager.scrollToPage(v.page) } }
+        if (v == null) { if (heard >= 0 && follow) app.library.dao.book(s.id)?.let { b -> if (b.lastPage != pager.currentPage) show(b.lastPage, b.lastOffset) }; heard = -1; follow = true; return@LaunchedEffect }
+        if (v.bookId != s.id || v.end <= v.start || v.page >= pdf.count) return@LaunchedEffect
+        if (v.playing && heard in 0 until v.page - 1 && (heard + 1 until v.page).all { said?.getOrNull(it)?.let { x -> Voice.piece(x, 0) == null } == true }) say(if (v.page - heard == 2) "صفحة ${heard + 2} ما فيها كلام ينقرأ، كمّلت من ${v.page + 1}" else "الصفحات من ${heard + 2} إلى ${v.page} ما فيها كلام ينقرأ، كمّلت من ${v.page + 1}")
+        heard = v.page
+        if (!follow) return@LaunchedEffect
+        snapshotFlow { curl.top < 0 && !pager.isScrollInProgress }.first { it }
+        if (pager.currentPage != place) return@LaunchedEffect      // he has just turned the page
+        if (v.page != pager.currentPage) { led = v.page; focus = Focus(v.page, v.start); pager.scrollToPage(v.page) }
     }
-    /** Reads aloud from this page: from the sentence the voice rested at when that is on it, else from what he sees first. */
+    fun read(page: Int, from: Int) { follow = true; Voice.start(ctx, s.id, page, from) }
+    /** Reads aloud from the page before him: from the sentence the voice rested at when he sees it, else from what he sees first. A page without words says so, and where they go on. */
     fun listen() {
-        val v = Voice.state.value; val page = pager.currentPage
-        if (v?.playing == true) Voice.pause() else if (v != null && v.bookId == s.id && v.page == page && v.end > v.start) Voice.resume() else Voice.start(ctx, s.id, page, at)
+        val v = voice(); val page = pager.currentPage; val x = said
+        if (v?.playing == true) Voice.pause() else if (v != null && v.page == page && v.end > v.start && follow) Voice.resume()
+        else if (x != null && Voice.piece(x.getOrElse(page) { "" }, 0) == null) { val next = (page + 1 until x.size).firstOrNull { Voice.piece(x[it], 0) != null }
+            if (next == null) say("ما بقى كلام ينقرأ بعد هالصفحة") else tell("هالصفحة ما فيها كلام ينقرأ", "اسمع من صفحة ${next + 1}") { show(next, 0); read(next, 0) } }
+        else read(page, at)
     }
+    fun toVoice() { val v = voice() ?: return; led = v.page; focus = Focus(v.page, v.start); follow = true; scope.launch { pager.scrollToPage(v.page) } }
     /** What he does with the words he holds. */
     fun withHeld(a: Held) { val (page, r) = held ?: return; val text = said?.getOrNull(page) ?: return; val st = r.first.coerceIn(0, text.length); val en = (r.last + 1).coerceIn(st, text.length); val part = text.substring(st, en); held = null
         val hit = app.all.value.library.highlights.filter { it.bookId == s.id && it.page == page && it.start < en && it.end > st }
@@ -164,7 +176,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
             Held.UNMARK -> { app.shelve { hit.forEach { dao.deleteHighlight(it.id) } }; tell("انحذف التظليل", "تراجع") { app.shelve { dao.putHighlights(hit) } } }
             Held.NOTE -> if (hit.isNotEmpty()) editing = hit.first() else noting = Highlight(Ids.next(), s.id, page, st, en, part)
             Held.WORD -> newWord = Word(Ids.next(), s.id, part.trim(), sentenceAround(text, st, en), "", page)
-            Held.LISTEN -> Voice.start(ctx, s.id, page, sentenceStart(text, st))
+            Held.LISTEN -> read(page, sentenceStart(text, st))
         }
     }
 
@@ -188,22 +200,26 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
                     val touches = Touches(
                         tap = { x, y -> val on = map?.at(x, y) ?: -1; val h = near.firstOrNull { on >= 0 && on < it.end && on >= it.start }
                             if (open == Open.LOOK) open = null else if (held != null) held = null else if (nailing) setNail(i, seen?.let { PageSeen(it.words, map ?: it.map, it.sound) }, x, y)
-                            else if (picking) { map?.near(x, y)?.let { o -> picking = false; Voice.start(ctx, s.id, i, sentenceStart(text, o)) } }
+                            else if (picking) { map?.near(x, y)?.let { o -> picking = false; read(i, sentenceStart(text, o)) } }
                             else if (h != null) editing = h else if (!marker) controls = !controls },
                         // a long press takes the word under it; the finger goes on to take more. A page of pictures has none: the nail goes there, and out when it was there
                         hold = { x, y -> if (nailing || picking) return@Touches; val w = map?.word(x, y); if (w != null) held = i to w else if (map == null && !book.hasText) { val n = latest.nail; if (n != null && !n.inText && n.page == i && abs(n.fraction - y) < 0.05f) pullNail() else setNail(i, null, x, y) } },
                         drag = { x1, y1, x2, y2 -> if (held?.first == i) map?.stroke(x1, y1, x2, y2)?.let { held = i to it } },
                         mark = { r -> app.shelve { highlight(s.id, i, r.first, r.last + 1, words = text.substring(r.first.coerceIn(0, text.length), (r.last + 1).coerceIn(0, text.length))) } })
                     val sheet = laid
-                    if (sheet != null) LaidPageView(sheet, i, filter, { shade(it, p.pageColor, p.textColor) }, face, paper.luminance() < .4f, marks, marker, focus.takeIf { it.page == i }, i == pager.currentPage, touches) { o -> if (i == place && o != at) { at = o; if (!moved && o != focus.offset) moved = true } }
-                    else PdfPageView(pdf, i, p.crop, filter, paper.luminance() < .4f, marks, i == pager.currentPage, { if (i == pager.currentPage) zoomed = it }, map, marker, touches, onTurn = { by -> scope.launch { pager.animateScrollToPage((i + by).coerceIn(0, pdf.count - 1)) } }, rtl = !ltr)
+                    if (sheet != null) LaidPageView(sheet, i, tone, paper, face, tone.dark, marks, marker, focus.takeIf { it.page == i }, i == pager.currentPage, follow, touches, { near -> if (i == pager.currentPage) follow = near }) { o -> if (i == place && o != at) { at = o; if (!moved && o != focus.offset) moved = true } }
+                    else PdfPageView(pdf, i, p.crop, tone, marks, i == pager.currentPage, { if (i == pager.currentPage) zoomed = it }, map, marker, touches, onTurn = { by -> scope.launch { pager.animateScrollToPage((i + by).coerceIn(0, pdf.count - 1)) } }, rtl = !ltr)
                 }
             }
         }
-        BrightnessEdge()
+        // a page seen whole has nothing to go along with but the page itself
+        LaunchedEffect(pager.currentPage, speaking?.page, follow, p.relaid) { if (!follow && !p.relaid && voice()?.page == pager.currentPage) follow = true }
+        BrightnessEdge(p.light) { v -> app.shelve { prefs { it.lit(v) } } }
 
         val quiet = controls && !busy && open != Open.LOOK
+        PhoneBars(quiet || editing != null || noting != null || newWord != null || open != null && open != Open.LOOK)
         SystemIcons((if (quiet) c.background else paper).luminance() < 0.4f)
+        val away = speaking?.takeIf { it.bookId == s.id && it.end > it.start && !follow }
         val chapter = chapters?.let { Chapters.current(it, cur, Int.MAX_VALUE) } ?: -1
         val nailHere = nail?.page == cur
         ReaderTop(quiet, book.title, chapters?.getOrNull(chapter)?.title?.ifEmpty { null }, { nav.back() }) {
@@ -214,7 +230,8 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
         ReaderBottom(quiet, cur, pdf.count, cur, pdf.count, !ltr, { slide = it }, { slide?.let { i -> leap(i); slide = null } }, above = {
             if (book.text == Book.NOT_LOOKED || book.text == Book.TAKING) Text("أطلّع نص الكتاب. أول ما يجهز يطلع لك التظليل والاستماع والبحث وتكبير الخط.", Modifier.padding(bottom = 8.dp).testTag("text_coming"), style = t.bodySmall, color = c.onSurfaceVariant)
             if (book.text == Book.PICTURES) Text("هالكتاب مصوّر. التظليل والاستماع والبحث وتكبير الخط للكتب النصية بس.", Modifier.padding(bottom = 8.dp).testTag("only_pictures"), style = t.bodySmall, color = c.onSurfaceVariant)
-            ListenBar(p, chapters.orEmpty(), ::listen) { picking = true }
+            away?.let { v -> BackToVoice(v.page.takeIf { it != pager.currentPage }, Modifier.padding(bottom = 8.dp)) { toVoice() } }
+            ListenBar(p, chapters.orEmpty(), ::listen, { on -> if (away != null && !away.playing) listen() else Voice.step(on) }) { picking = true }
             if (cur >= pdf.count - 1) FinishedIt(book, today, ::say)
         }) {
             if ("chapters" !in hidden) Tool(Icons.List, toolName("chapters"), "tool_btn_chapters") { open = Open.CHAPTERS }
@@ -224,6 +241,8 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
             if (book.hasText && "search" !in hidden) Tool(Icons.Search, toolName("search"), "search_btn") { open = Open.SEARCH }
             if (!book.hasText && "jump" !in hidden) Tool(Icons.Hash, toolName("jump"), "jump_btn") { open = Open.JUMP }
         }
+        // the tools are away: the way back stays within reach as long as he hears the voice
+        away?.takeIf { it.playing && !quiet && !busy && open == null }?.let { v -> BackToVoice(v.page.takeIf { it != pager.currentPage }, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.background)) { toVoice() } }
         ModeHint(if (nailing) "المس السطر اللي وقفت عنده" else null, "إلغاء", "nail_cancel") { nailing = false }
         ModeHint(if (marker) "مرّر إصبعك على السطر عشان تظلّله" else null, "خلصت", "marker_done") { marker = false }
         ModeHint(if (picking) "المس الجملة اللي تبي تسمع منها" else null, "إلغاء", "pick_cancel") { picking = false }
@@ -299,12 +318,9 @@ fun sentenceAround(t: String, st: Int, en: Int): String {
     var b = en; while (b < t.length && t[b] !in stops && b - en < 200) b++
     return t.substring(a, minOf(t.length, b + 1)).trim()
 }
-/** An ink's colour as the page's paper and ink make it: the same that [paint] does to a picture. */
-private fun shade(v: Int, paper: Int, ink: Int): Int { fun one(s: Int): Int { val x = v shr s and 255; val p = paper shr s and 255; val k = ink shr s and 255; return (x * (p - k) / 255 + k).coerceIn(0, 255) }; return 255 shl 24 or (one(16) shl 16) or (one(8) shl 8) or one(0) }
-
 /** One page: fits the screen, grows under two fingers or a double touch, and keeps the nail on its line. */
 @Composable
-private fun PdfPageView(pdf: BookPages, index: Int, crop: Boolean, filter: ColorFilter?, night: Boolean, marks: Marks, current: Boolean, onZoomed: (Boolean) -> Unit, map: PageMap?, marker: Boolean, touches: Touches, onTurn: (Int) -> Unit, rtl: Boolean) {
+private fun PdfPageView(pdf: BookPages, index: Int, crop: Boolean, tone: Tone, marks: Marks, current: Boolean, onZoomed: (Boolean) -> Unit, map: PageMap?, marker: Boolean, touches: Touches, onTurn: (Int) -> Unit, rtl: Boolean) {
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val w = with(density) { maxWidth.toPx() }; val h = with(density) { maxHeight.toPx() }
@@ -320,6 +336,8 @@ private fun PdfPageView(pdf: BookPages, index: Int, crop: Boolean, filter: Color
             if (!failed) CircularProgressIndicator(color = c.onSurfaceVariant)
             else Column(Modifier.padding(EDGE).testTag("page_failed"), Arrangement.spacedBy(GAP), Alignment.CenterHorizontally) { Text("ما قدرت أعرض هالصفحة", style = t.titleMedium, color = c.onSurface); Text("جرّب مرة ثانية، أو كمّل على الصفحة اللي بعدها.", style = t.bodyMedium, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center); MainButton("جرّب مرة ثانية", Modifier.testTag("page_again")) { failed = false; again++ } }
         }
+        val night = tone.dark
+        val photos by produceState(emptyList<Photos.Box>(), page, night) { value = if (!night) emptyList() else withContext(Dispatchers.Default) { val b = page.bitmap; val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); Photos.find(px, b.width, b.height) } }
         val ratio = page.bitmap.width.toFloat() / page.bitmap.height
         val pw = if (w > h) w else minOf(w, h * ratio); val ph = pw / ratio; val top = (h - ph) / 2f
         fun keep(o: Offset, z: Float): Offset { val mx = ((pw * z - w) / 2f).coerceAtLeast(0f); val my = ((ph * z - h) / 2f).coerceAtLeast(0f); return Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my)) }
@@ -364,9 +382,11 @@ private fun PdfPageView(pdf: BookPages, index: Int, crop: Boolean, filter: Color
                 .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }
                 .drawWithContent {
                     drawContent()
+                    val kx = size.width / page.bitmap.width; val ky = size.height / page.bitmap.height; val whole = page.bitmap.asImageBitmap()
+                    for (b in photos) drawImage(whole, IntOffset(b.l, b.t), IntSize(b.r - b.l, b.b - b.t), IntOffset((b.l * kx).toInt(), (b.t * ky).toInt()), IntSize(((b.r - b.l) * kx).toInt(), ((b.b - b.t) * ky).toInt()))
                     paintMarks(marks, night, { page.toSeenX(it) * size.width }, { page.toSeen(it) * size.height })
                     stroke?.let { s -> paintMarks(Marks(pens = map?.spots(s.first, s.last + 1).orEmpty()), night, { page.toSeenX(it) * size.width }, { page.toSeen(it) * size.height }) }
-                }.testTag("pdf_page_$index"), contentScale = ContentScale.FillBounds, colorFilter = filter)
+                }.testTag("pdf_page_$index"), contentScale = ContentScale.FillBounds, colorFilter = tone.filter)
         }
     }
 }
