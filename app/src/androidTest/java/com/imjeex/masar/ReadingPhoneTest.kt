@@ -104,12 +104,27 @@ class ReadingPhoneTest {
         }
     }
 
+    /** Reading, the book has the whole screen: one touch takes the tools and the phone's bars away together, another brings them, and not a line moves. */
+    @Test fun e_theWholeScreen() {
+        runBlocking { lib.prefs { ReadPrefs(fold = false, size = 1.3f) } }; val b = add(asset("turned_ar.pdf")); until("its words", 90) { book(b.id).text == Book.TEXT }
+        page(b.id) { sc ->
+            fun bars(): Boolean { var on = false; sc.onActivity { a -> on = androidx.core.view.ViewCompat.getRootWindowInsets(a.window.decorView)!!.isVisible(androidx.core.view.WindowInsetsCompat.Type.navigationBars()) }; return on }
+            tap("read"); see("laid_page_0"); rest(1500); assertTrue("with the tools", bars()); shot("60_with_tools")
+            val w = ui.displayWidth; val h = ui.displayHeight; ui.swipe(w / 2, h * 55 / 100, w / 2, h * 35 / 100, 40); rest(1500); fun part(): Int { val s = ins.uiAutomation.takeScreenshot(); val c = Bitmap.createBitmap(s.copy(Bitmap.Config.ARGB_8888, false), 0, h * 35 / 100, w, h * 15 / 100); val px = IntArray(c.width * c.height); c.getPixels(px, 0, c.width, 0, 0, c.width, c.height); return px.contentHashCode() }
+            val seen = part(); ui.click(w / 2, h * 45 / 100); until("the bars are away") { !bars() }; rest(1200); shot("61_whole"); assertEquals("nothing moved", seen, part()); ui.click(w / 2, h * 45 / 100); until("and back") { bars() }; rest(1200); assertEquals("nor back", seen, part())
+            tap("font_btn"); see("display_sheet"); tap("display_tab_COLOURS"); tap("mode_NIGHT"); rest(1200); shot("62_night"); tap("mode_EYE"); rest(900); shot("63_eye"); tap("display_close"); rest(700); ui.click(w / 2, h * 45 / 100); until("away once more") { !bars() }; ui.pressBack(); see("book_page"); until("back outside the book") { bars() }
+        }
+        runBlocking { lib.prefs { ReadPrefs(fold = false) } }
+    }
+
     /** The voice that comes inside the app reads the book, its place follows, and the timer ends it with the sound behind it. */
     @Test fun c_theVoice() {
         val b = add(asset("sample_ar.pdf")); until("its words", 90) { book(b.id).text == Book.TEXT }; runBlocking { lib.dao.setPlace(b.id, 1, 4, 0, "") }
         page(b.id) {
             tap("read"); see("pdf_page_4"); rest(1200); Ambient.play(ctx, "rain"); tap("tool_btn_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; assertNull(Voice.problem.value); assertEquals("ammar", Voice.state.value!!.voice); see("pdf_pager"); rest(600); shot("40_voice")
             val first = Voice.state.value!!.start; until("the next sentence", 120) { Voice.state.value?.let { it.start > first || it.page > 4 } == true }; assertEquals("rain", Ambient.playing.value)
+            // he looks at another page: the voice goes on to its next pages and leaves him there, until he asks for it
+            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .4f), Offset(width * .9f, height * .4f), 250) }; see("to_voice"); rest(800); shot("42_away"); val there = Voice.state.value!!.page; until("the voice goes over the page", 240) { val v = Voice.state.value!!; if (v.page == there && v.end > v.start) { Voice.step(true); rest(400) }; Voice.state.value!!.let { it.page > there + 1 && it.end > it.start } }; rest(1200); see("to_voice"); tap("to_voice"); until("back at the voice") { rule.onAllNodesWithTag("to_voice").fetchSemanticsNodes().isEmpty() }; shot("43_back_at_it")
             val before = runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds }; ui.pressHome(); until("counted while away", 120) { runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds } > before + 8 }; assertEquals("reads on", true, Voice.state.value?.playing)
             ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); rest(1500); see("listen_sleep")
             tap("listen_sleep"); see("sleep_sheet"); shot("41_sleep"); ui.pressBack(); rest(500); Voice.sleepAfter(0); until("the time is over") { Voice.state.value?.playing == false }; assertNull("the rain too", Ambient.playing.value); Voice.stop()
