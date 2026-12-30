@@ -145,7 +145,7 @@ object Voice {
     }
     /** The model holds a hundred megabytes: it goes when nothing has been read for a while. */
     private val letGo = Runnable { kotlin.concurrent.thread { Phonon.release() } }
-    fun quiet() { if (state.value == null && player != null) { run++; silence(); release() } }
+    fun quiet() { if (state.value?.playing != true && player != null) { run++; silence(); release() } }
     private fun silence() { heardAt = 0; tts?.stop(); if (player != null) { player?.stop(); player = null; main.removeCallbacks(letGo); main.postDelayed(letGo, 120_000) } }
 
     private fun fail(why: String) {

@@ -225,6 +225,36 @@ class BookScreensTest {
         Voice.state.value = Speaking(1, 17, 0, 40, false, "ammar"); see("listen_bar"); go(20); tap("listen_toggle"); rule.waitUntil(5000) { Voice.state.value != null }; assertEquals("he read on to page 20", 20, at())
         Voice.stop(); rule.waitForIdle(); Thread.sleep(400)     // what the voice had asked of the data is answered before the data closes
     }
+    /** He turns to another page while it reads: he is left there, the voice's place stays the book's place, and one touch brings him back to it. */
+    @Test fun thePageIsHisWhileTheVoiceReads() {
+        open(); tap("read_now"); see("page_label")
+        fun page(n: Int) = try { rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة $n من 40").fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_page"); throw AssertionError("page $n", e) }
+        fun go(n: Int) { tap("reader_more"); tap("jump_row"); type("jump_field", "$n"); tapDown("jump_go"); page(n) }
+        fun says(p: Int, playing: Boolean = true) { Voice.state.value = Speaking(1, p, 0, 40, playing, "ammar"); rule.waitForIdle(); Thread.sleep(500); rule.waitForIdle() }
+        says(17); says(18); page(19); gone("to_voice"); go(30); see("to_voice"); shot("b95_away"); says(19); page(30); says(20); page(30); Thread.sleep(700); assertEquals("only looked at", 17, book(1).lastPage)
+        rule.onNodeWithTag("pdf_page_29").performTouchInput { click(Offset(width * .5f, height * .3f)) }; gone("reader_more"); see("to_voice"); shot("b96_away_full"); tap("to_voice"); gone("to_voice"); rule.onNodeWithTag("pdf_page_20").performTouchInput { click(Offset(width * .5f, height * .3f)) }; page(21); says(21); page(22)
+        // resting, and he has gone on: a step begins where he is, as «استماع» does
+        says(21, false); go(25); tap("say_next"); rule.waitUntil(5000) { Voice.state.value?.page == 24 }; Voice.stop(); rule.waitForIdle(); Thread.sleep(400)
+    }
+    /** A page without words: it says so and asks, and never jumps by itself in silence. */
+    @Test fun aPageWithoutWords() {
+        open(); tap("read_now"); see("page_label"); tap("reader_more"); tap("jump_row"); type("jump_field", "4"); tapDown("jump_go"); rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة 4 من 40").fetchSemanticsNodes().isNotEmpty() }
+        tap("tool_btn_listen"); rule.waitUntil(5000) { rule.onAllNodesWithText("هالصفحة ما فيها كلام ينقرأ").fetchSemanticsNodes().isNotEmpty() }; assertNull(Voice.state.value); shot("b97_no_words")
+        rule.onNodeWithText("اسمع من صفحة 5").performClick(); rule.waitUntil(5000) { Voice.state.value?.page == 4 }; Voice.stop(); rule.waitForIdle(); Thread.sleep(400)
+        tap("reader_more"); tap("jump_row"); type("jump_field", "3"); tapDown("jump_go"); rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة 3 من 40").fetchSemanticsNodes().isNotEmpty() }
+        Voice.state.value = Speaking(1, 2, 0, 40, true, "ammar"); rule.waitForIdle(); Thread.sleep(300); Voice.state.value = Speaking(1, 4, 0, 40, true, "ammar"); rule.waitUntil(5000) { rule.onAllNodesWithText("صفحة 4 ما فيها كلام ينقرأ، كمّلت من 5").fetchSemanticsNodes().isNotEmpty() }; Voice.stop(); rule.waitForIdle(); Thread.sleep(400)
+    }
+    /** Size and space by buttons with the number between them; two looks that are ready, each with its own brightness. */
+    @Test fun theLookByButtons() {
+        open(); tap("read_now"); see("page_label"); tap("font_btn"); see("display_sheet"); rule.onNodeWithTag("size_says").assertTextContains("100%", substring = true); tap("size_less"); tap("size_more"); tap("size_more"); until("two steps") { it.read.size == 1.1f }; tap("spacing_more"); until("a step") { it.read.spacing == 1.05f }; shot("b98_steps"); tap("size_less"); until("one back") { it.read.size == 1.05f }
+        tap("display_tab_COLOURS"); shot("b99_modes"); tap("mode_NIGHT"); until("night") { it.read.mode == Mode.NIGHT }; app.shelve { prefs { it.lit(.2f) } }; until("kept") { it.read.nightLight == .2f }; shot("b99_night"); tap("mode_EYE"); until("paper") { it.read.mode == Mode.EYE && it.read.light == null }; tap("mode_NIGHT"); until("as he left it") { it.read.light == .2f }; tap("display_close")
+    }
+    /** The list of the reader's tools calls each by the name its button has. */
+    @Test fun oneNameForEachTool() {
+        open(); tap("read_now"); see("page_label"); val names = READER_TOOLS.toMap()
+        listOf("chapters" to "tool_btn_chapters", "font" to "font_btn", "listen" to "tool_btn_listen", "sounds" to "tool_btn_sounds", "search" to "search_btn").forEach { (id, tag) -> rule.onNode(hasTestTag(tag).and(hasText(names.getValue(id)).or(hasAnyDescendant(hasText(names.getValue(id))))), true).assertExists("$id is «${names[id]}»") }
+        tap("reader_more"); listOf("jump", "highlights").forEach { rule.onNodeWithText(names.getValue(it)).assertExists() }
+    }
     /** The first minutes after the update: his books are open to be read as they were. */
     @Test fun theUpdateDoesNotCloseHisBooks() {
         open(); val was = runBlocking { app.library.dao.pages(1) }; runBlocking { app.prefs { it.copy(ver = 5) } }; app.back(); until("updated") { it.prefs.ver == 11 }; Thread.sleep(1500); assertEquals(Book.TEXT, book(1).text); assertEquals(was, runBlocking { app.library.dao.pages(1) }); tap("read_now"); see("page_label")
