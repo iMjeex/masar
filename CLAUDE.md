@@ -30,7 +30,7 @@ Native Android life planner: Kotlin, Jetpack Compose, Material 3, Room. Arabic, 
 
 ## Stored data: his real data is in the installed app
 - An update never loses anything. No destructive migration.
-- The Room schema now delivered is version 5 (`app/schemas`). Changing an entity means version 6 with a migration and a test.
+- The Room schema now delivered is version 6 (`app/schemas`). Changing an entity means version 7 with a migration and a test.
 - A change to stored data also goes into `data/Backup.kt`; older backups must still open.
 - Bill reminders show names only on the lock screen, never amounts.
 - The voice model is CC BY-NC 4.0: the app may not be sold with it, and the credits page stays.
