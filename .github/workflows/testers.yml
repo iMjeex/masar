@@ -1,0 +1,65 @@
+# A trial, on its own branch only: two phones that a tester uses from outside. Nothing here belongs to the app.
+name: testers
+on:
+  push: { branches: [ testers ] }
+permissions:
+  contents: write     # pictures go to branches of their own
+concurrency: { group: testers, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.6.0, cache-read-only: true }
+      - run: tools/assets.sh
+      - uses: actions/cache/restore@v4
+        with: { path: phonon-libs, key: "phonon-engine-3b4ddd91ecbe79fe7b85de8564cad4bc15d2f6ad", fail-on-cache-miss: true }
+      - run: |
+          mkdir -p app/src/main/jniLibs && cp -r phonon-libs/* app/src/main/jniLibs/
+          git fetch -q --depth 1 origin voice && git archive FETCH_HEAD phonon | tar x -C app/src/main/assets
+          VERSION_CODE=113 gradle --no-daemon assembleRelease 2>&1 | tail -20
+          keytool -genkeypair -keystore /tmp/t.jks -storepass trial1 -alias t -keyalg RSA -validity 30 -dname CN=trial    # thrown away with this machine
+          $(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner sign --ks /tmp/t.jks --ks-pass pass:trial1 --out app.apk app/build/outputs/apk/release/app-x86_64-release-unsigned.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: trial, path: app.apk, retention-days: 2 }
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { who: layla, api: 33, profile: pixel_6, font: "1.15" }
+          - { who: small, api: 30, profile: "Nexus 5", font: "1.3" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: pierridotite/mobile-agent-testers, ref: 066e8517876c323fb29cabb77d4e396776d3e137, path: .mat, persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: trial }
+      - run: |
+          pip install -q pillow
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env: { WHO: "${{ matrix.who }}", FONT: "${{ matrix.font }}", TOKEN: "${{ github.token }}", LOOP_LIMIT: "0" }
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: ${{ matrix.profile }}
+          ram-size: 3584M
+          disk-size: 4096M
+          cores: 2
+          emulator-boot-timeout: 600
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: python3 tools/testers/serve.py
