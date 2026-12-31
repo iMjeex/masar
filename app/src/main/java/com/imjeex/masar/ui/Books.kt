@@ -193,9 +193,9 @@ private fun ShelfCard(s: Shelf?, l: List<Book>, look: Look, alone: Boolean, modi
     if (l.isEmpty()) return@Card
     val moving = rememberMoving(l.map { it.id }, onOrder); val by = l.associateBy { it.id }; val shown = moving.ids.mapNotNull { by[it] }
     when (look) {
-        Look.COVERS -> Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Look.COVERS -> Box(Modifier.fillMaxWidth()) {
             val row = rememberLazyListState(); val order = rememberReorderableLazyListState(row) { from, to -> moving.move(from.key, to.key) }
-            LazyRow(Modifier.fadeEnd { row.canScrollForward }, row, horizontalArrangement = Arrangement.spacedBy(14.dp)) { items(shown, { it.id }) { b -> ReorderableItem(order, b.id) { taken ->
+            LazyRow(Modifier.fillMaxWidth().fadeEnd { row.canScrollForward }, row, PaddingValues(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) { items(shown, { it.id }) { b -> ReorderableItem(order, b.id) { taken ->
                 CoverTile(b, Modifier.held(taken).steps(moving, b.id).longPressDraggableHandle(onDragStarted = { moving.taken() }, onDragStopped = { moving.let() })) { onOpen(b) } } } }
         }
         Look.SPINES -> { val grid = rememberLazyGridState(); val order = rememberReorderableLazyGridState(grid) { from, to -> moving.move(from.key, to.key) }; val rows = (shown.size + 7) / 8; val line = c.outline
