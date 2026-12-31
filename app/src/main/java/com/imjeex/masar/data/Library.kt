@@ -3,6 +3,8 @@ package com.imjeex.masar.data
 import android.app.ApplicationExitInfo
 import android.content.Context
 import androidx.room3.withWriteTransaction
+import com.imjeex.masar.epub.Epub
+import com.imjeex.masar.epub.EpubPages
 import com.imjeex.masar.logic.Clock
 import com.imjeex.masar.pdf.PlainCopy
 import com.imjeex.masar.pdf.TextLayer
@@ -18,7 +20,8 @@ class Library(private val db: MasarDb, val filesDir: File) {
 
     // ---------- files
     fun folder(id: Long) = File(File(filesDir, "books"), "$id")
-    fun pdf(id: Long) = File(folder(id), "book.pdf")
+    /** The book itself: a PDF, or an EPUB. */
+    fun file(id: Long) = File(folder(id), "book.epub").takeIf { it.exists() } ?: File(folder(id), "book.pdf")
     fun cover(id: Long) = File(folder(id), "cover.png")
 
     // ---------- books
@@ -36,11 +39,27 @@ class Library(private val db: MasarDb, val filesDir: File) {
 
     // ---------- shelves
     suspend fun addShelf(name: String): Long = db.withWriteTransaction { val l = dao.shelfList(); l.firstOrNull { it.name == name }?.id ?: Ids.next().also { dao.putShelves(listOf(Shelf(it, name, (l.maxOfOrNull { s -> s.position } ?: -1) + 1))) } }
-    suspend fun moveShelf(id: Long, by: Int) = db.withWriteTransaction {
-        val list = dao.shelfList().toMutableList(); val from = list.indexOfFirst { it.id == id }; val to = from + by
-        if (from >= 0 && to in list.indices) { list.add(to, list.removeAt(from)); dao.putShelves(list.mapIndexed { i, s -> s.copy(position = i) }) }
+    /** The shelves in the order he put them in. Those that were not in sight keep their places among them. */
+    suspend fun orderShelves(ids: List<Long>) = db.withWriteTransaction { val list = dao.shelfList(); val by = list.associateBy { it.id }; dao.putShelves(placed(list.map { it.id }, ids).mapIndexed { i, id -> by.getValue(id).copy(position = i) }) }
+    /** His books in his own order: [all] as they stand now, [ids] those of them he has moved among each other. */
+    suspend fun orderBooks(all: List<Long>, ids: List<Long>) = db.withWriteTransaction {
+        val have = db.dao().bookList().associateBy { it.id }; val list = all.filter { it in have }; db.dao().putBooks(placed(list + have.keys.filter { it !in list }, ids.filter { it in have }).mapIndexed { i, id -> have.getValue(id).copy(position = i) })
+        prefs { it.copy(order = Order.MINE) }
     }
+    /** Back to how they were ordered before. */
+    suspend fun orderBack(was: Order, positions: Map<Long, Int>) = db.withWriteTransaction { db.dao().putBooks(db.dao().bookList().mapNotNull { b -> positions[b.id]?.let { b.copy(position = it) } }); prefs { it.copy(order = was) } }
     suspend fun dropShelf(id: Long) = db.withWriteTransaction { dao.offShelf(id); dao.deleteShelf(id) }
+
+    // ---------- a book he only looks into
+    /** Its number is below zero: it stands on no shelf, counts nowhere, and goes when he leaves it. */
+    suspend fun dropGuests(but: Long = 0) { dao.guests().filter { it.id != but }.forEach { deleteBook(it.id); dao.dropReadings(it.id) }; File(filesDir, "books").listFiles { x -> x.name.startsWith("-") && x.name != "$but" }?.forEach { it.deleteRecursively() } }
+    /** He keeps it: it is a book of his from now on, with all that he did in it. */
+    suspend fun keepGuest(id: Long, shelfId: Long): Book? { val to = -id
+        if (!folder(id).renameTo(folder(to))) { folder(id).copyRecursively(folder(to), true); folder(id).deleteRecursively() }
+        return db.withWriteTransaction { val b = dao.book(id) ?: return@withWriteTransaction null; val now = b.copy(id = to, shelfId = shelfId, addedAt = Clock.now(), position = front()); dao.putBook(now); dao.dropBook(id)
+            dao.movePages(id, to); dao.moveHighlights(id, to); dao.moveWords(id, to); dao.moveReadings(id, to); now } }
+    /** A new book stands before the others. */
+    suspend fun front() = (db.dao().bookList().minOfOrNull { it.position } ?: 1) - 1
 
     // ---------- choices and what was read
     suspend fun prefs(change: (ReadPrefs) -> ReadPrefs) = db.withWriteTransaction {
@@ -48,7 +67,8 @@ class Library(private val db: MasarDb, val filesDir: File) {
     }
     suspend fun addReading(bookId: Long, seconds: Long, pages: Int, day: Long) {
         if (seconds <= 0 && pages <= 0) return
-        db.withWriteTransaction { val old = dao.readingOn(day, bookId); dao.putReading(old?.copy(seconds = old.seconds + seconds, pages = old.pages + pages) ?: Reading(Ids.next(), bookId, day, pages, seconds)) }
+        // one that he has just kept has its new number already
+        db.withWriteTransaction { val id = if (bookId < 0 && dao.book(bookId) == null) (if (dao.book(-bookId) == null) return@withWriteTransaction else -bookId) else bookId; val old = dao.readingOn(day, id); dao.putReading(old?.copy(seconds = old.seconds + seconds, pages = old.pages + pages) ?: Reading(Ids.next(), id, day, pages, seconds)) }
     }
 
     // ---------- marks
@@ -125,7 +145,7 @@ class Library(private val db: MasarDb, val filesDir: File) {
 
     /** Takes the words out of the book's own file, all its pages at once. A book of pictures keeps its pages as they are. */
     suspend fun takeText(ctx: Context, id: Long) {
-        val file = pdf(id); if (!file.exists()) return
+        val file = file(id); if (!file.exists()) return; if (Epub.isOne(file)) return takeEpub(ctx, id, file)
         // the reader of files is not ours, and could bring the app down with it: a file that did so twice is left as pictures. An app that he closed did not fall
         val tries = File(folder(id), "tries"); val before = runCatching { tries.readText().toInt() }.getOrDefault(0).let { if (it > 0 && !fell(ctx)) it - 1 else it }
         // a book whose words he has already keeps them until the new ones are there, and when none come
@@ -140,6 +160,14 @@ class Library(private val db: MasarDb, val filesDir: File) {
             val fixes = fixes(id); dao.dropPages(id); if (texts != null) dao.putPages(texts.mapIndexed { p, t -> PageText(id, p, fixes.fold(t) { x, (word, with) -> TextEdits.ofWord(x, word, with).apply(x) }) })
             dao.putBook(b.copy(text = if (texts == null) Book.PICTURES else Book.TEXT)); anchor(id)
         }
+        anew(id).delete()
+    }
+    /** The words of an EPUB are written in it as they are. */
+    private suspend fun takeEpub(ctx: Context, id: Long, file: File) {
+        val (count, texts) = EpubPages.open(ctx, file).use { it.count to it.texts.takeIf { _ -> it.hasText } }
+        db.withWriteTransaction { val b = dao.book(id) ?: return@withWriteTransaction; val fixes = fixes(id); dao.dropPages(id)
+            if (texts != null) dao.putPages(texts.mapIndexed { p, t -> PageText(id, p, fixes.fold(t) { x, (word, with) -> TextEdits.ofWord(x, word, with).apply(x) }) })
+            dao.putBook(b.copy(pages = count, page = b.page.coerceAtMost(count), text = if (texts == null) Book.PICTURES else Book.TEXT)); anchor(id) }
         anew(id).delete()
     }
     /** There when the words he has are to be taken out of the file once more. */
@@ -161,12 +189,14 @@ class Library(private val db: MasarDb, val filesDir: File) {
 
     /** What the files on this phone say about every book: after a backup came back, a book may be without its file, or its file without its text. */
     suspend fun settle(books: List<Book>) = books.forEach { b ->
-        val file = pdf(b.id).exists(); val should = if (!file) Book.NOT_LOOKED else if (b.text == Book.TEXT && dao.pagesOf(b.id) == 0) Book.NOT_LOOKED else b.text
+        val file = file(b.id).exists(); val should = if (!file) Book.NOT_LOOKED else if (b.text == Book.TEXT && dao.pagesOf(b.id) == 0) Book.NOT_LOOKED else b.text
         if (should != b.text) updateBook(b.id) { it.copy(text = should) }
     }
 
     companion object {
         const val NAIL_WORDS = 60
+        /** [all] with [moved] in their new order, in the places these held before. */
+        fun placed(all: List<Long>, moved: List<Long>): List<Long> { val set = moved.toSet(); val next = moved.iterator(); return all.map { if (it in set) next.next() else it } }
         /** The settings that hold the words he corrected begin so. */
         const val FIXES = "fixes_"
     }

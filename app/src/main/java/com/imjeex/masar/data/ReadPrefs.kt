@@ -4,7 +4,7 @@ package com.imjeex.masar.data
 enum class Look { COVERS, SPINES, LIST }
 /** Two looks that are ready: warm paper for a lit room, dark paper for a dark one. */
 enum class Mode(val title: String, val about: String, val page: Int, val ink: Int) { EYE("راحة العين", "نهار أو غرفة منوّرة", 0xFFF4ECD8.toInt(), 0xFF2B2118.toInt()), NIGHT("الليل", "غرفة مظلمة", 0xFF16130F.toInt(), 0xFFCFC4B1.toInt()) }
-enum class Order { READ, ADDED, NAME, PROGRESS }
+enum class Order { MINE, READ, ADDED, NAME, PROGRESS }
 
 /** What he chose for his books and for reading. Kept beside the app's other settings, each under a name of its own. */
 data class ReadPrefs(
@@ -65,6 +65,10 @@ fun toolName(id: String) = READER_TOOLS.first { it.first == id }.second
 const val MARKER = 0xFFF2FF3D.toInt()
 
 /** The library as its screens see it. [ready] is false until it has been read for the first time. */
-data class Shelves(val ready: Boolean = false, val books: List<Book> = emptyList(), val shelves: List<Shelf> = emptyList(), val highlights: List<Highlight> = emptyList(), val words: List<Word> = emptyList(), val prefs: ReadPrefs = ReadPrefs()) {
-    fun book(id: Long) = books.firstOrNull { it.id == id }
+data class Shelves(val ready: Boolean = false, val books: List<Book> = emptyList(), val shelves: List<Shelf> = emptyList(), val highlights: List<Highlight> = emptyList(), val words: List<Word> = emptyList(), val prefs: ReadPrefs = ReadPrefs(), /** a book he only looks into */ val guests: List<Book> = emptyList()) {
+    fun book(id: Long) = (if (id < 0) guests else books).firstOrNull { it.id == id }
+    /** In the order he chose for them. */
+    fun ordered(l: List<Book>): List<Book> = when (prefs.order) {
+        Order.MINE -> l.sortedWith(compareBy<Book> { it.position }.thenByDescending { maxOf(it.addedAt, it.id) }); Order.READ -> l.sortedByDescending { maxOf(it.lastOpenedAt, it.addedAt, it.id) }; Order.ADDED -> l.sortedByDescending { maxOf(it.addedAt, it.id) }; Order.NAME -> l.sortedBy { it.title }; Order.PROGRESS -> l.sortedByDescending { it.share }
+    }
 }

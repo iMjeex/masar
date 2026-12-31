@@ -1,6 +1,7 @@
 package com.imjeex.masar.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
@@ -95,7 +96,7 @@ fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: 
     BackHandler(page.value != "home") { page.value = "home" }; val scroll = rememberScrollState()     // back from a page, he is where he was
     val undoMonth: () -> Unit = { page.value = "home"; say("بدأ شهرك الجديد", "تراجع") { app.undoMonth() } }
     if (mo == null) { Box(Modifier.fillMaxSize())     // only until the first month is written, a blink after the app opens
-    } else when (page.value) {
+    } else AnimatedContent(page.value, transitionSpec = { Flow.along(targetState != "home") }, label = "money") { at -> when (at) {
         "bills" -> BillsPage(b, mo, app, { page.value = "home" }, open)
         "goals" -> PlansPage(b, mo, Due.GOAL, app, { page.value = "home" }, say, open)
         "debts" -> PlansPage(b, mo, Due.DEBT, app, { page.value = "home" }, say, open)
@@ -103,7 +104,7 @@ fun MoneyScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: 
         "incomes" -> IncomesPage(b, mo, app, { page.value = "home" }, say, open)
         "months" -> MonthsPage(b, { page.value = "home" })
         else -> MoneyHome(all, b, mo, m, app, say, scroll, { page.value = it }, open)
-    }
+    } }
     val close = { sheet = null }
     when (val s = sheet) {
         null -> {}
@@ -206,7 +207,7 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
             Column(Modifier.weight(1f)) {
                 Text("آمن للصرف لين الراتب", style = t.titleMedium, color = c.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val text = secret(free.coerceAtLeast(0)); Text(text, Modifier.testTag("free"), style = t.displayLarge.copy(fontSize = if (text.length > 7) 34.sp else 44.sp, lineHeight = 54.sp), color = c.onSurface, maxLines = 1); Text("ريال", Modifier.padding(bottom = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
+                    val text = secret(free.coerceAtLeast(0)); Rolling(text, "free", Modifier.testTag("free"), t.displayLarge.copy(fontSize = if (text.length > 7) 34.sp else 44.sp, lineHeight = 54.sp), c.onSurface); Text("ريال", Modifier.padding(bottom = 10.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
                 }
                 Text(if (mo.salary == 0L) "يطلع لك المتبقي هنا بعد نزول الراتب" else if (late) "وصل موعد راتبك" else if (left == 1) "باقي يوم" else "باقي ${days(left)}" + if (income > 0 && free in 1..<income && !LocalCovered.current) "، والآمن ${percent(free, income)} من الدخل" else "", style = t.bodyMedium, color = c.onSurfaceVariant)
             }
@@ -216,8 +217,8 @@ private fun Safe(b: Money, mo: Month, left: Int, late: Boolean, go: (String) -> 
         // these two move with every tick on a bill; the safe one does not, for what is not paid yet is held out of it
         if (mo.salary > 0) Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
             val owed = b.counted(mo); val sum = owed.sumOf { it.amount }
-            Column(Modifier.weight(1f)) { Text("الموجود الحين", style = t.bodySmall, color = c.onSurfaceVariant); Text(secret(b.inHand(mo)), Modifier.testTag("in_hand"), style = t.titleMedium, maxLines = 1) }
-            if (sum > 0) Column(Modifier.weight(1f)) { Text("المدفوع من الالتزامات", style = t.bodySmall, color = c.onSurfaceVariant); Text("${money(owed.filter { it.paid }.sumOf { it.amount })} من ${money(sum)}", Modifier.testTag("paid_of"), style = t.titleMedium, maxLines = 1) }
+            Column(Modifier.weight(1f)) { Text("الموجود الحين", style = t.bodySmall, color = c.onSurfaceVariant); Rolling(secret(b.inHand(mo)), "in_hand", Modifier.testTag("in_hand"), t.titleMedium) }
+            if (sum > 0) Column(Modifier.weight(1f)) { Text("المدفوع من الالتزامات", style = t.bodySmall, color = c.onSurfaceVariant); Rolling("${money(owed.filter { it.paid }.sumOf { it.amount })} من ${money(sum)}", "paid_of", Modifier.testTag("paid_of"), t.titleMedium) }
         }
         if (free < 0 && income > 0) Note("التزاماتك وصرفك أكثر من دخلك بـ${secret(-free)} ريال. أجّل منها اللي تقدر عليه.", Icons.Info, 0, Modifier.padding(top = 12.dp))
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(if (how) "أخفِها" else "تفاصيل الحسبة", style = t.titleSmall, color = c.tertiary); Icon(Icons.ChevronDown, null, Modifier.size(16.dp).graphicsLayer { rotationZ = if (how) 180f else 0f }, tint = c.tertiary) }
@@ -306,7 +307,7 @@ fun heat(share: Float, green: Color, amber: Color, red: Color): Color { val s = 
 @Composable
 fun DayLeft(d: Money.Daily, tag: String) {
     val color by animateColorAsState(heat(d.share, c.tertiary, moneyColor(4), if (dark) Color(0xFFE8614C) else c.error), label = "daily"); val covered = LocalCovered.current
-    Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(secret(d.left), Modifier.testTag("${tag}daily_left"), style = number, color = if (d.left < 0 && !covered) c.error else c.secondary, maxLines = 1)
+    Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Rolling(secret(d.left), "${tag}daily_left", Modifier.testTag("${tag}daily_left"), number, if (d.left < 0 && !covered) c.error else c.secondary)
     if (!covered) Bar(d.open, Modifier.padding(vertical = 6.dp).testTag("${tag}daily_bar"), color)
 }
 

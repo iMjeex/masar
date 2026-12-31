@@ -44,7 +44,7 @@ private val margins = PaddingValues(EDGE, 8.dp, EDGE, 24.dp)
 @Composable
 private fun MarksList(all: Shelves, of: Long?, nav: Nav, say: Say) {
     var tag by rememberSaveable { mutableStateOf<String?>(null) }; var edit by remember { mutableStateOf<Highlight?>(null) }; var card by remember { mutableStateOf<Highlight?>(null) }; var q by rememberSaveable { mutableStateOf("") }; val today = Days.of(Clock.now(), 0)
-    val mine = all.highlights.filter { of == null || it.bookId == of }; val tags = mine.flatMap { it.tags }.distinct().sorted(); val on = tag?.takeIf { it in tags }
+    val mine = all.highlights.filter { if (of == null) it.bookId > 0 else it.bookId == of }; val tags = mine.flatMap { it.tags }.distinct().sorted(); val on = tag?.takeIf { it in tags }
     // the book highlighted last comes first; inside a book, in the order of its pages
     val groups = mine.filter { (on == null || on in it.tags) && (q.isBlank() || it.text.contains(q.trim(), true) || it.note.contains(q.trim(), true)) }.groupBy { it.bookId }.toList().sortedByDescending { (_, l) -> l.maxOf { it.createdAt } }
     if (mine.isEmpty()) return Empty(Icons.Highlighter, "ما ظلّلت شي للحين", "وأنت تقرأ، شغّل قلم التظليل ومرّر إصبعك على السطر.")
@@ -82,7 +82,7 @@ fun MarkSheet(h: Highlight, close: () -> Unit, say: Say, onNew: ((note: String, 
 
 @Composable
 private fun WordsList(all: Shelves, of: Long?, nav: Nav, say: Say) {
-    var edit by remember { mutableStateOf<Word?>(null) }; var q by rememberSaveable { mutableStateOf("") }; val mine = all.words.filter { of == null || it.bookId == of }
+    var edit by remember { mutableStateOf<Word?>(null) }; var q by rememberSaveable { mutableStateOf("") }; val mine = all.words.filter { if (of == null) it.bookId > 0 else it.bookId == of }
     if (mine.isEmpty()) return Empty(Icons.NotebookPen, "دفتر المفردات فاضي", "وأنت تقرأ، اضغط مطوّل على كلمة واختر «مفردة»، وتنحفظ هنا مع جملتها.")
     if (mine.size > 8) Field(q, { q = it }, "ابحث في مفرداتك", "word_search", Modifier.padding(horizontal = EDGE))
     LazyColumn(contentPadding = margins, verticalArrangement = Arrangement.spacedBy(GAP)) { items(mine.filter { q.isBlank() || it.word.contains(q.trim(), true) || it.meaning.contains(q.trim(), true) }, key = { it.id }) { w -> Card(Modifier.fillMaxWidth().testTag("word"), { edit = w }) {
@@ -104,7 +104,7 @@ fun WordSheet(w: Word, close: () -> Unit, say: Say, onGo: (() -> Unit)? = null) 
 
 @Composable
 private fun NailsList(all: Shelves, of: Long?, nav: Nav, say: Say) {
-    val app = LocalContext.current.app; val nailed = all.books.filter { it.nail != null && (of == null || it.id == of) }.sortedByDescending { it.nail!!.at }
+    val app = LocalContext.current.app; val nailed = (all.books + all.guests.filter { it.id == of }).filter { it.nail != null && (of == null || it.id == of) }.sortedByDescending { it.nail!!.at }
     if (nailed.isEmpty()) return Empty(Icons.Pin, "ما فيه مسامير", "ثبّت مسمار على السطر اللي وقفت عنده، وترجع له بضغطة.")
     LazyColumn(contentPadding = margins, verticalArrangement = Arrangement.spacedBy(GAP)) { items(nailed, key = { it.id }) { b -> val n = b.nail!!
         InfoCard(Icons.Pin, b.title, "صفحة ${n.page + 1}" + if (n.inText && n.snippet.isNotBlank()) "، «${oneLine(n.snippet)}»" else "", Modifier.testTag("nail"), 2, {

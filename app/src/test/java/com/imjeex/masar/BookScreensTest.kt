@@ -41,13 +41,15 @@ class BookScreensTest {
     private lateinit var scene: ActivityScenario<MainActivity>
     private val app get() = ApplicationProvider.getApplicationContext<App>()
     private var now = 0L
-    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app); val paper = PaperBook(pages); com.imjeex.masar.pdf.Opening.pages = { paper }; com.imjeex.masar.pdf.Opening.words = { _, _ -> paper } }
+    @Before fun before() { TimeZone.setDefault(TimeZone.getTimeZone("Asia/Riyadh")); Live.moving = false; Live.at = 4.6f; Clock.now = { now }; Art.get(app); val paper = PaperBook(pages); com.imjeex.masar.pdf.Opening.pages = { c, f -> if (com.imjeex.masar.epub.Epub.isOne(f)) com.imjeex.masar.epub.EpubPages.open(c, f) else paper }; com.imjeex.masar.pdf.Opening.words = { c, f -> if (com.imjeex.masar.epub.Epub.isOne(f)) com.imjeex.masar.epub.EpubPages.open(c, f) else paper } }
     @After fun after() { Voice.stop(); if (::scene.isInitialized) scene.close(); app.end() }
     private fun shot(name: String) { rule.waitForIdle(); Thread.sleep(300); rule.waitForIdle(); captureScreenRoboImage("build/shots/$name.png"); rule.oneLine(name) }
     private fun see(tag: String) { try { rule.waitUntil(12_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { shot("fail_$tag"); throw AssertionError("not seen: $tag", e) } }
     private fun gone(tag: String) { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag, true).fetchSemanticsNodes().isEmpty() } }
     private fun tap(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performClick(); rule.waitForIdle() }
     private fun tapDown(tag: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performClick(); rule.waitForIdle() }
+    /** What one does who cannot drag. */
+    private fun act(tag: String, what: String) { see(tag); val n = rule.onNodeWithTag(tag, true).fetchSemanticsNode(); val a = generateSequence(n) { it.parent }.firstNotNullOf { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.CustomActions)?.firstOrNull { x -> x.label == what } }; rule.runOnUiThread { a.action() }; rule.waitForIdle() }
     private fun type(tag: String, s: String) { see(tag); rule.onAllNodesWithTag(tag, true).onFirst().performScrollTo().performTextReplacement(s); rule.waitForIdle() }
     private fun down(tag: String) { rule.onNodeWithTag("books").performScrollToNode(hasTestTag(tag)); rule.waitForIdle() }
     private fun back() { scene.onActivity { it.onBackPressedDispatcher.onBackPressed() }; rule.waitForIdle() }
@@ -65,7 +67,7 @@ class BookScreensTest {
     private fun cover(id: Long, a: Long, z: Long) {
         val b = Bitmap.createBitmap(360, 520, Bitmap.Config.ARGB_8888); Canvas(b).apply { drawRect(0f, 0f, 360f, 520f, Paint().apply { shader = LinearGradient(0f, 0f, 200f, 520f, z.toInt(), a.toInt(), Shader.TileMode.CLAMP) }); drawCircle(180f, 210f, 80f, Paint(1).apply { color = 0x55FFFFFF }) }
         app.library.folder(id).mkdirs(); // the large one too: this machine cannot draw from a PDF
-        listOf(app.library.cover(id), java.io.File(app.library.folder(id), "cover-big.png")).forEach { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; app.library.pdf(id).writeText("x")
+        listOf(app.library.cover(id), java.io.File(app.library.folder(id), "cover-big.png")).forEach { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; app.library.file(id).writeText("x")
         // nor look for chapters in one: they are found already
         java.io.File(app.library.folder(id), "chapters.json").writeText("""{"v":3,"for":"${id == 1L}:ar","chapters":[["الفصل الأول",0],["الفصل الثاني",8],["الفصل الثالث",16],["",20],["الفصل الرابع",24],["الفصل الخامس",32]]}""")
     }
@@ -82,7 +84,7 @@ class BookScreensTest {
                     Book(4, "دفتر المسافر", "", 96, 96, 3, Book.DONE, t - 40, t - 3, shelfId = 2, hash = "d", addedAt = now - 80 * hour, lastOpenedAt = now - 70 * hour, text = Book.PICTURES),
                     Book(5, "A Quiet Shelf", "Rami Noor", 688, 0, 4, Book.WANT, language = "en", shelfId = 1, hash = "e", addedAt = now - 70 * hour, text = Book.PICTURES),
                     Book(6, "كتاب كتبته بيدي", "بدون ملف", 320, 118, 5, Book.READING, t - 30)))
-                lib.dao.putPages(pages.mapIndexed { i, s -> PageText(1, i, s) }); cover(1, 0xFF6B4A2F, 0xFFB98A56); cover(2, 0xFF35523F, 0xFF8FB08E); cover(3, 0xFF274060, 0xFF7FA3C7); listOf(4L, 5L).forEach { app.library.folder(it).mkdirs(); app.library.pdf(it).writeText("x") }
+                lib.dao.putPages(pages.mapIndexed { i, s -> PageText(1, i, s) }); cover(1, 0xFF6B4A2F, 0xFFB98A56); cover(2, 0xFF35523F, 0xFF8FB08E); cover(3, 0xFF274060, 0xFF7FA3C7); listOf(4L, 5L).forEach { app.library.folder(it).mkdirs(); app.library.file(it).writeText("x") }
                 lib.highlight(1, 17, at, at + 48); val m = pages[5].indexOf("مدّ يده"); lib.dao.putHighlights(listOf(lib.highlight(1, 5, m, m + 20)!!.copy(note = "أرجع لها بعدين", tags = listOf("مهم")))); lib.dao.putWords(listOf(Word(1, 1, "ساكناً", "والبيت ساكناً كأن الليل لم ينته بعد", "هادئ", 5)))
                 app.dao.putReadings(listOf(Reading(1, 1, t - 1, 12, 1500), Reading(2, 2, t - 2, 20, 2400), Reading(3, 6, t, 13)))
             }
@@ -108,10 +110,46 @@ class BookScreensTest {
         open(); tap("state_${Book.DONE}"); see("book_دفتر المسافر"); assertTrue(rule.onAllNodesWithTag("book_رسائل إلى مدينة بعيدة", true).fetchSemanticsNodes().isEmpty()); tap("state_-1")
         tap("search"); type("search_field", "مقالات"); see("book_ضوء على الرف"); assertTrue("a tag is found", rule.onAllNodesWithTag("shelf_تطوير الذات", true).fetchSemanticsNodes().isEmpty()); back(); see("shelf_تطوير الذات")
         down("new_shelf"); tap("new_shelf"); type("line_field", "روايات"); shot("b30_new_shelf"); tapDown("line_save"); gone("line_sheet"); until("a shelf") { a -> a.life.shelves.map { it.name } == listOf("تطوير الذات", "أدب", "تاريخ", "روايات") }
-        down("head_أدب"); tap("head_أدب"); see("shelf_sheet"); shot("b31_shelf"); tap("shelf_up"); gone("shelf_sheet"); until("first") { it.life.shelves.first().name == "أدب" }
+        down("head_أدب"); tap("head_أدب"); see("shelf_sheet"); shot("b31_shelf"); close("shelf_sheet"); act("head_أدب", "قدّمه"); until("first") { it.life.shelves.first().name == "أدب" }
         rule.onNodeWithTag("books").performScrollToIndex(0); tap("now_ضوء على الرف"); tap("edit_book"); type("edit_title", "ضوء على الرف القديم"); tapDown("edit_shelf_روايات"); tapDown("edit_color_6"); tapDown("edit_save"); gone("edit_sheet"); until("changed") { a -> a.library.book(1)!!.let { b -> b.title == "ضوء على الرف القديم" && b.color == 6 && a.life.shelves.first { it.id == b.shelfId }.name == "روايات" && b.nail != null } }
         back(); down("head_أدب"); tap("head_أدب"); tap("shelf_remove"); tap("yes"); until("the books stay") { a -> a.life.shelves.size == 3 && a.life.books.size == 6 && a.life.books.none { it.shelfId == 2L } }
         down("add_book"); shot("b32_foot"); rule.onNodeWithTag("books").performScrollToIndex(0); tap("look"); tapDown("credits"); see("credits_sheet"); shot("b33_credits")
+    }
+
+    /** Held for a moment and drawn over the others: that is their order from now on, in each way of showing them, and one touch takes it back. */
+    @Test fun booksInOrderByTheFinger() {
+        open(); val shelf = "تطوير الذات"; fun row() = app.all.value.library.let { l -> l.ordered(l.books.filter { b -> b.shelfId == l.shelves.first { it.name == shelf }.id }).map { it.title } }
+        val was = row(); assertTrue(was.size >= 2); down("shelf_$shelf"); see("book_${was[0]}"); val a = rule.onNodeWithTag("book_${was[0]}", true).fetchSemanticsNode().boundsInRoot; val b = rule.onNodeWithTag("book_${was[1]}", true).fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithTag("book_${was[0]}", true).performTouchInput { down(center); advanceEventTime(900); repeat(12) { moveBy(Offset((b.center.x - a.center.x) * 1.15f / 12, 0f), 40) } }; rule.waitForIdle(); shot("b34_held"); rule.onNodeWithTag("book_${was[0]}", true).performTouchInput { advanceEventTime(200); up() }
+        until("his own order") { it.read.order == Order.MINE }; assertEquals(listOf(was[1], was[0]), row().take(2)); shot("b35_mine"); rule.onNodeWithText("تراجع").performClick(); until("as it was") { it.read.order != Order.MINE }; assertEquals(was, row())
+        listOf(Look.SPINES, Look.LIST).forEach { look -> app.shelve { prefs { it.copy(look = look, order = Order.READ) } }; until("$look") { it.read.look == look && it.read.order == Order.READ }; val old = row(); down("shelf_$shelf"); act("book_${old[1]}", "قدّمه"); until("moved in $look") { it.read.order == Order.MINE }; assertEquals(old[1], row()[0]) }
+        rule.onNodeWithTag("books").performScrollToIndex(0); tap("look"); see("order_MINE"); shot("b36_order"); close("look_sheet")
+    }
+
+    // ---------------------------------------------------------------- EPUB
+    private fun send(f: java.io.File, type: String = "application/epub+zip") = android.content.Intent(android.content.Intent.ACTION_VIEW, null, app, MainActivity::class.java).setDataAndType(android.net.Uri.fromFile(f), type)
+    /** A book touched in another app: he looks into it, and it is nowhere among his. He leaves, and nothing of it is left. */
+    @Test fun aBookLookedInto() {
+        open(); tap("tab_TODAY"); val n = app.all.value.life.books.size; val f = MadeEpub.file(app.cacheDir, "كتاب_تجربة.epub"); scene.onActivity { it.onNewIntentForTest(send(f)) }
+        see("keep_guest"); assertEquals(n, app.all.value.life.books.size); until("its words") { it.library.guests.singleOrNull()?.hasText == true }; Thread.sleep(500); shot("e01_cover"); tap("reader_more"); assertTrue(rule.onAllNodesWithTag("to_book").fetchSemanticsNodes().isEmpty()); tap("jump_row"); type("jump_field", "3"); tapDown("jump_go"); Thread.sleep(700); shot("e02_page"); tap("tool_btn_chapters"); see("chapters_sheet"); see("chapter_1"); shot("e03_chapters"); close("chapters_sheet")
+        val id = app.all.value.library.guests.single().id; back(); until("gone") { it.library.guests.isEmpty() }; assertFalse(app.library.folder(id).exists()); assertEquals(n, app.all.value.life.books.size); assertTrue(runBlocking { app.library.dao.pages(id).isEmpty() })
+    }
+    /** What he marked in it asks before it is lost; put on a shelf, the book is his with all of it. */
+    @Test fun aBookLookedIntoAndKept() {
+        open(); val f = MadeEpub.file(app.cacheDir, "كتاب_تجربة.epub"); scene.onActivity { it.onNewIntentForTest(send(f, "application/octet-stream")) }; see("keep_guest"); until("its words") { it.library.guests.singleOrNull()?.hasText == true }; val id = app.all.value.library.guests.single().id
+        runBlocking { app.library.highlight(id, 2, 0, 12); app.library.addReading(id, 90, 2, 20824) }; until("marked") { a -> a.library.highlights.any { it.bookId == id } && a.life.marks.none { it.bookId == id } && a.life.readings.none { it.book == id } }
+        back(); see("leave_keep"); shot("e04_leaving"); tap("leave_keep"); see("keep_sheet"); shot("e05_which_shelf"); tap("keep_أدب"); until("his") { a -> a.life.books.any { it.id == -id && it.shelfId == 2L } && a.library.guests.isEmpty() && a.life.marks.any { it.bookId == -id } && a.life.readings.any { it.book == -id } }
+        see("page_label"); assertTrue(rule.onAllNodesWithTag("keep_guest").fetchSemanticsNodes().isEmpty()); shot("e06_kept"); back(); see("book_page"); Thread.sleep(700); shot("e07_book"); assertTrue(app.library.file(-id).name.endsWith(".epub")); assertFalse(app.library.folder(id).exists())
+        // touched again, it is his own that opens
+        scene.onActivity { it.onNewIntentForTest(send(f)) }; see("page_label"); assertTrue(app.all.value.library.guests.isEmpty())
+    }
+    /** All that is done with words, on a page of an EPUB: larger letters, another font, a dark page, marking and searching. */
+    @Test fun readingAnEpub() {
+        open(); val f = MadeEpub.file(app.cacheDir, "كتاب_تجربة.epub"); val b = runBlocking { (app.importer.add(android.net.Uri.fromFile(f)) as Added.New).book }; app.takeTexts(); until("its words") { it.library.book(b.id)?.hasText == true }; assertEquals("طريق الجبل", b.title); assertEquals("سالم المثال", b.author)
+        scene.onActivity { it.onNewIntentForTest(send(f)) }; see("page_label"); tap("reader_more"); tap("jump_row"); type("jump_field", "3"); tapDown("jump_go"); Thread.sleep(700)
+        rule.onNodeWithTag("pdf_page_2").performTouchInput { longClick(Offset(width * .5f, height * .4f)) }; see("held_bar"); tap("held_mark"); until("marked") { a -> a.library.highlights.any { it.bookId == b.id } }; shot("e08_marked")
+        tap("search_btn"); type("find_field", "Riyadh"); rule.waitUntil(5000) { rule.onAllNodesWithText("النتائج: 1").fetchSemanticsNodes().isNotEmpty() }; close("search_sheet")
+        app.shelve { prefs { it.copy(size = 1.25f) } }; see("laid_page_2"); Thread.sleep(700); shot("e09_larger"); app.shelve { prefs { it.copy(size = 1f, letter = "Scheherazade", pageColor = Mode.NIGHT.page, textColor = Mode.NIGHT.ink) } }; Thread.sleep(900); shot("e10_font_night")
     }
 
     /** The book in the hand: turned to its spine, its back, its head and its foot, and opened by a touch. */
@@ -206,7 +244,7 @@ class BookScreensTest {
 
     /** After a backup on another phone: the book is there, its file is not. */
     @Test fun aBookWithoutItsFile() {
-        app.library.pdf(1); open(); app.library.pdf(1).delete(); scene.close(); scene = ActivityScenario.launch(MainActivity::class.java); tap("tab_BOOKS"); tap("now_ضوء على الرف"); see("no_file"); see("choose_file"); Thread.sleep(900); shot("b65_no_file"); assertEquals(18, book(1).page)
+        app.library.file(1); open(); app.library.file(1).delete(); scene.close(); scene = ActivityScenario.launch(MainActivity::class.java); tap("tab_BOOKS"); tap("now_ضوء على الرف"); see("no_file"); see("choose_file"); Thread.sleep(900); shot("b65_no_file"); assertEquals(18, book(1).page)
     }
 
     @Test fun theSleepTimer() {
@@ -261,7 +299,7 @@ class BookScreensTest {
     }
     /** A look that failed once was the end of it: the book stayed "pictures" for good. It is looked at again, and a file that cannot be read is not said to have no text. */
     @Test fun aBookTakenForPicturesIsLookedAtAgain() {
-        open(); val lib = app.library; assertTrue("it has its file", lib.pdf(2).exists()); assertFalse(lib.gaveUp(2).exists()); runBlocking { app.prefs { it.copy(ver = 6) } }; app.back(); until("updated") { it.prefs.ver == 11 }
+        open(); val lib = app.library; assertTrue("it has its file", lib.file(2).exists()); assertFalse(lib.gaveUp(2).exists()); runBlocking { app.prefs { it.copy(ver = 6) } }; app.back(); until("updated") { it.prefs.ver == 11 }
         rule.waitUntil(8000) { book(2).text != Book.PICTURES || lib.gaveUp(2).exists() }      // there is no reader of files here: what counts is that it is looked at
     }
     /** A book he has finished says so, and nothing on its page says that he stopped in the middle. */

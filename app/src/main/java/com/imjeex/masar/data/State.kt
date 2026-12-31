@@ -108,6 +108,8 @@ data class All(
     val courses: List<Course> = emptyList(),
     /** What he chose for his books and for reading. */
     val read: ReadPrefs = ReadPrefs(),
+    /** A book he only looks into, with what he marked in it: it is not part of his life here. */
+    val aside: Life = Life(),
 ) {
     val habits: List<Habit> = everyHabit.filter { !it.hidden }
 
@@ -117,7 +119,7 @@ data class All(
     /** What he is learning now. */
     val learning: List<Course> = courses.filter { it.open }
     /** His books, for the screens in which he reads. */
-    val library: Shelves by lazy { Shelves(ready, life.books, life.shelves, life.marks, life.words, read) }
+    val library: Shelves by lazy { Shelves(ready, life.books, life.shelves, life.marks + aside.marks, life.words + aside.words, read, aside.books) }
     val grove: Grove by lazy { grove(courses, sessions, prefs.treeBase, prefs.treesKept) }
     /** How many times each was finished on a day. */
     fun times(day: Long): Map<String, Int> = sessions.filter { it.day == day && it.candle }.groupingBy { it.field }.eachCount()

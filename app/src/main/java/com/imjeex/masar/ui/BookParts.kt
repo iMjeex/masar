@@ -58,7 +58,7 @@ fun IconBtn(icon: ImageVector, name: String, modifier: Modifier = Modifier, tint
 
 /** Is the book's own file on this phone? A backup brings a book back without it. */
 @Composable
-fun isHere(b: Book): Boolean { val app = LocalContext.current.app; return remember(b.id, b.hash, b.coverAt) { b.hasFile && app.library.pdf(b.id).exists() } }
+fun isHere(b: Book): Boolean { val app = LocalContext.current.app; return remember(b.id, b.hash, b.coverAt) { b.hasFile && app.library.file(b.id).exists() } }
 
 /** One line cut between two words: cut inside an Arabic word, its last letter changes shape and pushes the dots out of sight. */
 @Composable

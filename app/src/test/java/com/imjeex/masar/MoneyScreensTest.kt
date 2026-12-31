@@ -213,4 +213,10 @@ class MoneyScreensTest {
             app.startMonth(7_500_00, emptyList(), 20900).join(); assertEquals(1, app.moneyNow().months.size); val text = app.backup(); val m = app.moneyNow(); app.db.replaceAll(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())); assertEquals(Money(), app.moneyNow()); app.restore(Backup.read(text)!!); assertEquals(m, app.moneyNow()); assertEquals(1, app.dao.habitList().size)
         }
     }
+    /** The figures roll; what is said of them is always the true number, from the first moment. */
+    @Test fun numbersRoll() {
+        lived(); com.imjeex.masar.ui.Live.moving = true; try { open("2027-01-05T17:00:00"); see("free"); val a = app.all.value.money; val was = a.free(a.month!!); rule.mainClock.autoAdvance = false
+            runBlocking { app.dao.putSpends(listOf(Spend(900, a.month!!.id, 1, 0, 123_00, ms("2027-01-05T16:30:00")))) }; rule.waitUntil(5000) { rule.mainClock.advanceTimeByFrame(); app.all.value.money.let { it.free(it.month!!) } == was - 123_00 }
+            repeat(9) { rule.mainClock.advanceTimeByFrame() }; captureScreenRoboImage("build/shots/n1_rolling.png"); rule.mainClock.advanceTimeBy(1500); captureScreenRoboImage("build/shots/n2_rolled.png"); rule.mainClock.autoAdvance = true; text("free", money(was - 123_00)) } finally { com.imjeex.masar.ui.Live.moving = false }
+    }
 }

@@ -53,7 +53,8 @@ class App : Application() {
         val pages = combine(dao.books(), dao.readings(), dao.journal()) { b, r, j -> Life(books = b, readings = r, journal = j) }
         val more = combine(week, pages, dao.aims(), dao.steps(), dao.sleeps()) { w, p, a, s, z -> w.copy(books = p.books, readings = p.readings, journal = p.journal, aims = a, steps = s, sleeps = z) }
         val shelf = combine(library.dao.shelves(), library.dao.highlights(), library.dao.words(), ::Triple)
-        combine(life, money, more, shelf, dao.courses()) { l, m, o, (s, h, w), k -> l.copy(money = m, life = o.copy(shelves = s, marks = h, words = w), courses = k) }
+        combine(life, money, more, shelf, dao.courses()) { l, m, o, (s, h, w), k -> val (aside, own) = o.books.partition { it.guest }; val (its, marks) = h.partition { it.bookId < 0 }; val (new, words) = w.partition { it.bookId < 0 }
+            l.copy(money = m, life = o.copy(books = own, shelves = s, marks = marks, words = words), courses = k, aside = Life(books = aside, marks = its, words = new)) }
             .onEach { Days.h24 = it.prefs.h24 }.stateIn(scope, SharingStarted.Eagerly, All())
     }
 
@@ -75,7 +76,7 @@ class App : Application() {
     /** Books that came in and were not looked at yet, or whose look was cut off: their words are taken out of the file, one book after the other. */
     fun takeTexts() = scope.launch(Dispatchers.IO) { taking.withLock {
         library.settle(dao.bookList())
-        dao.bookList().filter { (it.text < Book.TEXT || library.anew(it.id).exists()) && library.pdf(it.id).exists() }.sortedByDescending { it.addedAt }.forEach { b -> runCatching { library.takeText(this@App, b.id) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; android.util.Log.w("masar", "text of a book", it) } }
+        (library.dao.guests() + dao.bookList()).filter { (it.text < Book.TEXT || library.anew(it.id).exists()) && library.file(it.id).exists() }.sortedByDescending { it.addedAt }.forEach { b -> runCatching { library.takeText(this@App, b.id) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; android.util.Log.w("masar", "text of a book", it) } }
     } }
 
     private val finder by lazy { ChapterFinder(this, library) }
@@ -93,6 +94,8 @@ class App : Application() {
         val l = dao.habitList(); val old = h ?: l.firstOrNull { it.hidden && it.name == name }     // one he had removed comes back with its days
         dao.putHabits(listOf(old?.copy(name = name, icon = icon, hidden = false) ?: Habit((l.maxOfOrNull { it.id } ?: 0) + 1, name, icon, (l.maxOfOrNull { it.position } ?: 0) + 1, today())))
     }
+    /** Those he moved, in their new order; the others keep their places. */
+    fun orderHabits(ids: List<Long>) = write { val l = dao.habitList(); val by = l.associateBy { it.id }; dao.putHabits(Library.placed(l.map { it.id }, ids.filter { it in by }).mapIndexed { i, id -> by.getValue(id).copy(position = i) }) }
     fun hideHabit(h: Habit, hidden: Boolean) = write { dao.putHabits(listOf(h.copy(hidden = hidden))) }
     /** A line that an older version kept beside the face stays with it. */
     fun moodLevel(day: Long, level: Int) = write { dao.putMoods(listOf(Mood(day, level, dao.moodList().firstOrNull { it.day == day }?.note.orEmpty()))) }

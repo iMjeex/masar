@@ -58,14 +58,17 @@ class MainActivity : ComponentActivity() {
 
     /** The page a notification asks for. */
     private var wanted by mutableStateOf<String?>(null)
+    @androidx.annotation.VisibleForTesting fun onNewIntentForTest(i: Intent) = onNewIntent(i)
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); wanted = intent.getStringExtra("tab"); arrive(intent) }
 
     /** Books that another app opened with this one, or shared to it. */
     private var arrived by mutableStateOf<List<Uri>>(emptyList())
+    /** A book he touched in another app: he looks into it, and it is not among his books until he says so. */
+    private var shown by mutableStateOf<Uri?>(null)
     private fun arrive(i: Intent) {
         @Suppress("DEPRECATION")
         when (i.action) {
-            Intent.ACTION_VIEW -> arrived = listOfNotNull(i.data)
+            Intent.ACTION_VIEW -> shown = i.data
             Intent.ACTION_SEND -> arrived = listOfNotNull(i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
             Intent.ACTION_SEND_MULTIPLE -> arrived = i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
         }
@@ -76,7 +79,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); if (savedInstanceState == null) { wanted = intent.getStringExtra("tab"); if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) arrive(intent) }     // coming back from the list of open apps repeats the old one
-        app.scope.launch { app.rearm() }; app.takeTexts()
+        if (savedInstanceState == null && shown == null) app.shelve { dropGuests() }; app.scope.launch { app.rearm() }; app.takeTexts()
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         setContent {
@@ -105,6 +108,7 @@ class MainActivity : ComponentActivity() {
         val reading = tab == Tab.BOOKS && books.reading     // an open book has the whole screen, and says itself how the phone's bars look
         BackHandler(way.canGoBack) { way.back() }
         LaunchedEffect(arrived) { val l = arrived; if (l.isNotEmpty()) { arrived = emptyList(); way.go(Tab.BOOKS); app.bringIn(l, tell = { say(it, null) {} }) { way.go(Tab.BOOKS, book = listOf(Screen.BookPage(it.id))) } } }
+        LaunchedEffect(shown) { shown?.let { u -> shown = null; app.peek(u, { say(it, null) {} }) { b -> way.go(Tab.BOOKS, book = listOfNotNull(if (b.guest) null else Screen.BookPage(b.id), Screen.Pdf(b.id, -1))) } } }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
         if (!reading) Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
         // a session that ended while the app was away, or on another tab
@@ -117,7 +121,7 @@ class MainActivity : ComponentActivity() {
         val message: @Composable (Modifier) -> Unit = { m -> SnackbarHost(bar, m.padding(horizontal = 4.dp).testTag("message").swipeAway { bar.currentSnackbarData?.dismiss() }) { Snackbar(it, shape = MaterialTheme.shapes.medium, containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, actionColor = MaterialTheme.colorScheme.inversePrimary) } }
         Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0), snackbarHost = { if (!reading) message(Modifier) },
             bottomBar = { if (!reading) Tabs(tab) { way.pick(it) } }) { p ->
-            AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).then(if (reading) Modifier else Modifier.imePadding()), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) }, label = "tab") {
+            AnimatedContent(tab, Modifier.padding(p).consumeWindowInsets(p).then(if (reading) Modifier else Modifier.imePadding()), transitionSpec = { Flow.across() }, label = "tab") {
                 // each part keeps how far down it was, for when he comes back to it
                 places.SaveableStateProvider(it.name) { when (it) {
                     Tab.TODAY -> Today(all, m, app, say, { way.go(Tab.ME, mine = "habits") }, { way.go(Tab.LEARN) }, { p -> way.go(Tab.ME, mine = p) }, { way.go(Tab.MONEY) }, { b -> way.go(Tab.BOOKS, book = listOf(if (b != null) Screen.BookPage(b.id) else Screen.Shelves)) }) { covered = it }

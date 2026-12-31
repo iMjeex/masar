@@ -71,7 +71,7 @@ class ReadingPhoneTest {
         val word = runBlocking { lib.dao.pageText(b.id, 5)!! }.split(' ', '\n').first { w -> w.length > 4 && w.all { it.isLetter() } }; val n = runBlocking { lib.replaceWord(b.id, word, "كلمةجديدة") }; assertTrue(n > 0)
         val mine = runBlocking { lib.dao.pages(b.id) }; val marks = runBlocking { lib.dao.highlightList() }; runBlocking { lib.takeText(ctx, b.id) }; assertEquals(mine, runBlocking { lib.dao.pages(b.id) }); assertEquals(marks, runBlocking { lib.dao.highlightList() })
         // taken anew after an update, from a file that gives none any more: he keeps the words he has
-        lib.anew(b.id).createNewFile(); val file = lib.pdf(b.id).readBytes(); lib.pdf(b.id).writeText("x"); runBlocking { lib.takeText(ctx, b.id) }; assertEquals(Book.TEXT, book(b.id).text); assertEquals(mine, runBlocking { lib.dao.pages(b.id) }); assertFalse(lib.anew(b.id).exists()); lib.pdf(b.id).writeBytes(file)
+        lib.anew(b.id).createNewFile(); val file = lib.file(b.id).readBytes(); lib.file(b.id).writeText("x"); runBlocking { lib.takeText(ctx, b.id) }; assertEquals(Book.TEXT, book(b.id).text); assertEquals(mine, runBlocking { lib.dao.pages(b.id) }); assertFalse(lib.anew(b.id).exists()); lib.file(b.id).writeBytes(file)
         assertTrue("the reading is written down", runBlocking { app.dao.readingList() }.any { it.book == b.id })
     }
 

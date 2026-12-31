@@ -6,6 +6,8 @@ import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
+import com.imjeex.masar.epub.Epub
+import com.imjeex.masar.epub.EpubPages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,7 +30,7 @@ class PageImage(val bitmap: Bitmap, val top: Float = 0f, val bottom: Float = 1f,
 interface BookPages : Closeable { val count: Int; suspend fun render(index: Int, width: Int, crop: Boolean = false): PageImage }
 interface BookWords : Closeable { suspend fun page(page: Int, text: String): PageSeen? }
 /** How a book's file is opened. A test puts pages of its own here: the machine it runs on has no reader of PDF files. */
-object Opening { var pages: (File) -> BookPages = ::PdfPages; var words: (android.content.Context, File) -> BookWords = ::PageWords }
+object Opening { var pages: (android.content.Context, File) -> BookPages = { c, f -> if (Epub.isOne(f)) EpubPages.open(c, f) else PdfPages(f) }; var words: (android.content.Context, File) -> BookWords = { c, f -> if (Epub.isOne(f)) EpubPages.open(c, f) else PageWords(c, f) } }
 
 /** Draws a book's pages, one at a time, with a small memory so that turning back is instant. */
 class PdfPages(file: File) : BookPages {

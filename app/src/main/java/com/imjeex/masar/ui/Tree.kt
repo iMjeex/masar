@@ -82,6 +82,6 @@ fun TreePage(all: All, m: Moment, back: () -> Unit) {
         }
         val y = yearSoFar(all, m.today); Text("سنة ${LocalDate.ofEpochDay(m.today).year} للحين", Modifier.padding(start = 16.dp, top = 8.dp), style = t.titleLarge, color = c.secondary)
         val facts = listOf(days(y.active) to "أنجزت فيها", booksCount(y.books) to "خلصت", pagesCount(y.pages) to "قريت", (if (y.learned == 0) "0 د" else time(y.learned)) to "تعلّم", "${y.habits}" to "مرات العادات", "${y.lines}" to "سطور يومياتك")
-        facts.chunked(2).forEach { p -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { p.forEach { (a, b) -> Card(Modifier.weight(1f).fillMaxHeight(), pad = 14) { Text(a, style = t.titleLarge, color = c.secondary); Text(b, style = t.bodySmall, color = c.onSurfaceVariant) } } } }
+        facts.chunked(2).forEach { p -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(GAP)) { p.forEach { (a, b) -> Card(Modifier.weight(1f).fillMaxHeight(), pad = 14) { Rolling(a, "tree:$b", style = t.titleLarge, color = c.secondary); Text(b, style = t.bodySmall, color = c.onSurfaceVariant) } } } }
     }
 }
