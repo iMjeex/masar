@@ -21,15 +21,15 @@ suspend fun App.settle() {
     // the stations of habits came later: those he had already reached are his without a word
     if (prefsNow().ver == 4) { val all = allNow(); prefs { it.copy(ver = 5, medals = it.medals.orEmpty() + earned(all).filter { k -> k.startsWith("habit:") }) } }
     // the words of typeset books are read more truly now: they are taken out of their files once more, and his marks find their places again. Until then he reads the ones he has
-    if (prefsNow().ver == 5) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 6) }; takeTexts() }
+    if (prefsNow().ver == 5) { dao.bookList().filter { it.hasText && library.file(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 6) }; takeTexts() }
     // a look into a file that failed was taken for "pictures", and nothing looked again: every such book is looked at once more
-    if (prefsNow().ver == 6) { dao.bookList().filter { it.text == Book.PICTURES && library.pdf(it.id).exists() }.forEach { library.tryAgain(it.id) }; prefs { it.copy(ver = 7) } }
+    if (prefsNow().ver == 6) { dao.bookList().filter { it.text == Book.PICTURES && library.file(it.id).exists() }.forEach { library.tryAgain(it.id) }; prefs { it.copy(ver = 7) } }
     // words are found by where their letters stand now: every text is taken once more, and his marks find their places again
-    if (prefsNow().ver == 7 || prefsNow().ver == 8) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 9) }; takeTexts() }
+    if (prefsNow().ver == 7 || prefsNow().ver == 8) { dao.bookList().filter { it.hasText && library.file(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 9) }; takeTexts() }
     // every subject had the graduation cap unless he chose otherwise: now it has the sign its name asks for. One he chose is left alone
     if (prefsNow().ver == 9) { dao.putCourses(dao.courseList().filter { it.icon == "study" }.map { it.copy(icon = Subjects.icon(it.name)) }); prefs { it.copy(ver = 10) } }
     // letters that a font hid under other numbers are read now, and none stands in its neighbour's place: every text is taken once more, and his marks find their places again
-    if (prefsNow().ver == 10) { dao.bookList().filter { it.hasText && library.pdf(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 11) }; takeTexts() }
+    if (prefsNow().ver == 10) { dao.bookList().filter { it.hasText && library.file(it.id).exists() }.forEach { runCatching { library.anew(it.id).createNewFile() } }; prefs { it.copy(ver = 11) }; takeTexts() }
     openMonth()
 }
 private const val OLD_START = 15 * 60

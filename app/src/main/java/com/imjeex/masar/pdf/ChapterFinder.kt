@@ -3,6 +3,8 @@ package com.imjeex.masar.pdf
 import android.content.Context
 import com.imjeex.masar.data.Book
 import com.imjeex.masar.data.Library
+import com.imjeex.masar.epub.Epub
+import com.imjeex.masar.epub.EpubPages
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -15,9 +17,10 @@ class ChapterFinder(private val ctx: Context, private val lib: Library) {
     private fun file(id: Long) = File(lib.folder(id), "chapters.json")
 
     suspend fun find(book: Book): List<Chapter> {
-        val pdf = lib.pdf(book.id)
+        val pdf = lib.file(book.id)
         val texts = if (book.hasText) lib.texts(book.id) else emptyList()
         if (!book.hasText && lib.gaveUp(book.id).exists()) return emptyList()       // this file may bring the app down
+        if (Epub.isOne(pdf)) return Chapters.settle(read(book) ?: EpubPages.open(ctx, pdf).use { it.chapters() }.also { save(book, it) }, texts)
         val list = read(book) ?: look(book, pdf, texts).also { if (pdf.exists()) save(book, it) }
         // the titles spelled right, each on its line in the text
         val names = Chapters.spelled(list.map { it.title }); val placed = Chapters.onTheirPages(list.mapIndexed { i, ch -> ch.copy(title = names[i]) }, texts)
@@ -38,7 +41,7 @@ class ChapterFinder(private val ctx: Context, private val lib: Library) {
     }
 
     /** An entry without a name takes the title that is written on its page. When that is drawn as a picture it stays without one, and a page with nothing on it begins no chapter. */
-    private suspend fun named(l: List<Chapter>, pdf: File, texts: List<String>): List<Chapter> = runCatching { Opening.pages(pdf) }.getOrNull().use { pages ->
+    private suspend fun named(l: List<Chapter>, pdf: File, texts: List<String>): List<Chapter> = runCatching { Opening.pages(ctx, pdf) }.getOrNull().use { pages ->
         l.mapNotNull { ch -> val text = texts.getOrElse(ch.page) { "" }
             if (ch.title.isNotEmpty()) ch else Chapters.titleOn(text).let { t -> if (t.isNotEmpty() || text.isNotBlank()) ch.copy(title = t) else if (pages == null || runCatching { PdfPages.contentRect(pages.render(ch.page, 240).bitmap) }.getOrNull() == null) null else ch } }
             // two entries on one page are one chapter: the one with a name

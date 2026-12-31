@@ -52,6 +52,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("androidx.room3:room3-runtime:3.0.3")
     implementation("io.legere:pdfiumandroid:1.0.24")      // the words and the outline inside a PDF
+    implementation("sh.calvin.reorderable:reorderable:3.1.0")      // lists put in order by the finger (Apache-2.0)
     implementation("net.java.dev.jna:jna:5.17.0@aar")      // the voice's engine is called through it
     ksp("androidx.room3:room3-compiler:3.0.3")
     testImplementation("junit:junit:4.13.2")

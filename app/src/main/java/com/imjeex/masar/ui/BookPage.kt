@@ -46,7 +46,7 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
     var editing by remember { mutableStateOf(false) }; var deleting by remember { mutableStateOf(false) }; var list by remember { mutableStateOf(false) }; var ending by remember { mutableStateOf(false) }; var placing by remember { mutableStateOf(false) }
     val here = isHere(b)
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) app.bringIn(listOf(uri), waiting = b, tell = tell) }
-    fun choose() { runCatching { file.launch(arrayOf("application/pdf")) }.onFailure { tell("ما لقيت مدير ملفات في الجوال") } }
+    fun choose() { runCatching { file.launch(BOOK_FILES) }.onFailure { tell("ما لقيت مدير ملفات في الجوال") } }
 
     val mine = lib.highlights.filter { it.bookId == id }; val left = (b.pages - b.page).coerceAtLeast(0); val over = b.state == Book.DONE; val chapters = if (here) rememberChapters(b) else emptyList()
     val at = if (b.started) chapters?.let { Chapters.current(it, b.lastPage, b.lastOffset) } ?: -1 else -1
@@ -63,7 +63,7 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
                 if (b.author.isNotBlank()) Text(b.author, style = t.bodyLarge, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
             }
             if (!here) Card(Modifier.fillMaxWidth()) {
-                Text(if (b.hasFile) "ملف هالكتاب مو على جوالك. اختر ملفه (PDF)، ويرجع لك كل اللي حفظته عليه." else if (b.started && b.state != Book.DONE) "هالكتاب مكتوب باسمه بس، ووصلت فيه صفحة ${b.page}. اختر ملفه (PDF) وكمّل منها." else "هالكتاب مكتوب باسمه بس. اختر ملفه (PDF) وتقدر تقراه من هنا.", Modifier.testTag("no_file"), style = t.bodyLarge); MainButton("اختر ملفه", Modifier.fillMaxWidth().padding(top = 12.dp).testTag("choose_file"), Icons.FileText) { choose() }
+                Text(if (b.hasFile) "ملف هالكتاب مو على جوالك. اختر ملفه، ويرجع لك كل اللي حفظته عليه." else if (b.started && b.state != Book.DONE) "هالكتاب مكتوب باسمه بس، ووصلت فيه صفحة ${b.page}. اختر ملفه وكمّل منها." else "هالكتاب مكتوب باسمه بس. اختر ملفه وتقدر تقراه من هنا.", Modifier.testTag("no_file"), style = t.bodyLarge); MainButton("اختر ملفه", Modifier.fillMaxWidth().padding(top = 12.dp).testTag("choose_file"), Icons.FileText) { choose() }
             } else Card(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -135,7 +135,7 @@ private fun EditBook(b: Book, lib: Shelves, app: App, close: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 BookCover(b, Modifier.width(80.dp).aspectRatio(.69f))
                 Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { KeptAtOnce { Field(page, { page = digits(it).take(5) }, "رقم الصفحة اللي تبيها غلاف", "cover_page", number = true) }
-                    QuietButton("خلّها الغلاف", Modifier.fillMaxWidth().testTag("cover_set"), enabled = (page.toIntOrNull() ?: 0) in 1..b.pages) { val p = page.toInt() - 1; scope.launch { covered(withContext(Dispatchers.IO) { runCatching { BookImporter.drawCover(app.library.pdf(b.id), app.library.cover(b.id), p) }.isSuccess }) } } }
+                    QuietButton("خلّها الغلاف", Modifier.fillMaxWidth().testTag("cover_set"), enabled = (page.toIntOrNull() ?: 0) in 1..b.pages) { val p = page.toInt() - 1; scope.launch { covered(withContext(Dispatchers.IO) { runCatching { BookImporter.drawCover(app, app.library.file(b.id), app.library.cover(b.id), p) }.isSuccess }) } } }
             }
             QuietButton("صورة من الاستوديو", Modifier.fillMaxWidth(), Icons.Image) { runCatching { gallery.launch("image/*") }.onFailure { note = "ما لقيت معرض صور في الجوال" } }
             if (note.isNotEmpty()) Text(note, style = t.bodySmall, color = c.onSurfaceVariant)
@@ -152,7 +152,7 @@ private fun EditBook(b: Book, lib: Shelves, app: App, close: () -> Unit) {
 @Composable
 private fun PagePicture(b: Book, page: Int, modifier: Modifier) {
     val app = LocalContext.current.app; val w = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.roundToPx() }
-    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, b.id, page) { value = runCatching { com.imjeex.masar.pdf.Opening.pages(app.library.pdf(b.id)).use { it.render(page, w * 2).bitmap.asImageBitmap() } }.getOrNull() }
+    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, b.id, page) { value = runCatching { com.imjeex.masar.pdf.Opening.pages(app, app.library.file(b.id)).use { it.render(page, w * 2).bitmap.asImageBitmap() } }.getOrNull() }
     Box(modifier.aspectRatio(.72f).clip(MaterialTheme.shapes.extraSmall).background(Color.White)) { img?.let { androidx.compose.foundation.Image(it, "صفحة ${page + 1}", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit) } }
 }
 

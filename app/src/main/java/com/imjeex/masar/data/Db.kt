@@ -124,12 +124,13 @@ interface MasarDao {
     @Query("SELECT * FROM review ORDER BY week") suspend fun reviewList(): List<Review>
     @Upsert suspend fun putReviews(l: List<Review>)
     @Query("DELETE FROM review") suspend fun wipeReviews()
+    /** The one he only looks into too: its number is below zero. */
     @Query("SELECT * FROM book ORDER BY id") fun books(): Flow<List<Book>>
-    @Query("SELECT * FROM book ORDER BY id") suspend fun bookList(): List<Book>
+    @Query("SELECT * FROM book WHERE id > 0 ORDER BY id") suspend fun bookList(): List<Book>
     @Upsert suspend fun putBooks(l: List<Book>)
     @Query("DELETE FROM book") suspend fun wipeBooks()
-    @Query("SELECT * FROM reading ORDER BY id") fun readings(): Flow<List<Reading>>
-    @Query("SELECT * FROM reading ORDER BY id") suspend fun readingList(): List<Reading>
+    @Query("SELECT * FROM reading WHERE book >= 0 ORDER BY id") fun readings(): Flow<List<Reading>>
+    @Query("SELECT * FROM reading WHERE book >= 0 ORDER BY id") suspend fun readingList(): List<Reading>
     @Upsert suspend fun putReadings(l: List<Reading>)
     @Query("DELETE FROM reading") suspend fun wipeReadings()
     @Query("SELECT * FROM journal ORDER BY day") fun journal(): Flow<List<Journal>>
@@ -164,12 +165,12 @@ interface BooksDao {
     @Query("SELECT * FROM shelf ORDER BY position") fun shelves(): Flow<List<Shelf>>
     @Query("SELECT * FROM shelf ORDER BY position") suspend fun shelfList(): List<Shelf>
     @Query("SELECT * FROM highlight ORDER BY bookId, page, start") fun highlights(): Flow<List<Highlight>>
-    @Query("SELECT * FROM highlight ORDER BY bookId, page, start") suspend fun highlightList(): List<Highlight>
+    @Query("SELECT * FROM highlight WHERE bookId >= 0 ORDER BY bookId, page, start") suspend fun highlightList(): List<Highlight>
     @Query("SELECT * FROM word ORDER BY createdAt DESC") fun words(): Flow<List<Word>>
-    @Query("SELECT * FROM word ORDER BY createdAt DESC") suspend fun wordList(): List<Word>
+    @Query("SELECT * FROM word WHERE bookId >= 0 ORDER BY createdAt DESC") suspend fun wordList(): List<Word>
 
     @Query("SELECT * FROM book WHERE id = :id") suspend fun book(id: Long): Book?
-    @Query("SELECT * FROM book WHERE hash = :hash LIMIT 1") suspend fun bookWithHash(hash: String): Book?
+    @Query("SELECT * FROM book WHERE hash = :hash AND id > 0 LIMIT 1") suspend fun bookWithHash(hash: String): Book?
     @Query("SELECT * FROM page_text WHERE bookId = :id ORDER BY page") suspend fun pages(id: Long): List<PageText>
     @Query("SELECT COUNT(*) FROM page_text WHERE bookId = :id") suspend fun pagesOf(id: Long): Int
     @Query("SELECT text FROM page_text WHERE bookId = :id AND page = :page") suspend fun pageText(id: Long, page: Int): String?
@@ -177,6 +178,13 @@ interface BooksDao {
     @Query("SELECT * FROM highlight WHERE bookId = :id AND page = :page") suspend fun highlightsOn(id: Long, page: Int): List<Highlight>
     @Query("SELECT * FROM highlight WHERE id = :id") suspend fun highlight(id: Long): Highlight?
     @Query("SELECT * FROM reading WHERE day = :day AND book = :id ORDER BY id DESC LIMIT 1") suspend fun readingOn(day: Long, id: Long): Reading?
+
+    @Query("SELECT * FROM book WHERE id < 0") suspend fun guests(): List<Book>
+    @Query("UPDATE page_text SET bookId = :to WHERE bookId = :from") suspend fun movePages(from: Long, to: Long)
+    @Query("UPDATE highlight SET bookId = :to WHERE bookId = :from") suspend fun moveHighlights(from: Long, to: Long)
+    @Query("UPDATE word SET bookId = :to WHERE bookId = :from") suspend fun moveWords(from: Long, to: Long)
+    @Query("UPDATE reading SET book = :to WHERE book = :from") suspend fun moveReadings(from: Long, to: Long)
+    @Query("DELETE FROM reading WHERE book = :id") suspend fun dropReadings(id: Long)
 
     @Upsert suspend fun putBook(b: Book)
     @Upsert suspend fun putPages(l: List<PageText>)
@@ -202,10 +210,10 @@ interface BooksDao {
     @Query("DELETE FROM word") suspend fun wipeWords()
 }
 
-/** 2: money came. 3: the week, books, journal, goals and sleep. 4: courses, and how an activity comes back and sounds. 5: books that are read here, with their shelves, marks and words. Each version is written down in app/schemas, so an update keeps what is there. */
+/** 2: money came. 3: the week, books, journal, goals and sleep. 4: courses, and how an activity comes back and sounds. 5: books that are read here, with their shelves, marks and words. 6: when an appointment is told. 7: his own order of the books. Each version is written down in app/schemas, so an update keeps what is there. */
 @Database(entities = [Habit::class, Done::class, Session::class, Mood::class, Setting::class, Month::class, Income::class, Due::class, Plan::class, Category::class, Item::class, Spend::class,
     Event::class, EventDone::class, Focus::class, Review::class, Book::class, Reading::class, Journal::class, Aim::class, Step::class, Sleep::class, Course::class,
-    Shelf::class, PageText::class, Highlight::class, Word::class], version = 6, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6)])
+    Shelf::class, PageText::class, Highlight::class, Word::class], version = 7, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6), AutoMigration(6, 7)])
 @ColumnTypeConverters(Lists::class)
 abstract class MasarDb : RoomDatabase() {
     abstract fun dao(): MasarDao

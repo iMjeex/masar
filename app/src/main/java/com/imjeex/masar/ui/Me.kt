@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -50,7 +51,7 @@ fun riyals(n: Long): String = n.toString().reversed().chunked(3).joinToString(",
 fun MeScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say) {
     val home = { page.value = "home" }     // the step back, to where he came from
     BackHandler(page.value != "home") { home() }; val scroll = rememberScrollState()
-    when (page.value) {
+    AnimatedContent(page.value, transitionSpec = { Flow.along(targetState != "home") }, label = "mine") { at -> when (at) {
         "week" -> WeekPage(all, m, app, home, say)
         "diary" -> DiaryPage(all, m, app, home)
         "habits" -> HabitsScreen(all, m, app, home, say)
@@ -60,7 +61,7 @@ fun MeScreen(all: All, m: Moment, app: App, page: MutableState<String>, say: Say
         "medals" -> MedalsPage(all, home)
         "view" -> ViewPage(all, m, app, home)
         else -> MeHome(all, m, app, scroll, say) { page.value = it }
-    }
+    } }
 }
 
 /** What each view adds to the greeting. */

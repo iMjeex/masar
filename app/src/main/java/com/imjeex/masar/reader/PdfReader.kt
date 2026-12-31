@@ -66,7 +66,7 @@ import kotlin.math.abs
 fun PdfReader(s: Screen.Pdf, all: Shelves, nav: Nav, today: Long, tell: Say) {
     val app = LocalContext.current.app
     ReaderAudio(s.id)
-    val pages by produceState<Result<BookPages>?>(null, s.id) { value = withContext(Dispatchers.IO) { runCatching { Opening.pages(app.library.pdf(s.id)) } } }
+    val pages by produceState<Result<BookPages>?>(null, s.id) { value = withContext(Dispatchers.IO) { runCatching { Opening.pages(app, app.library.file(s.id)) } } }
     DisposableEffect(pages) { val mine = pages?.getOrNull(); onDispose { mine?.close() } }
     val got = pages ?: return Box(Modifier.fillMaxSize().background(c.background))
     val pdf = got.getOrNull()
@@ -85,7 +85,8 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
     fun say(text: String) = tell(text, null) {}
     val scope = rememberCoroutineScope()
     val book = all.book(s.id)
-    if (book == null) { if (all.ready) LaunchedEffect(Unit) { nav.back() }; return }
+    var going by remember { mutableStateOf(false) }          // he leaves a book he only looked into, or keeps it
+    if (book == null) { if (all.ready && !going) LaunchedEffect(Unit) { nav.back() }; return }
     val p = all.prefs; val hidden = p.hiddenTools
     LaunchedEffect(Unit) { app.shelve { opened(s.id, today) } }
     val start = remember { (if (s.page < 0) book.lastPage else s.page).coerceIn(0, pdf.count - 1) }
@@ -104,7 +105,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
     // the text of the book, and where its words stand on these pages: with them everything he does with words is done on the page itself
     val ctx = LocalContext.current; 
     val texts by produceState<List<String>?>(null, book.text) { value = if (book.hasText) app.library.texts(s.id) else null }
-    val words = remember { Opening.words(ctx.applicationContext, app.library.pdf(s.id)) }; DisposableEffect(words) { onDispose { words.close() } }
+    val words = remember { Opening.words(ctx.applicationContext, app.library.file(s.id)) }; DisposableEffect(words) { onDispose { words.close() } }
     val speaking by Voice.state.collectAsState()
     var marker by remember { mutableStateOf(false) }; var editing by remember { mutableStateOf<Highlight?>(null) }; var noting by remember { mutableStateOf<Highlight?>(null) }; var newWord by remember { mutableStateOf<Word?>(null) }
     /** The words he holds: a page and a part of its text. */
@@ -168,6 +169,14 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
         else read(page, at)
     }
     fun toVoice() { val v = voice() ?: return; led = v.page; focus = Focus(v.page, v.start); follow = true; scope.launch { pager.scrollToPage(v.page) } }
+    // a book of another app: it is his when he puts it on a shelf, and gone when he leaves it
+    val act = LocalContext.current.activity(); var leaving by remember { mutableStateOf(false) }; var shelving by remember { mutableStateOf(false) }
+    val touched = book.guest && (book.nail != null || all.highlights.any { it.bookId == s.id } || all.words.any { it.bookId == s.id })
+    fun leave() { if (!book.guest) return nav.back(); if (touched && !leaving) { leaving = true; return }; going = true; leaving = false; if (voice() != null) Voice.stop(); nav.back(); app.shelve { dropGuests() }; act?.moveTaskToBack(true) }
+    fun keep(shelf: Long) { val v = voice(); if (v != null) Voice.stop(); save(); going = true; shelving = false; leaving = false
+        app.shelve { val b = keepGuest(s.id, shelf); if (b != null) withContext(Dispatchers.Main) { app.takeTexts(); nav.replace(Screen.BookPage(b.id)); nav.go(Screen.Pdf(b.id, -1)); if (v?.playing == true) Voice.start(ctx, b.id, v.page, v.start); say("انضاف «${b.title}» لكتبك") } } }
+    fun put() { if (all.shelves.isEmpty()) keep(0) else shelving = true }
+    androidx.activity.compose.BackHandler(book.guest) { leave() }
     /** What he does with the words he holds. */
     fun withHeld(a: Held) { val (page, r) = held ?: return; val text = said?.getOrNull(page) ?: return; val st = r.first.coerceIn(0, text.length); val en = (r.last + 1).coerceIn(st, text.length); val part = text.substring(st, en); held = null
         val hit = app.all.value.library.highlights.filter { it.bookId == s.id && it.page == page && it.start < en && it.end > st }
@@ -222,17 +231,18 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
         val away = speaking?.takeIf { it.bookId == s.id && it.end > it.start && !follow }
         val chapter = chapters?.let { Chapters.current(it, cur, Int.MAX_VALUE) } ?: -1
         val nailHere = nail?.page == cur
-        ReaderTop(quiet, book.title, chapters?.getOrNull(chapter)?.title?.ifEmpty { null }, { nav.back() }) {
+        ReaderTop(quiet, book.title, chapters?.getOrNull(chapter)?.title?.ifEmpty { null }, { leave() }) {
             if ("pin" !in hidden) ToolIcon(if (nailHere) Icons.PinOff else Icons.Pin, if (nailHere) "شيل المسمار" else "ثبّت المسمار", false, "pin_btn") { if (nailHere) pullNail() else nailing = true }
             if (book.hasText && "marker" !in hidden) ToolIcon(Icons.Highlighter, toolName("marker"), false, "marker_btn") { marker = true }
             ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { open = Open.MORE }
         }
         ReaderBottom(quiet, cur, pdf.count, cur, pdf.count, !ltr, { slide = it }, { slide?.let { i -> leap(i); slide = null } }, above = {
+            if (book.guest) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Text("تتصفحه الحين، وما هو من كتبك", Modifier.weight(1f), style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("أضفه للرف", Modifier.testTag("keep_guest"), Icons.Plus) { put() } }
             if (book.text == Book.NOT_LOOKED || book.text == Book.TAKING) Text("أطلّع نص الكتاب. أول ما يجهز يطلع لك التظليل والاستماع والبحث وتكبير الخط.", Modifier.padding(bottom = 8.dp).testTag("text_coming"), style = t.bodySmall, color = c.onSurfaceVariant)
             if (book.text == Book.PICTURES) Text("هالكتاب مصوّر. التظليل والاستماع والبحث وتكبير الخط للكتب النصية بس.", Modifier.padding(bottom = 8.dp).testTag("only_pictures"), style = t.bodySmall, color = c.onSurfaceVariant)
             away?.let { v -> BackToVoice(v.page.takeIf { it != pager.currentPage }, Modifier.padding(bottom = 8.dp)) { toVoice() } }
             ListenBar(p, chapters.orEmpty(), ::listen, { on -> if (away != null && !away.playing) listen() else Voice.step(on) }) { picking = true }
-            if (cur >= pdf.count - 1) FinishedIt(book, today, ::say)
+            if (cur >= pdf.count - 1 && !book.guest) FinishedIt(book, today, ::say)
         }) {
             if ("chapters" !in hidden) Tool(Icons.List, toolName("chapters"), "tool_btn_chapters") { open = Open.CHAPTERS }
             if ("font" !in hidden) Tool(Icons.Palette, toolName("font"), "font_btn") { open = Open.LOOK }
@@ -256,6 +266,12 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
     } }
     newWord?.let { w -> WordSheet(w, { newWord = null }, tell) }
 
+    if (shelving) Sheet({ shelving = false }, "keep_sheet", "على أي رف؟") { Column { (all.shelves.map { it.id to it.name } + (0L to "بدون رف")).forEach { (id, name) -> ActionRow(if (id == 0L) Icons.BookOpen else Icons.Bookmark, name, Modifier.testTag("keep_$name")) { keep(id) } } } }
+    if (leaving) androidx.compose.material3.AlertDialog({ leaving = false }, containerColor = c.surfaceContainer, title = { Text("أضفه لكتبك قبل ما تطلع؟", style = t.titleLarge, color = c.secondary) },
+        text = { Text("لك علامات في «${book.title}». لو طلعت بدون ما تضيفه ما تبقى.", style = t.bodyLarge, color = c.onSurface) },
+        confirmButton = { androidx.compose.material3.TextButton({ leaving = false; put() }, Modifier.testTag("leave_keep")) { Text("أضفه للرف", style = t.labelLarge, color = c.tertiary) } },
+        dismissButton = { androidx.compose.material3.TextButton({ leave() }, Modifier.testTag("leave_drop")) { Text("اطلع بدونه", style = t.labelLarge, color = c.error) } })
+
     val close = { open = null }
     when (open) {
         Open.CHAPTERS -> ChaptersSheet(book, chapters, cur, Int.MAX_VALUE, close) { ch -> close(); leap(ch.page, ch.offset) }
@@ -270,7 +286,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
             }
             if ("jump" !in hidden) ActionRow(Icons.Hash, toolName("jump"), Modifier.testTag("jump_row")) { open = Open.JUMP }
             if ("highlights" !in hidden && book.hasText) ActionRow(Icons.Highlighter, toolName("highlights"), Modifier.testTag("to_marks")) { close(); nav.go(Screen.Kept(s.id)) }
-            ActionRow(Icons.BookOpen, "صفحة الكتاب", Modifier.testTag("to_book")) { close(); nav.go(Screen.BookPage(s.id)) }
+            if (!book.guest) ActionRow(Icons.BookOpen, "صفحة الكتاب", Modifier.testTag("to_book")) { close(); nav.go(Screen.BookPage(s.id)) }
             ActionRow(Icons.Settings, "رتّب أزرار القارئ", Modifier.testTag("to_tools")) { open = Open.TOOLS }
         } }
         Open.LOOK, null -> Unit

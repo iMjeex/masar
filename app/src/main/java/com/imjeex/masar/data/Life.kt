@@ -51,20 +51,23 @@ data class Focus(@PrimaryKey val id: Long, val day: Long, val text: String, val 
 @Entity(tableName = "review")
 data class Review(@PrimaryKey val week: Long, val good: String, val later: String, val next: String)
 
-/** One book. Its PDF and its cover are files in a folder of its own; a book he had typed in by hand waits for its file ([hash] is empty).
+/** One book. Its file (PDF or EPUB) and its cover are files in a folder of its own; a book he had typed in by hand waits for its file ([hash] is empty).
  *  [page]: the page he is on, counted from 1, or 0 when it was never opened. [text]: whether its words could be taken out of the file. */
 @Entity(tableName = "book", indices = [Index("shelfId"), Index("hash")])
 data class Book(@PrimaryKey val id: Long, val title: String, val author: String, val pages: Int, val page: Int, val color: Int, val state: Int, val startedDay: Long = 0, val doneDay: Long = 0,
     @ColumnInfo(defaultValue = "ar") val language: String = "ar", @ColumnInfo(defaultValue = "0") val shelfId: Long = 0, @ColumnInfo(defaultValue = "") val tags: List<String> = emptyList(),
     @ColumnInfo(defaultValue = "") val hash: String = "", @ColumnInfo(defaultValue = "0") val addedAt: Long = 0, @ColumnInfo(defaultValue = "0") val customCover: Boolean = false, @ColumnInfo(defaultValue = "0") val coverAt: Long = 0,
     @ColumnInfo(defaultValue = "0") val lastOpenedAt: Long = 0, @ColumnInfo(defaultValue = "0") val lastOffset: Int = 0, @ColumnInfo(defaultValue = "") val lastSnippet: String = "",
-    @ColumnInfo(defaultValue = "0") val text: Int = NOT_LOOKED, @Embedded(prefix = "nail_") val nail: Nail? = null) {
+    @ColumnInfo(defaultValue = "0") val text: Int = NOT_LOOKED, @Embedded(prefix = "nail_") val nail: Nail? = null,
+    /** In his own order: the smaller, the earlier. */ @ColumnInfo(defaultValue = "0") val position: Int = 0) {
     val share get() = if (state == DONE) 1f else if (pages <= 0) 0f else (page.toFloat() / pages).coerceIn(0f, 1f)
     val percent get() = if (state == DONE) 100 else if (pages <= 0) 0 else if (page <= 0) 0 else (page * 100 / pages).coerceIn(1, 100)
     /** Counted from 0, as the readers count. */
     val lastPage get() = (page - 1).coerceAtLeast(0)
     val started get() = page > 0
     val hasFile get() = hash.isNotEmpty()
+    /** He looks into it, and has not put it among his books. */
+    val guest get() = id < 0
     val hasText get() = text == TEXT
     /** He read on past his nail, or back before it: going on means one of two places. */
     val nailApart get() = started && nail != null && nail.page != lastPage

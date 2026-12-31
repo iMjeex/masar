@@ -74,18 +74,18 @@ private fun edgeColor(b: Bitmap, right: Boolean): Int {
 private fun on(c: Int) = if (android.graphics.Color.luminance(c) > 0.2f) 0xFF1C1A17.toInt() else 0xFFF6F2EA.toInt()
 
 /** The cover in a size that stays sharp when shown big; a cover the reader chose is used as it is. */
-private fun bigCover(lib: Library, b: Book): File? {
+private fun bigCover(ctx: Context, lib: Library, b: Book): File? {
     val small = lib.cover(b.id)
     if (b.customCover) return small.takeIf { it.exists() }
     val big = File(lib.folder(b.id), "cover-big.png")
-    if (!big.exists()) runCatching { BookImporter.drawCover(lib.pdf(b.id), big, 0, FW) }
+    if (!big.exists()) runCatching { BookImporter.drawCover(ctx, lib.file(b.id), big, 0, FW) }
     return if (big.exists()) big else small.takeIf { it.exists() }
 }
 
 private fun titleFace(ctx: Context) = androidx.core.content.res.ResourcesCompat.getFont(ctx, R.font.markazi_text)
 
 fun bookSkin(ctx: Context, b: Book, info: BackCover): BookSkin? {
-    val art = bigCover(ctx.app.library, b)?.readBytes()?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: plainCover(ctx, b)
+    val art = bigCover(ctx, ctx.app.library, b)?.readBytes()?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: plainCover(ctx, b)
     // a cover too wide or too narrow for a book is cut at its edges, never squeezed
     val shape = (art.width.toFloat() / art.height).coerceIn(0.55f, 0.85f)
     val cw = min(art.width, (art.height * shape).roundToInt()); val ch = min(art.height, (art.width / shape).roundToInt())

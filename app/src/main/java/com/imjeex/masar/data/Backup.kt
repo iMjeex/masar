@@ -29,6 +29,7 @@ object Backup {
             .put("focus", rows(focus) { listOf(it.id, it.day, it.text, it.done) })
             .put("reviews", rows(reviews) { listOf(it.week, it.good, it.later, it.next) })
             .put("books", rows(books) { listOf(it.id, it.title, it.author, it.pages, it.page, it.color, it.state, it.startedDay, it.doneDay, it.language, it.shelfId, JSONArray(it.tags), it.hash, it.addedAt, it.customCover, it.coverAt, it.lastOpenedAt, it.lastOffset, it.lastSnippet, it.text) + (it.nail?.run { listOf(page, inText, offset, fraction.toDouble(), snippet, at) } ?: emptyList()) })
+            .put("order", rows(books) { listOf(it.id, it.position) })
             .put("readings", rows(readings) { listOf(it.id, it.book, it.day, it.pages, it.seconds) })
             .put("shelves", rows(shelves) { listOf(it.id, it.name, it.position) })
             .put("marks", rows(marks) { listOf(it.id, it.bookId, it.page, it.start, it.end, it.text, JSONArray(it.tags), it.note, it.createdAt) })
@@ -81,7 +82,7 @@ object Backup {
                     all("aims") { Aim(it.getLong(0), it.getString(1), it.getString(2), it.getInt(3), it.getLong(4), it.getLong(5), it.getBoolean(6)) },
                     all("steps") { Step(it.getLong(0), it.getLong(1), it.getString(2), it.getBoolean(3)) },
                     all("sleeps") { Sleep(it.getLong(0), it.getLong(1)) },
-                ).let { l -> if (!p.has("shelves")) l else l.copy(shelves = all("shelves") { Shelf(it.getLong(0), it.getString(1), it.getInt(2)) },
+                ).let { l -> val at = all("order") { it.getLong(0) to it.getInt(1) }.toMap(); if (at.isEmpty()) l else l.copy(books = l.books.map { b -> b.copy(position = at[b.id] ?: 0) }) }.let { l -> if (!p.has("shelves")) l else l.copy(shelves = all("shelves") { Shelf(it.getLong(0), it.getString(1), it.getInt(2)) },
                     marks = all("marks") { Highlight(it.getLong(0), it.getLong(1), it.getInt(2), it.getInt(3), it.getInt(4), it.getString(5), it.getJSONArray(6).strings(), it.getString(7), it.getLong(8)) },
                     words = all("words") { Word(it.getLong(0), it.getLong(1), it.getString(2), it.getString(3), it.getString(4), it.getInt(5), it.getLong(6)) }) }
             } ?: Life(),

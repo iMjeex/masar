@@ -124,7 +124,7 @@ fun Today(all: All, m: Moment, app: App, say: Say, onHabits: () -> Unit, onLearn
                         Image(rememberSmall(trees[g.shape], side), null, Modifier.size(side)); Column { Text("شجرتك", style = t.titleMedium); Text(treeSays(g), style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                     Card(Modifier.weight(1f).fillMaxHeight().testTag("active_days"), { onMe("diary") }, 12) { Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Text("أيام إنجازك: ${all.activeDays}", style = t.titleMedium); Text("سجل كل يوم", style = t.bodySmall, color = c.onSurfaceVariant) }
+                        Icon(Icons.Flame, null, Modifier.size(28.dp), tint = Color(0xFFD9772B)); Column(Modifier.testTag("streak")) { Rolling("أيام إنجازك: ${all.activeDays}", "streak", style = t.titleMedium); Text("سجل كل يوم", style = t.bodySmall, color = c.onSurfaceVariant) }
                     } }
                 }
                 // for a week after a month is over, until he has looked at it
@@ -153,7 +153,7 @@ private fun HabitsCard(all: All, m: Moment, app: App, onHabits: () -> Unit) = Ca
     val n = all.habits.size; val done = all.doneOn(m.today)
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         CardTitle("عادات اليوم", Modifier.weight(1f))
-        TextButton(onHabits, Modifier.testTag("to_habits")) { Text(if (n == 0) "أضف عادة" else "$done من $n", style = t.titleSmall, color = c.tertiary) }
+        TextButton(onHabits, Modifier.testTag("to_habits")) { if (n == 0) Text("أضف عادة", style = t.titleSmall, color = c.tertiary) else Rolling("$done من $n", "habits", style = t.titleSmall, color = c.tertiary) }
     }
     if (n == 0) Text("أول عادة تضيفها تطلع هنا، ومع كل إنجاز تزهر مدرجات قريتك.", Modifier.padding(horizontal = 16.dp), style = t.bodyMedium, color = c.onSurfaceVariant)
     Column(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
@@ -210,7 +210,7 @@ private fun SafeTile(all: All, m: Moment, modifier: Modifier, onMoney: () -> Uni
     if (mo == null || mo.salary == 0L) { Text("باقي لليوم", style = t.titleSmall, color = c.onSurfaceVariant); Text(if (all.prefs.salary > 0) "سجّل نزول الراتب، ويطلع لك هنا حد اليوم." else "أضف راتبك، ويطلع لك هنا حد اليوم.", Modifier.padding(top = 4.dp), style = t.bodySmall, color = c.onSurfaceVariant) }
     else {
         DayLeft(b.daily(mo, m.today, all.prefs.dayStart, all.prefs.budget * 100), "today_")
-        Text("آمن للصرف لين الراتب", Modifier.padding(top = 2.dp), style = t.bodySmall, color = c.onSurfaceVariant); Text(secret(b.free(mo).coerceAtLeast(0)), Modifier.testTag("today_free"), style = t.titleSmall, color = c.onSurface, maxLines = 1)
+        Text("آمن للصرف لين الراتب", Modifier.padding(top = 2.dp), style = t.bodySmall, color = c.onSurfaceVariant); Rolling(secret(b.free(mo).coerceAtLeast(0)), "today_free", Modifier.testTag("today_free"), t.titleSmall, c.onSurface)
     }
 }
 

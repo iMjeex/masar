@@ -70,13 +70,19 @@ class BooksTest {
         assertEquals("deleting a word everywhere", 1, lib.replaceWord(2, "القديم", "")); assertTrue(lib.dao.pageText(2, 0)!!.endsWith("الرف "))
     }
     @Test fun deletingABookTakesItsMarksButKeepsTheDaysRead() = runBlocking {
-        lib.dao.putHighlights(listOf(mark(1, "الكتاب"))); lib.dao.putWords(listOf(Word(1, 1, "الضوء", "", "", 0))); lib.folder(1).mkdirs(); lib.pdf(1).writeText("x"); lib.addReading(1, 60, 2, 20800); lib.addReading(1, 30, 1, 20800); lib.deleteBook(1)
+        lib.dao.putHighlights(listOf(mark(1, "الكتاب"))); lib.dao.putWords(listOf(Word(1, 1, "الضوء", "", "", 0))); lib.folder(1).mkdirs(); lib.file(1).writeText("x"); lib.addReading(1, 60, 2, 20800); lib.addReading(1, 30, 1, 20800); lib.deleteBook(1)
         assertNull(lib.dao.book(1)); assertNull(lib.dao.pageText(1, 0)); assertEquals(0, lib.dao.highlightList().size + lib.dao.wordList().size); assertFalse(lib.folder(1).exists()); assertEquals(listOf(90L to 3), db.dao().readingList().map { it.seconds to it.pages })
     }
     @Test fun shelves() = runBlocking {
         listOf("أ", "ب", "ج", "أ").forEach { lib.addShelf(it) }; val (a, b, c) = lib.dao.shelfList(); assertEquals("a name is a shelf once", 3, lib.dao.shelfList().size)
-        lib.moveShelf(c.id, -2); lib.moveShelf(b.id, 5); assertEquals("the second one leads nowhere", listOf("ج", "أ", "ب"), lib.dao.shelfList().map { it.name })
+        lib.orderShelves(listOf(c.id, a.id)); assertEquals("those he moved, in the places they held", listOf("ج", "ب", "أ"), lib.dao.shelfList().map { it.name })
         lib.updateBook(1) { it.copy(shelfId = a.id) }; lib.dropShelf(a.id); assertEquals("the book stays, without a shelf", 0L, lib.dao.book(1)!!.shelfId)
+    }
+    /** Books in his own order: those out of sight keep their places, a new one comes first, and one step brings the old order back. */
+    @Test fun booksInHisOwnOrder() = runBlocking {
+        val n = lib.dao.book(1)!!.copy(text = Book.TEXT); (11L..15L).forEach { lib.dao.putBook(n.copy(id = it, hash = "h$it")) }; lib.deleteBook(1); suspend fun now() = Shelves(books = db.dao().bookList(), prefs = ReadPrefs(order = Order.MINE)).ordered(db.dao().bookList()).map { it.id }
+        lib.orderBooks(listOf(15, 14, 13, 12, 11), listOf(11, 15, 13)); assertEquals(listOf(11L, 14L, 15L, 12L, 13L), now()); assertEquals(Order.MINE, ReadPrefs.of(db.dao().settingList()).order)
+        lib.dao.putBook(n.copy(id = 16, position = lib.front())); assertEquals(16L, now().first()); lib.orderBack(Order.NAME, mapOf(11L to 9)); assertEquals(11L, now().last()); assertEquals(Order.NAME, ReadPrefs.of(db.dao().settingList()).order)
     }
     @Test fun aBookGoesFromWantToDone() = runBlocking {
         lib.opened(1, 20800); lib.dao.setPlace(1, 5, 1, 14, "كلمات"); lib.dao.book(1)!!.let { assertEquals(Book.READING, it.state); assertEquals(20800L, it.startedDay); assertEquals(2, it.page); assertEquals(1, it.lastPage); assertEquals(66, it.percent) }
@@ -85,13 +91,13 @@ class BooksTest {
     }
     /** A backup has no files in it: the books come back and say that they wait for them; and a file whose words are gone is read again. */
     @Test fun afterABackupTheFilesDecide() = runBlocking {
-        lib.settle(db.dao().bookList()); assertEquals("no file", Book.NOT_LOOKED, lib.dao.book(1)!!.text); lib.folder(1).mkdirs(); lib.pdf(1).writeText("x"); lib.updateBook(1) { it.copy(text = Book.TEXT) }; lib.settle(db.dao().bookList()); assertEquals(Book.TEXT, lib.dao.book(1)!!.text)
+        lib.settle(db.dao().bookList()); assertEquals("no file", Book.NOT_LOOKED, lib.dao.book(1)!!.text); lib.folder(1).mkdirs(); lib.file(1).writeText("x"); lib.updateBook(1) { it.copy(text = Book.TEXT) }; lib.settle(db.dao().bookList()); assertEquals(Book.TEXT, lib.dao.book(1)!!.text)
         lib.dao.dropPages(1); lib.settle(db.dao().bookList()); assertEquals("its words are taken again", Book.NOT_LOOKED, lib.dao.book(1)!!.text)
     }
     @Test fun choicesAndMinutes() = runBlocking {
         val p = ReadPrefs(Look.SPINES, Order.NAME, "ar", "Literata", 1.5f, 1.2f, fold = false, hiddenTools = setOf("a", "b"), voiceSpeed = 1.25f, voice = ""); assertEquals(p, ReadPrefs.of(p.rows())); assertEquals(ReadPrefs(), ReadPrefs.of(emptyList())); assertEquals("beside the app's own", Prefs(), Prefs.of(p.rows()))
         lib.prefs { p }; assertEquals(p, ReadPrefs.of(db.dao().settingList()))
-        val b = Book(3, "أ", "ب", 90, 12, 2, Book.READING, 5, 0, "en", 7, listOf("س", "ص"), "h", 9, true, 8, 11, 4, "كلمة", Book.TEXT, Nail(3, true, 5, .25f, "هنا", 6)); val l = Life(books = listOf(b, b.copy(id = 4, nail = null)), readings = listOf(Reading(1, 3, 20800, 4, 300)), shelves = listOf(Shelf(7, "رف", 0)), marks = listOf(Highlight(1, 3, 2, 4, 9, "كلام", listOf("م"), "ملاحظة", 7)), words = listOf(Word(1, 3, "ك", "جملة", "معنى", 2, 9)))
+        val b = Book(3, "أ", "ب", 90, 12, 2, Book.READING, 5, 0, "en", 7, listOf("س", "ص"), "h", 9, true, 8, 11, 4, "كلمة", Book.TEXT, Nail(3, true, 5, .25f, "هنا", 6), -4); val l = Life(books = listOf(b, b.copy(id = 4, nail = null)), readings = listOf(Reading(1, 3, 20800, 4, 300)), shelves = listOf(Shelf(7, "رف", 0)), marks = listOf(Highlight(1, 3, 2, 4, 9, "كلام", listOf("م"), "ملاحظة", 7)), words = listOf(Word(1, 3, "ك", "جملة", "معنى", 2, 9)))
         assertEquals(l, Backup.read(Backup.write(BackupData(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), life = l)))!!.life)
         assertEquals("DOC WA0003", BookImporter.cleanName("DOC-WA0003.pdf")); assertNull(BookImporter.languageOf("DOC-WA0003")); assertEquals("ar", BookImporter.languageOf("النظرات pdf")); val tx = "واحد اثنين ثلاثة أربعة"; assertEquals("اثنين ثلاثة أربعة", around(tx, 11, 16, 7)); assertEquals("ثلاثة", around(tx, 11, 16, 4))
         val day = 20800L; val short = Life(readings = listOf(Reading(1, 1, day, 0, 20))); assertTrue("a glance is not a day of reading", short.activeDays(0).isEmpty()); assertEquals(setOf(day), short.copy(readings = listOf(Reading(1, 1, day, 0, 60))).activeDays(0))
