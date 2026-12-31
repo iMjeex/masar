@@ -395,6 +395,7 @@ class LifeScreensTest {
     /** And from the third, with its week. */
     @Test fun theUpdateKeepsHisWeek() = update(3)
     @Test fun theUpdateKeepsHisBooks() = update(4)
+    @Test fun theUpdateFromTheVersionHeHas() = update(6)
     private fun update(from: Int) {
         val f = app.getDatabasePath("masar.db").apply { parentFile!!.mkdirs(); delete() }; val o = JSONObject(File("schemas/com.imjeex.masar.data.MasarDb/$from.json").readText()).getJSONObject("database")
         SQLiteDatabase.openOrCreateDatabase(f, null).use { d ->
