@@ -33,6 +33,7 @@ def do(c, res):
     elif m == "theme": sh("cmd", "uimode", "night", "yes" if w[1] == "dark" else "no"); time.sleep(2)
     elif m == "shade": sh("cmd", "statusbar", "expand-notifications" if w[1] == "open" else "collapse"); time.sleep(1.5)
     elif m == "shot": return run(sys.executable, SCREEN, str(res), num(w[1]))
+    elif m == "diag": return "\n".join([run("adb", "devices"), run("sh", "-c", "ps aux | grep -c [q]emu-system; free -m | head -2; sudo dmesg | tail -8"), run("sh", "-c", "grep -vE 'chatty' log.txt | tail -60 | cut -c1-220"), run("sh", "-c", "grep -E 'FATAL|F DEBUG|F libc|lowmemorykiller|am_crash|SIGABRT|SIGSEGV|GLES|RenderEngine' log.txt | tail -30 | cut -c1-220")])
     else: return "not known: " + m
     return "ok"
 def push(res):
@@ -49,7 +50,7 @@ def asked():
     try: return json.loads(r.stdout)
     except ValueError: return None
 def fresh(): r = Path("res"); shutil.rmtree(r, ignore_errors=True); r.mkdir(); return r
-first = boot(); r = fresh(); out = [first, do("shot 1", r)]; run_id = os.environ["GITHUB_RUN_ID"]; answer(0, out, r); done = 0; last = time.time()
+first = boot(); subprocess.Popen("adb logcat -v time > log.txt", shell=True); r = fresh(); out = [first, do("shot 1", r)]; run_id = os.environ["GITHUB_RUN_ID"]; answer(0, out, r); done = 0; last = time.time()
 while time.time() < END and time.time() - last < 25 * 60:
     q = asked()
     if not q or q.get("run") != run_id or q["seq"] <= done: time.sleep(1.5); continue
