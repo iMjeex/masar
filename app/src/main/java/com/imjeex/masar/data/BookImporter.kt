@@ -44,7 +44,7 @@ class BookImporter(private val ctx: Context, private val lib: Library) {
             if (had != null && had.id != waiting?.id) {
                 // a backup brings a book back without its file: this is how the file returns
                 val back = !lib.file(had.id).exists(); val moved = shelfId != 0L && had.shelfId != shelfId
-                if (back) keep(tmp, had.id); if (back || moved) lib.updateBook(had.id) { it.copy(coverAt = if (back) Clock.now() else it.coverAt, shelfId = if (moved) shelfId else it.shelfId) }
+                if (back) { keep(tmp, had.id); said(had.id) }; if (back || moved) lib.updateBook(had.id) { it.copy(coverAt = if (back) Clock.now() else it.coverAt, shelfId = if (moved) shelfId else it.shelfId) }
                 return@withContext Added.Already(had, back, moved)
             }
             if (guest) lib.dropGuests()
@@ -57,18 +57,20 @@ class BookImporter(private val ctx: Context, private val lib: Library) {
             if (waiting != null) {
                 keep(tmp, waiting.id); lib.folder(waiting.id).resolve("chapters.json").delete(); lib.gaveUp(waiting.id).delete()
                 // the marks of a book that had another file before belong to other pages, but they are his: they stay
-                lib.updateBook(waiting.id) { it.copy(pages = pages, page = it.page.coerceAtMost(pages), language = lang, hash = hash, coverAt = Clock.now(), text = Book.NOT_LOOKED) }
+                lib.updateBook(waiting.id) { it.copy(pages = pages, page = it.page.coerceAtMost(pages), language = lang, hash = hash, coverAt = Clock.now(), text = Book.NOT_LOOKED) }; said(waiting.id)
                 return@withContext Added.New(lib.dao.book(waiting.id) ?: waiting)
             }
             val id = if (guest) -Ids.next() else Ids.next(); made = id; keep(tmp, id)
             val b = Book(id, name.cut(120), author.cut(80), pages, 0, Math.floorMod(id, 8), Book.WANT, language = lang, shelfId = shelfId, hash = hash, addedAt = Clock.now(), coverAt = Clock.now(), position = lib.front())
-            lib.dao.putBook(b); Added.New(b)
+            lib.dao.putBook(b); said(id); Added.New(b)
         } catch (e: CancellationException) { throw e } catch (e: Throwable) {
             if (made != 0L) lib.folder(made).deleteRecursively()
             Added.Failed(sayError(e))
         } finally { tmp.delete(); EpubPages.beside(tmp).delete() }
     }
 
+    /** The words of an EPUB are there at once; those of a PDF take their time, and wait in line for it. */
+    private suspend fun said(id: Long) { if (Epub.isOne(lib.file(id))) lib.takeText(ctx, id) }
     private fun keep(tmp: File, id: Long) {
         val dir = lib.folder(id).also { it.mkdirs() }; val pages = EpubPages.beside(tmp); dir.listFiles { x -> x.name.startsWith("book.") }?.forEach { it.delete() }
         val file = File(dir, if (Epub.isOne(tmp)) "book.epub" else "book.pdf"); if (!tmp.renameTo(file)) tmp.copyTo(file, overwrite = true)

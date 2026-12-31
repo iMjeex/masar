@@ -71,6 +71,7 @@ class ScreensTest {
     @Test fun afternoon() = day("24T16:20:00", "13_afternoon")
     @Test fun sunset() = day("24T17:32:00", "14_sunset")
     @Test fun dusk() = day("24T18:00:00", "15_dusk")
+    private fun reach(tag: String) { rule.onNodeWithTag("habits").performScrollToNode(hasTestTag(tag)); tap(tag) }
     private fun habits() { tap("tab_TODAY"); tapDown("to_habits"); see("habits") }
     @Test fun night() { day("24T21:30:00", "16_night"); down("today", .6f); shot("17_night_down"); tap("tab_LEARN"); shot("18_night_learn"); tap("tab_ME"); shot("19_night_me"); habits(); shot("19b_night_habits") }
     @Test fun lightAtNight() = day("24T21:30:00", "16b_night_light", 1)
@@ -87,10 +88,10 @@ class ScreensTest {
         tap("edit_2"); see("habit_sheet"); shot("24_edit"); type("habit_name", "قراءة 20 صفحة"); tapDown("habit_save"); until("renamed") { it.habits.any { h -> h.name == "قراءة 20 صفحة" } }; gone("habit_sheet")
         val days = app.all.value.activeDays; tap("edit_1"); tapDown("habit_remove"); until("removed") { it.habits.size == 4 }; assertEquals("its days stay", days, app.all.value.activeDays); shot("25_removed")
         rule.onNodeWithText("تراجع").performClick(); until("back") { it.habits.size == 5 }
-        tapDown("add_habit"); type("habit_name", "تمرين"); shot("26_new")
+        reach("add_habit"); type("habit_name", "تمرين"); shot("26_new")
         // leaving with something written asks first; a sheet nothing was put into just goes
-        press(); see("draft_save"); shot("26b_unsaved"); tap("draft_drop"); gone("habit_sheet"); assertEquals(5, app.all.value.habits.size); tapDown("add_habit"); see("habit_sheet"); press(); gone("habit_sheet")
-        tapDown("add_habit"); type("habit_name", "تمرين"); press(); tap("draft_save"); gone("habit_sheet"); until("kept from the question") { it.habits.size == 6 }; tapDown("add_habit"); type("habit_name", "سباحة"); tapDown("habit_save"); until("added") { it.habits.size == 7 }
+        press(); see("draft_save"); shot("26b_unsaved"); tap("draft_drop"); gone("habit_sheet"); assertEquals(5, app.all.value.habits.size); reach("add_habit"); see("habit_sheet"); press(); gone("habit_sheet")
+        reach("add_habit"); type("habit_name", "تمرين"); press(); tap("draft_save"); gone("habit_sheet"); until("kept from the question") { it.habits.size == 6 }; reach("add_habit"); type("habit_name", "سباحة"); tapDown("habit_save"); until("added") { it.habits.size == 7 }
     }
 
     @Test fun aSession() {
