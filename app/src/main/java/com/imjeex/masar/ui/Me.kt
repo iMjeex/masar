@@ -205,4 +205,4 @@ fun LearnGoals(p: Prefs, onChange: ((Prefs) -> Prefs) -> Unit) {
 @Composable private fun Group(text: String) = Text(text, Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = t.titleMedium, color = c.onSurfaceVariant)
 
 @Composable
-private fun Fact(big: String, small: String, modifier: Modifier) = Card(modifier.fillMaxHeight(), pad = 14) { Text(big, style = t.headlineSmall, color = c.secondary); Text(small, style = t.bodySmall, color = c.onSurfaceVariant) }
+private fun Fact(big: String, small: String, modifier: Modifier) = Card(modifier.fillMaxHeight(), pad = 14) { RollingLine(big, "me:$small", style = t.headlineSmall, color = c.secondary); Text(small, style = t.bodySmall, color = c.onSurfaceVariant) }
