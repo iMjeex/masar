@@ -144,6 +144,11 @@ class BookScreensTest {
         // touched again, it is his own that opens
         scene.onActivity { it.onNewIntentForTest(send(f)) }; see("page_label"); assertTrue(app.all.value.library.guests.isEmpty())
     }
+    /** Without a cover of its own its first page is its cover, on the shelf and in the hand. */
+    @Test fun anEpubWithoutACover() {
+        open(); val f = MadeEpub.file(app.cacheDir, "بلا غلاف.epub", bare = true); val b = runBlocking { (app.importer.add(android.net.Uri.fromFile(f)) as Added.New).book }; assertTrue(app.library.cover(b.id).exists())
+        assertNotNull(com.imjeex.masar.ui.bookSkin(app, b, com.imjeex.masar.ui.BackCover(0, "", listOf("كلام")))); until("there") { it.library.book(b.id) != null }; scene.onActivity { it.onNewIntentForTest(send(f)) }; see("page_label"); back(); see("book_page"); Thread.sleep(1500); shot("e11_no_cover")
+    }
     /** All that is done with words, on a page of an EPUB: larger letters, another font, a dark page, marking and searching. */
     @Test fun readingAnEpub() {
         open(); val f = MadeEpub.file(app.cacheDir, "كتاب_تجربة.epub"); val b = runBlocking { (app.importer.add(android.net.Uri.fromFile(f)) as Added.New).book }; app.takeTexts(); until("its words") { it.library.book(b.id)?.hasText == true }; assertEquals("طريق الجبل", b.title); assertEquals("سالم المثال", b.author)

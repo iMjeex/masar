@@ -45,7 +45,7 @@ fun Rolling(text: String, key: String, modifier: Modifier = Modifier, style: Tex
         // figures are written from the left, and each keeps its place counted from the last one: 950 becomes 1,050 without the others moving
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Row { val n = m.value
             n.forEachIndexed { i, ch -> key(n.length - i) { AnimatedContent(ch, transitionSpec = {
-                (fadeIn(tween(ROLL, 0, Flow.rest)) + slideInVertically(tween(ROLL, 0, Flow.rest)) { if (up) it / 2 else -it / 2 }) togetherWith (fadeOut(tween(ROLL / 2)) + slideOutVertically(tween(ROLL, 0, Flow.rest)) { if (up) -it / 2 else it / 2 }) using SizeTransform(clip = false)
+                (fadeIn(tween(ROLL, 0, Flow.rest)) + slideInVertically(tween(ROLL, 0, Flow.rest)) { if (up) it / 3 else -it / 3 }) togetherWith (fadeOut(tween(ROLL / 4)) + slideOutVertically(tween(ROLL, 0, Flow.rest)) { if (up) -it / 3 else it / 3 }) using SizeTransform(clip = false)
             }, label = "figure") { Text("$it", style = still, color = color, maxLines = 1) } } } } }
         if (after.isNotEmpty()) Text(after, style = style, color = color, maxLines = 1)
     }

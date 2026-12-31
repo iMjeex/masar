@@ -30,14 +30,15 @@ Native Android life planner: Kotlin, Jetpack Compose, Material 3, Room. Arabic, 
 
 ## Stored data: his real data is in the installed app
 - An update never loses anything. No destructive migration.
-- The Room schema now delivered is version 6 (`app/schemas`). Changing an entity means version 7 with a migration and a test.
+- The Room schema now delivered is version 7 (`app/schemas`). Changing an entity means version 8 with a migration and a test.
 - A change to stored data also goes into `data/Backup.kt`; older backups must still open.
 - Bill reminders show names only on the lock screen, never amounts.
 - The voice model is CC BY-NC 4.0: the app may not be sold with it, and the credits page stays.
 
 ## Map (`app/src/main/java/com/imjeex/masar`)
 - `App.kt`, `LifeOps.kt`, `MoneyOps.kt`: what the app does, reminders. `data/`: entities, state, backup. `logic/`: days and time.
-- `ui/`: screens. `reader/`, `pdf/`, `audio/`: books and the reading voice. `scene/`: the living village.
+- `epub/`: EPUB books, read and cut into pages once (raise `EpubPages.VERSION` when that changes). A book he only looks into has a number below zero: it counts nowhere until he keeps it.
+- `ui/`: screens. `Flow.kt`: how pages change; `Rolling.kt`: numbers that roll; `Moving.kt`: order by the finger. `reader/`, `pdf/`, `audio/`: books and the reading voice. `scene/`: the living village.
 - A day begins at the hour he chose (`prefs.dayStart`), not always at midnight: use `Days.of`.
 
 ## Build
