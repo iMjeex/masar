@@ -42,6 +42,7 @@ class ReadingPhoneTest {
     }
     @Before fun before() {
         com.imjeex.masar.ui.Live.moving = false      // the village never rests, and this kind of test waits until everything does
+        ui.executeShellCommand("settings put secure immersive_mode_confirmations confirmed")      // Android's own hint, shown once in its life
         ins.uiAutomation.grantRuntimePermission(ctx.packageName, "android.permission.POST_NOTIFICATIONS"); ui.findObject(By.text("Wait"))?.click()
         runBlocking { app.prefs { Prefs(true, "مجيد", kinds = 2, medals = setOf("book:1")) }; app.dao.wipeBooks(); lib.prefs { ReadPrefs(fold = false) } }
     }
@@ -124,7 +125,7 @@ class ReadingPhoneTest {
             tap("read"); see("pdf_page_4"); rest(1200); Ambient.play(ctx, "rain"); tap("tool_btn_listen"); until("it speaks", 240) { Voice.state.value?.let { it.end > it.start } == true }; assertNull(Voice.problem.value); assertEquals("ammar", Voice.state.value!!.voice); see("pdf_pager"); rest(600); shot("40_voice")
             val first = Voice.state.value!!.start; until("the next sentence", 120) { Voice.state.value?.let { it.start > first || it.page > 4 } == true }; assertEquals("rain", Ambient.playing.value)
             // he looks at another page: the voice goes on to its next pages and leaves him there, until he asks for it
-            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .15f, height * .4f), Offset(width * .9f, height * .4f), 250) }; see("to_voice"); rest(800); shot("42_away"); val there = Voice.state.value!!.page; until("the voice goes over the page", 240) { val v = Voice.state.value!!; if (v.page == there && v.end > v.start) { Voice.step(true); rest(400) }; Voice.state.value!!.let { it.page > there + 1 && it.end > it.start } }; rest(1200); see("to_voice"); tap("to_voice"); until("back at the voice") { rule.onAllNodesWithTag("to_voice").fetchSemanticsNodes().isEmpty() }; shot("43_back_at_it")
+            rule.onNodeWithTag("pdf_pager").performTouchInput { swipe(Offset(width * .9f, height * .4f), Offset(width * .15f, height * .4f), 250) }; see("to_voice"); rest(800); shot("42_away"); val there = Voice.state.value!!.page; until("the voice goes over the page", 240) { val v = Voice.state.value!!; if (v.page == there && v.end > v.start) { Voice.step(true); rest(400) }; Voice.state.value!!.let { it.page > there + 1 && it.end > it.start } }; rest(1200); see("to_voice"); tap("to_voice"); until("back at the voice") { rule.onAllNodesWithTag("to_voice").fetchSemanticsNodes().isEmpty() }; shot("43_back_at_it")
             val before = runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds }; ui.pressHome(); until("counted while away", 120) { runBlocking { app.dao.readingList() }.filter { it.book == b.id }.sumOf { it.seconds } > before + 8 }; assertEquals("reads on", true, Voice.state.value?.playing)
             ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); rest(1500); see("listen_sleep")
             tap("listen_sleep"); see("sleep_sheet"); shot("41_sleep"); ui.pressBack(); rest(500); Voice.sleepAfter(0); until("the time is over") { Voice.state.value?.playing == false }; assertNull("the rain too", Ambient.playing.value); Voice.stop()
