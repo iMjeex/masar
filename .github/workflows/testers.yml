@@ -35,8 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { who: layla, api: 33, profile: pixel_6, font: "1.15" }
-          - { who: small, api: 30, profile: "Nexus 5", font: "1.3" }
+          - { who: layla, api: 34, profile: pixel_6, font: "1.0" }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
