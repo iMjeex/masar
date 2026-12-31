@@ -118,6 +118,18 @@ class ReadingPhoneTest {
         runBlocking { lib.prefs { ReadPrefs(fold = false) } }
     }
 
+    /** An EPUB touched in another app: the phone offers this one for it; it is looked into, read aloud, kept, and put in its place by the finger. */
+    @Test fun f_anEpubOfAnotherApp() {
+        val pm = ctx.packageManager; listOf("application/epub+zip", "application/octet-stream", "application/pdf").forEach { type -> val i = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("content://some.app/file/7"), type); assertTrue(type, pm.queryIntentActivities(i, 0).any { it.activityInfo.packageName == ctx.packageName }) }
+        val line = "كان الطريق إلى الجبل يصعد بين المدرجات، والضباب يمشي معه خطوة خطوة، حتى وصل إلى البيت القديم. "; val f = java.io.File(ctx.cacheDir, "طريق.epub"); java.util.zip.ZipOutputStream(f.outputStream()).use { z -> fun put(n: String, s: String) { z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(s.toByteArray()); z.closeEntry() }
+            put("META-INF/container.xml", "<container><rootfiles><rootfile full-path='c.opf'/></rootfiles></container>"); put("c.opf", "<package><metadata><dc:title>طريق الجبل</dc:title><dc:language>ar</dc:language></metadata><manifest><item id='a' href='a.xhtml'/><item id='b' href='b.xhtml'/></manifest><spine><itemref idref='a'/><itemref idref='b'/></spine></package>")
+            put("a.xhtml", "<html><body><h1>الباب الأول</h1>" + "<p>${line.repeat(3)}</p>".repeat(6) + "</body></html>"); put("b.xhtml", "<html><body><h1>الباب الثاني</h1><p>${line.repeat(6)}</p></body></html>") }
+        ActivityScenario.launch<MainActivity>(android.content.Intent(android.content.Intent.ACTION_VIEW, null, ctx, MainActivity::class.java).setDataAndType(android.net.Uri.fromFile(f), "application/octet-stream")).use {
+            see("keep_guest"); rest(1500); shot("70_guest"); assertTrue(runBlocking { app.dao.bookList() }.none { it.title == "طريق الجبل" }); tap("tool_btn_listen"); until("it is read", 90) { Voice.state.value?.let { v -> v.end > v.start } == true }; rest(900); shot("71_read_aloud"); tap("keep_guest"); if (rule.onAllNodesWithTag("keep_sheet").fetchSemanticsNodes().isNotEmpty()) tap("keep_بدون رف")
+            until("his") { runBlocking { app.dao.bookList() }.any { it.title == "طريق الجبل" && it.hasText } }; until("and the voice goes on", 60) { Voice.state.value?.let { v -> v.bookId > 0 && v.end > v.start } == true }; Voice.stop(); rest(800); ui.pressBack(); see("book_page"); rest(900); shot("72_kept")
+        }
+    }
+
     /** The voice that comes inside the app reads the book, its place follows, and the timer ends it with the sound behind it. */
     @Test fun c_theVoice() {
         val b = add(asset("sample_ar.pdf")); until("its words", 90) { book(b.id).text == Book.TEXT }; runBlocking { lib.dao.setPlace(b.id, 1, 4, 0, "") }

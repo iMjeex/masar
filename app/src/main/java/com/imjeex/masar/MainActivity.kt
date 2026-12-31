@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
         val reading = tab == Tab.BOOKS && books.reading     // an open book has the whole screen, and says itself how the phone's bars look
         BackHandler(way.canGoBack) { way.back() }
         LaunchedEffect(arrived) { val l = arrived; if (l.isNotEmpty()) { arrived = emptyList(); way.go(Tab.BOOKS); app.bringIn(l, tell = { say(it, null) {} }) { way.go(Tab.BOOKS, book = listOf(Screen.BookPage(it.id))) } } }
-        LaunchedEffect(shown) { shown?.let { u -> shown = null; app.peek(u, { say(it, null) {} }) { b -> way.go(Tab.BOOKS, book = listOfNotNull(if (b.guest) null else Screen.BookPage(b.id), Screen.Pdf(b.id, -1))) } } }
+        LaunchedEffect(shown) { shown?.let { u -> shown = null; app.peek(u, { say(it, null) {} }) { b -> if (b.guest) bar.currentSnackbarData?.dismiss(); way.go(Tab.BOOKS, book = listOfNotNull(if (b.guest) null else Screen.BookPage(b.id), Screen.Pdf(b.id, -1))) } } }
         var covered by remember { mutableStateOf(false) }     // the page has gone over the village
         if (!reading) Bars(if (tab == Tab.TODAY && !covered) !m.light.darkSky else !night, !night)
         // a session that ended while the app was away, or on another tab

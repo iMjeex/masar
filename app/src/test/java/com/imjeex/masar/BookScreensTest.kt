@@ -149,7 +149,7 @@ class BookScreensTest {
         open(); val f = MadeEpub.file(app.cacheDir, "كتاب_تجربة.epub"); val b = runBlocking { (app.importer.add(android.net.Uri.fromFile(f)) as Added.New).book }; app.takeTexts(); until("its words") { it.library.book(b.id)?.hasText == true }; assertEquals("طريق الجبل", b.title); assertEquals("سالم المثال", b.author)
         scene.onActivity { it.onNewIntentForTest(send(f)) }; see("page_label"); tap("reader_more"); tap("jump_row"); type("jump_field", "3"); tapDown("jump_go"); Thread.sleep(700)
         rule.onNodeWithTag("pdf_page_2").performTouchInput { longClick(Offset(width * .5f, height * .4f)) }; see("held_bar"); tap("held_mark"); until("marked") { a -> a.library.highlights.any { it.bookId == b.id } }; shot("e08_marked")
-        tap("search_btn"); type("find_field", "Riyadh"); rule.waitUntil(5000) { rule.onAllNodesWithText("النتائج: 1").fetchSemanticsNodes().isNotEmpty() }; close("search_sheet")
+        tap("search_btn"); see("find_field"); rule.onNodeWithTag("find_field").performTextInput("Riyadh"); rule.waitUntil(5000) { rule.onAllNodesWithText("النتائج: 1").fetchSemanticsNodes().isNotEmpty() }; close("search_sheet")
         app.shelve { prefs { it.copy(size = 1.25f) } }; see("laid_page_2"); Thread.sleep(700); shot("e09_larger"); app.shelve { prefs { it.copy(size = 1f, letter = "Scheherazade", pageColor = Mode.NIGHT.page, textColor = Mode.NIGHT.ink) } }; Thread.sleep(900); shot("e10_font_night")
     }
 
