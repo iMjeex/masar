@@ -237,7 +237,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
             ToolIcon(Icons.EllipsisVertical, "المزيد", false, "reader_more") { open = Open.MORE }
         }
         ReaderBottom(quiet, cur, pdf.count, cur, pdf.count, !ltr, { slide = it }, { slide?.let { i -> leap(i); slide = null } }, above = {
-            if (book.guest) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Text("تتصفحه الحين، وما هو من كتبك", Modifier.weight(1f), style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("أضفه للرف", Modifier.testTag("keep_guest"), Icons.Plus) { put() } }
+            if (book.guest) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Text("تتصفحه بس، وما انضاف لكتبك", Modifier.weight(1f), style = t.bodyMedium, color = c.onSurfaceVariant); MainButton("أضفه للرف", Modifier.testTag("keep_guest"), Icons.Plus) { put() } }
             if (book.text == Book.NOT_LOOKED || book.text == Book.TAKING) Text("أطلّع نص الكتاب. أول ما يجهز يطلع لك التظليل والاستماع والبحث وتكبير الخط.", Modifier.padding(bottom = 8.dp).testTag("text_coming"), style = t.bodySmall, color = c.onSurfaceVariant)
             if (book.text == Book.PICTURES) Text("هالكتاب مصوّر. التظليل والاستماع والبحث وتكبير الخط للكتب النصية بس.", Modifier.padding(bottom = 8.dp).testTag("only_pictures"), style = t.bodySmall, color = c.onSurfaceVariant)
             away?.let { v -> BackToVoice(v.page.takeIf { it != pager.currentPage }, Modifier.padding(bottom = 8.dp)) { toVoice() } }

@@ -33,7 +33,8 @@ private val said = HashMap<String, String>()
 fun Rolling(text: String, key: String, modifier: Modifier = Modifier, style: TextStyle, color: Color = Color.Unspecified) {
     var now by remember(key) { mutableStateOf(said[key]?.takeIf { Live.moving && alike(it, text) } ?: text) }
     // the page comes to rest first
-    LaunchedEffect(text) { if (now != text) { if (alike(now, text)) delay(if (said[key] == now) 260 else 0); now = text }; said[key] = text }
+    val fresh = remember(key) { booleanArrayOf(true) }
+    LaunchedEffect(text) { if (now != text) { if (fresh[0]) delay(260); now = text }; fresh[0] = false; said[key] = text }
     val m = NUMBER.find(now); val whole = Modifier.clearAndSetSemantics { this.text = AnnotatedString(text) }
     if (m == null) return Text(now, modifier.then(whole), style = style, color = color, maxLines = 1)
     val before = now.substring(0, m.range.first); val after = now.substring(m.range.last + 1); val value = m.value.replace(",", "").toDoubleOrNull() ?: 0.0
