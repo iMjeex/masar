@@ -1,0 +1,1 @@
+line Rect(88, 1322 - 992, 1507) keyboard Rect(0, 1507 - 1080, 2340) screen 2340

@@ -1,0 +1,29 @@
+--------- beginning of main
+01-02 16:47:24.382  3555  4080 I TestRunner: run started: 6 tests
+01-02 16:47:24.383  3555  4080 I TestRunner: started: a_firstDay(com.imjeex.masar.PhoneTest)
+01-02 16:48:26.554  3555  4080 I TestRunner: finished: a_firstDay(com.imjeex.masar.PhoneTest)
+01-02 16:48:28.162  3555  4080 I TestRunner: started: aa_theKeyboardDoesNotHideTheLine(com.imjeex.masar.PhoneTest)
+01-02 16:48:51.543  3555  4080 I TestRunner: finished: aa_theKeyboardDoesNotHideTheLine(com.imjeex.masar.PhoneTest)
+01-02 16:48:53.348  3555  4080 I TestRunner: started: b_sessionEndsWhileAway(com.imjeex.masar.PhoneTest)
+01-02 16:50:16.854  3555  4080 I TestRunner: finished: b_sessionEndsWhileAway(com.imjeex.masar.PhoneTest)
+01-02 16:50:18.073  3555  4080 I TestRunner: started: c_money(com.imjeex.masar.PhoneTest)
+01-02 16:50:53.516  3555  4080 I TestRunner: finished: c_money(com.imjeex.masar.PhoneTest)
+01-02 16:50:54.538  3555  4080 I TestRunner: started: d_week(com.imjeex.masar.PhoneTest)
+01-02 16:52:30.304  3555  4080 I TestRunner: finished: d_week(com.imjeex.masar.PhoneTest)
+01-02 16:52:32.404  3555  4080 I TestRunner: started: e_aMinuteBefore(com.imjeex.masar.PhoneTest)
+01-02 16:54:08.683  3555  4080 I TestRunner: finished: e_aMinuteBefore(com.imjeex.masar.PhoneTest)
+01-02 16:54:08.739  3555  4080 I TestRunner: run finished: 6 tests, 0 failed, 0 ignored
+01-02 16:54:10.171  6517  6538 I TestRunner: run started: 6 tests
+01-02 16:54:10.171  6517  6538 I TestRunner: started: a_aBookFromAFile(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:55:23.251  6517  6538 I TestRunner: finished: a_aBookFromAFile(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:55:23.254  6517  6538 I TestRunner: started: b_aBookOfPictures(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:55:57.161  6517  6538 I TestRunner: finished: b_aBookOfPictures(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:55:57.190  6517  6538 I TestRunner: started: c_theVoice(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:59:10.694  6517  6538 I TestRunner: finished: c_theVoice(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:59:10.704  6517  6538 I TestRunner: started: d_onThePageItself(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:59:46.130  6517  6538 I TestRunner: finished: d_onThePageItself(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:59:46.138  6517  6538 I TestRunner: started: e_theWholeScreen(com.imjeex.masar.ReadingPhoneTest)
+01-02 17:00:14.337  6517  6538 I TestRunner: finished: e_theWholeScreen(com.imjeex.masar.ReadingPhoneTest)
+01-02 17:00:14.357  6517  6538 I TestRunner: started: f_anEpubOfAnotherApp(com.imjeex.masar.ReadingPhoneTest)
+01-02 17:00:26.206  6517  6538 I TestRunner: finished: f_anEpubOfAnotherApp(com.imjeex.masar.ReadingPhoneTest)
+01-02 17:00:26.287  6517  6538 I TestRunner: run finished: 6 tests, 0 failed, 0 ignored
