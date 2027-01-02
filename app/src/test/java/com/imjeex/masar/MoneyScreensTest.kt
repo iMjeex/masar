@@ -187,12 +187,12 @@ class MoneyScreensTest {
     /** All of it, with its day and hour; he looks for when he paid something last, and sets a day right. */
     @Test fun allHisSpending() {
         lived(); open("2027-01-05T17:00:00"); rule.onNodeWithTag("go_log").performScrollTo(); shot("h2_last"); tap("go_log"); see("log"); shot("h3_log"); find("log", "log_70"); shot("h4_log_before"); rule.onNodeWithTag("log").performScrollToIndex(0)
-        type("log_find", "بنزين"); see("log_last"); shot("h5_found"); assertTrue("only those", rule.onAllNodesWithTag("log_302", true).fetchSemanticsNodes().isEmpty()); tap("log_300"); see("mend_sheet"); shot("h6_mend"); tapDown("mend_day"); see("day_ok"); shot("h7_day"); tap("day_ok"); tapDown("mend_time"); see("time_ok"); tap("clock_24"); tap("time_ok"); back("mend_sheet"); type("log_find", "لا شي مثله"); see("log_none"); shot("h8_none"); type("log_find", "إيجار"); tap("log_72"); see("paid_sheet"); shot("h9_paid"); tap("paid_save"); gone("paid_sheet")
+        type("log_find", "بنزين"); see("log_last"); shot("h5_found"); assertTrue("only those", rule.onAllNodesWithTag("log_302", true).fetchSemanticsNodes().isEmpty()); tap("log_300"); see("mend_sheet"); shot("h6_mend"); tapDown("mend_day"); see("day_ok"); shot("h7_day"); tap("day_ok"); tapDown("mend_time"); see("time_ok"); tap("clock_24"); tap("time_ok"); scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; tap("draft_drop"); gone("mend_sheet"); type("log_find", "لا شي مثله"); see("log_none"); shot("h8_none"); type("log_find", "إيجار"); tap("log_72"); see("paid_sheet"); shot("h9_paid"); tap("paid_save"); gone("paid_sheet")
     }
     /** A spend moved before the salary is the old salary's, and he is told. */
     @Test fun aForgottenSpend() {
         lived(); open("2027-01-05T17:00:00"); val s = app.all.value.money.spends.first { it.id == 302L }; val b = app.all.value.money; val new = b.moved(s, ms("2026-12-20T12:00:00")); app.spend(listOf(new)); until("with the month before") { m -> m.spends.first { it.id == 302L }.month == 1L }
-        tap("go_log"); type("log_find", "مقاضي"); tap("log_302"); see("mend_sheet"); rule.onAllNodesWithTag("mend_month").assertCountEquals(0); shot("h10_moved")
+        tapDown("go_log"); type("log_find", "مقاضي"); tap("log_302"); see("mend_sheet"); rule.onAllNodesWithTag("mend_month").assertCountEquals(0); shot("h10_moved")
     }
     @Test fun anAmountIsNotLost() {
         lived(); open("2027-01-05T17:00:00"); tapDown("go_spends"); tap("open_السيارة"); tap("item_بنزين"); see("put_amount"); type("put_amount", "250")
@@ -212,7 +212,7 @@ class MoneyScreensTest {
     }
     /** Nothing is left, and he spends: the two texts must say the same. */
     @Test fun whenItRunsOut() { lived(); runBlocking { app.dao.putSpends(listOf(Spend(500, 2, 2, 0, 4_000_00, ms("2027-01-04T18:00:00"), "ثلاجة"), Spend(501, 2, 1, 0, 50_00, ms("2027-01-05T16:00:00")))); app.prefs { it } }; open("2027-01-05T17:00:00"); until("gone") { it.free(it.month!!) < 0 }; text("free", "0"); shot("d0_out"); down("money", .5f); shot("d1_out") }
-    @Test fun atNight() { lived(); open("2027-01-05T23:00:00"); shot("c0_night"); down("money", .8f); shot("c1_night"); down("money", .7f); shot("c2_night"); rule.onNodeWithTag("money").performTouchInput { swipeDown(startY = height * .1f, endY = height * .95f) }; tapDown("go_spends"); shot("c3_night") }
+    @Test fun atNight() { lived(); open("2027-01-05T23:00:00"); shot("c0_night"); tapDown("go_log"); shot("h11_log_night"); tap("log_302"); shot("h12_mend_night"); back("mend_sheet"); tap("money_back"); see("money"); down("money", .8f); shot("c1_night"); down("money", .7f); shot("c2_night"); rule.onNodeWithTag("money").performTouchInput { swipeDown(startY = height * .1f, endY = height * .95f) }; tapDown("go_spends"); shot("c3_night") }
     @Test @Config(fontScale = 1.5f) fun bigLetters() { lived(); open("2027-01-05T17:00:00"); shot("c4_big"); down("money", .6f); shot("c5_big"); down("money", .6f); shot("c6_big") }
     @Test @Config(qualifiers = "ar-w320dp-h568dp-xhdpi") fun smallPhone() { lived(); open("2027-01-05T17:00:00"); shot("c7_small"); down("money", .7f); shot("c8_small") }
 
