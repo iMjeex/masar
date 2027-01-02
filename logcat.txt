@@ -1,0 +1,15 @@
+--------- beginning of main
+01-02 16:05:48.679  3574  4008 I TestRunner: run started: 6 tests
+01-02 16:05:48.680  3574  4008 I TestRunner: started: a_aBookFromAFile(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:07:20.070  3574  4008 I TestRunner: finished: a_aBookFromAFile(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:07:20.071  3574  4008 I TestRunner: started: b_aBookOfPictures(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:07:55.161  3574  4008 I TestRunner: finished: b_aBookOfPictures(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:07:55.168  3574  4008 I TestRunner: started: c_theVoice(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:11:08.398  3574  4008 I TestRunner: finished: c_theVoice(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:11:08.447  3574  4008 I TestRunner: started: d_onThePageItself(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:11:42.963  3574  4008 I TestRunner: finished: d_onThePageItself(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:11:42.973  3574  4008 I TestRunner: started: e_theWholeScreen(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:12:10.461  3574  4008 I TestRunner: finished: e_theWholeScreen(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:12:10.462  3574  4008 I TestRunner: started: f_anEpubOfAnotherApp(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:12:22.483  3574  4008 I TestRunner: finished: f_anEpubOfAnotherApp(com.imjeex.masar.ReadingPhoneTest)
+01-02 16:12:22.494  3574  4008 I TestRunner: run finished: 6 tests, 0 failed, 0 ignored
