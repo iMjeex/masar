@@ -1,0 +1,327 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.6.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:processDebugNavigationResources
+> Task :app:javaPreCompileDebug
+> Task :app:parseDebugLocalResources
+> Task :app:mapDebugSourceSetPaths
+> Task :app:checkDebugAarMetadata
+> Task :app:compileDebugNavigationResources
+> Task :app:generateDebugRFile
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:processDebugManifestForPackage
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:mergeDebugUnitTestManifest
+> Task :app:processDebugUnitTestManifest
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:compressDebugJavaRes
+> Task :app:kspDebugUnitTestKotlin
+
+> Task :app:compileDebugUnitTestKotlin
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:copyRoomSchemas NO-SOURCE
+> Task :app:compressDebugUnitTestJavaRes
+> Task :app:extractDebugUnitTestJavaRes
+> Task :app:generateDebugUnitTestConfig
+
+> Task :app:testDebugUnitTest
+
+BookScreensTest > bigLetters STARTED
+
+BookScreensTest > bigLetters STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > bigLetters PASSED
+
+BookScreensTest > nothingYet STARTED
+
+BookScreensTest > nothingYet STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > nothingYet PASSED
+
+BookScreensTest > booksInOrderByTheFinger STARTED
+
+BookScreensTest > booksInOrderByTheFinger STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > booksInOrderByTheFinger PASSED
+
+BookScreensTest > theBookIsTurnedAndOpened STARTED
+
+BookScreensTest > theBookIsTurnedAndOpened STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > theBookIsTurnedAndOpened PASSED
+
+BookScreensTest > aBookTakenForPicturesIsLookedAtAgain STARTED
+
+BookScreensTest > aBookTakenForPicturesIsLookedAtAgain STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > aBookTakenForPicturesIsLookedAtAgain PASSED
+
+BookScreensTest > aPageWithoutWords STARTED
+
+BookScreensTest > aPageWithoutWords STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > aPageWithoutWords PASSED
+
+BookScreensTest > shelvesOfHisOwn STARTED
+
+BookScreensTest > shelvesOfHisOwn STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > shelvesOfHisOwn PASSED
+
+BookScreensTest > theUpdateDoesNotCloseHisBooks STARTED
+
+BookScreensTest > theUpdateDoesNotCloseHisBooks STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > theUpdateDoesNotCloseHisBooks PASSED
+
+BookScreensTest > theVoiceGoesFromSentenceToSentence STARTED
+
+BookScreensTest > theVoiceGoesFromSentenceToSentence STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > theVoiceGoesFromSentenceToSentence PASSED
+
+BookScreensTest > backIsTheWayHeCame STARTED
+
+BookScreensTest > backIsTheWayHeCame STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > backIsTheWayHeCame PASSED
+
+BookScreensTest > oneNameForEachTool STARTED
+
+BookScreensTest > oneNameForEachTool STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > oneNameForEachTool PASSED
+
+BookScreensTest > atNight STARTED
+
+BookScreensTest > atNight STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > atNight STANDARD_ERROR
+    System.logW: A resource failed to call close. 
+
+BookScreensTest > atNight PASSED
+
+BookScreensTest > theLastPageEndsTheBook STARTED
+
+BookScreensTest > theLastPageEndsTheBook STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > theLastPageEndsTheBook PASSED
+
+BookScreensTest > marksOpenAtTheirWords STARTED
+
+BookScreensTest > marksOpenAtTheirWords STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > marksOpenAtTheirWords PASSED
+
+BookScreensTest > pagesTurnAndThePlaceIsKept STARTED
+
+BookScreensTest > pagesTurnAndThePlaceIsKept STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > pagesTurnAndThePlaceIsKept PASSED
+
+BookScreensTest > aBookLookedInto STARTED
+
+BookScreensTest > aBookLookedInto STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > aBookLookedInto PASSED
+
+BookScreensTest > aButtonPutAwayIsInTheMenu STARTED
+
+BookScreensTest > aButtonPutAwayIsInTheMenu STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > aButtonPutAwayIsInTheMenu PASSED
+
+BookScreensTest > otherBooks STARTED
+
+BookScreensTest > otherBooks STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > otherBooks PASSED
+
+BookScreensTest > wordsAreHeldOnTheOwnPage STARTED
+
+BookScreensTest > wordsAreHeldOnTheOwnPage STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > wordsAreHeldOnTheOwnPage PASSED
+
+BookScreensTest > byDay STARTED
+
+BookScreensTest > byDay STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > byDay PASSED
+
+BookScreensTest > aBookLookedIntoAndKept STARTED
+
+BookScreensTest > aBookLookedIntoAndKept STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > aBookLookedIntoAndKept PASSED
+
+BookScreensTest > aBookWithoutItsFile STARTED
+
+BookScreensTest > aBookWithoutItsFile STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > aBookWithoutItsFile PASSED
+
+BookScreensTest > thePageIsHisWhileTheVoiceReads STARTED
+
+BookScreensTest > thePageIsHisWhileTheVoiceReads STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > thePageIsHisWhileTheVoiceReads PASSED
+
+BookScreensTest > finishedMeansFinished STARTED
+
+BookScreensTest > finishedMeansFinished STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > finishedMeansFinished PASSED
+
+BookScreensTest > theNailAndTheLastPageAreTwoPlaces STARTED
+
+BookScreensTest > theNailAndTheLastPageAreTwoPlaces STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > theNailAndTheLastPageAreTwoPlaces PASSED
+
+BookScreensTest > readingAnEpub STARTED
+
+BookScreensTest > readingAnEpub STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > readingAnEpub PASSED
+
+BookScreensTest > smallPhone STARTED
+
+BookScreensTest > smallPhone STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > smallPhone PASSED
+
+BookScreensTest > aFontChangeKeepsTheWords STARTED
+
+BookScreensTest > aFontChangeKeepsTheWords STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > aFontChangeKeepsTheWords PASSED
+
+BookScreensTest > theSleepTimer STARTED
+
+BookScreensTest > theSleepTimer STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > theSleepTimer PASSED
+
+BookScreensTest > theLookByButtons STARTED
+
+BookScreensTest > theLookByButtons STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > theLookByButtons PASSED
+
+BookScreensTest > aBookOfPicturesSaysWhatItCannotDo STARTED
+
+BookScreensTest > aBookOfPicturesSaysWhatItCannotDo STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > aBookOfPicturesSaysWhatItCannotDo PASSED
+
+BookScreensTest > anEpubWithoutACover STARTED
+
+BookScreensTest > anEpubWithoutACover STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > anEpubWithoutACover PASSED
+
+BookScreensTest > deletedFromInsideTheReader STARTED
+
+BookScreensTest > deletedFromInsideTheReader STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > deletedFromInsideTheReader PASSED
+
+BookScreensTest > theVoiceBeginsWhereHeReads STARTED
+
+BookScreensTest > theVoiceBeginsWhereHeReads STANDARD_OUT
+    MARK launch
+    MARK launched
+
+BookScreensTest > theVoiceBeginsWhereHeReads PASSED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798905734704.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/masar/masar/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 5m 26s
+32 actionable tasks: 32 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.6.0/userguide/configuration_cache_enabling.html
