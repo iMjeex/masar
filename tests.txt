@@ -1,0 +1,248 @@
+ok   LifeScreensTest theNameOfADayAddsToIt 7.156
+ok   LifeScreensTest aCourse 5.21
+ok   LifeScreensTest aSayingOnASmallPhone 0.927
+ok   LifeScreensTest bigLetters 4.407
+ok   LifeScreensTest backWhereHeWas 1.378
+ok   LifeScreensTest nothingYet 4.115
+ok   LifeScreensTest signsInTheMiddleOnASmallPhone 1.39
+ok   LifeScreensTest breathesAsWimHof 2.773
+ok   LifeScreensTest theSignOfASubject 1.091
+ok   LifeScreensTest stationsOfAHabit 3.916
+ok   LifeScreensTest theSettingsOfTheVersionBefore 0.617
+ok   LifeScreensTest theUpdateKeepsHisWeek 0.129
+ok   LifeScreensTest sevenDays 0.581
+ok   LifeScreensTest theWeek 4.297
+ok   LifeScreensTest signsInTheMiddle 1.412
+ok   LifeScreensTest theUpdateKeepsHisAppointments 0.166
+ok   LifeScreensTest aTimeThatHasPassed 0.848
+ok   LifeScreensTest anAnswerToTheNotice 0.749
+ok   LifeScreensTest medals 1.86
+ok   LifeScreensTest toldLate 0.18
+ok   LifeScreensTest beginAnew 2.607
+ok   LifeScreensTest aSayingForEachDay 2.22
+ok   LifeScreensTest atNight 3.431
+ok   LifeScreensTest quietHours 0.557
+ok   LifeScreensTest aSayingInBigLetters 0.883
+ok   LifeScreensTest aReminderSaysItsName 0.326
+ok   LifeScreensTest signsInTheMiddleOnHisPhone 1.66
+ok   LifeScreensTest afterMidnight 0.419
+ok   LifeScreensTest lateByTwoSeconds 0.207
+ok   LifeScreensTest ticksStay 0.121
+ok   LifeScreensTest todayWithEverything 1.117
+ok   LifeScreensTest aims 1.356
+ok   LifeScreensTest care 0.538
+ok   LifeScreensTest diary 2.379
+ok   LifeScreensTest theMonthAtNight 0.468
+ok   LifeScreensTest aFinishedCourseStaysHis 0.138
+ok   LifeScreensTest views 3.622
+ok   LifeScreensTest signsInTheMiddleWithBigLetters 1.274
+ok   LifeScreensTest coursesDoNotMix 0.725
+ok   LifeScreensTest ticksGoAlong 0.115
+ok   LifeScreensTest anEmptyMonth 0.465
+ok   LifeScreensTest everyWayBackIsOneStep 1.658
+ok   LifeScreensTest theRingingPage 0.442
+ok   LifeScreensTest quietHoursChangedWhileTheyRun 0.144
+ok   LifeScreensTest whatHisDaysSay 1.917
+ok   LifeScreensTest stoppedWithWhatFollows 0.203
+ok   LifeScreensTest setAMinuteBefore 0.572
+ok   LifeScreensTest hisTree 2.173
+ok   LifeScreensTest nothingOfHisIsLost 0.048
+ok   LifeScreensTest anAlarmRingsUntilHeAnswers 0.127
+ok   LifeScreensTest theMonth 3.59
+ok   LifeScreensTest smallPhone 2.457
+ok   LifeScreensTest daysOnASmallPhone 0.822
+ok   LifeScreensTest manyCourses 2.532
+ok   LifeScreensTest theUpdateKeepsHisBooks 0.058
+ok   LifeScreensTest straightLines 0.303
+ok   LifeScreensTest theUpdateKeepsHisMoney 0.059
+ok   LifeScreensTest aReminderThatIsOver 0.592
+ok   LifeScreensTest aSessionBelongsToItsBeginning 0.193
+ok   LifeScreensTest theUpdateFromTheVersionHeHas 0.052
+ok   LifeScreensTest updatedInTheMiddleOfHisNight 0.091
+ok   MoneyScreensTest bigLetters 1.204
+ok   MoneyScreensTest spendingInItsPlaces 3.285
+ok   MoneyScreensTest aNameIsFinishedForHim 0.902
+ok   MoneyScreensTest monthsToExcel 0.856
+ok   MoneyScreensTest allHisSpending 2.822
+ok   MoneyScreensTest preparedBeforeTheSalary 1.725
+ok   MoneyScreensTest whenItRunsOut 0.764
+ok   MoneyScreensTest theEyeCoversTheSalary 1.806
+FAIL MoneyScreensTest atNight 9.512
+java.lang.AssertionError: not seen: money_back
+	at com.imjeex.masar.MoneyScreensTest.see(MoneyScreensTest.kt:44)
+	at com.imjeex.masar.MoneyScreensTest.tap(MoneyScreensTest.kt:48)
+	at com.imjeex.masar.MoneyScreensTest.atNight(MoneyScreensTest.kt:215)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$testWithDisposal$1.evaluate(AndroidComposeTestRule.android.kt:430)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invokeSuspend(AndroidComposeTestRule.android.kt:454)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.junit4.AndroidComposeTestRule$apply$1$evaluate$1.invoke(AndroidComposeTestRule.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invokeSuspend(ComposeUiTest.android.kt:774)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1$1$1$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy$suspendImpl(IdlingStrategy.android.kt:49)
+	at androidx.compose.ui.test.IdlingStrategy.withStrategy(IdlingStrategy.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invokeSuspend(ComposeUiTest.android.kt:770)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at androidx.compose.ui.test.AndroidComposeUiTestEnvironment$runTest$1.invoke(ComposeUiTest.android.kt)
+	at kotlinx.coroutines.test.TestBuildersKt__TestBuildersKt$runTest$2$1$1.invokeSuspend(TestBuilders.kt:317)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutin
+ok   MoneyScreensTest aNewSalary 3.155
+ok   MoneyScreensTest anAmountIsNotLost 0.537
+ok   MoneyScreensTest theDayWarmsAndTheNextIsGreen 2.113
+ok   MoneyScreensTest theOldCategoriesBecomeTheNew 0.778
+ok   MoneyScreensTest numbersRoll 0.268
+ok   MoneyScreensTest aLivedMonth 4.446
+ok   MoneyScreensTest aSecondPressDoesNotJumpAMonth 0.497
+ok   MoneyScreensTest anotherIncome 1.239
+ok   MoneyScreensTest whatIsUndoneLeavesNoTrace 1.269
+ok   MoneyScreensTest smallPhone 0.697
+ok   MoneyScreensTest billsGoalsDebts 2.633
+ok   MoneyScreensTest aForgottenSpend 0.497
+ok   MoneyScreensTest theFirstSalary 5.405
+ok   MoneyScreensTest theUpdateKeepsWhatIsThere 0.061
+ok   MoneyScreensTest emptiedByTheVersionBefore 0.4
+ok   MoneyScreensTest startingOverKeepsHisLists 1.747
+ok   SubjectsTest everySignCanBeDrawn 0.024
+ok   SubjectsTest theSameHoweverItIsSpelled 0.009
+ok   SubjectsTest everyNameHasItsSign 0.093
+ok   ToneTest aPhotographIsFoundAndWordsAreNot 0.102
+ok   ToneTest eachLookKeepsItsOwnBrightness 0.002
+ok   ToneTest paperAndInkAreTheChosenOnes 0.001
+ok   ToneTest aColourStaysItself 0.0
+ok   LifeTest aWeekBeginsOnSunday 0.016
+ok   LifeTest whatComesBackEveryWeek 0.011
+ok   LifeTest aNightIsOneDay 0.013
+ok   LifeTest theYearSoFar 0.011
+ok   LifeTest farAwayIsNotForgotten 0.024
+ok   LifeTest severalWeekdays 0.015
+ok   LifeTest fiveViews 0.023
+ok   LifeTest theOneItGoesOnAs 0.014
+ok   LifeTest theBackupHoldsIt 0.015
+ok   LifeTest askedToBeRemindedLater 0.012
+ok   LifeTest aNewSeedBesideTheGrownOne 0.016
+ok   LifeTest everyDayAndEveryMonth 0.013
+ok   LifeTest changedFromAWeekOn 0.034
+ok   LifeTest whatADayHeld 0.013
+ok   LifeTest anyOrder 3.404
+ok   LifeTest aWholeDayIsAllOfIt 0.018
+ok   LifeTest aDayThatBeginsLate 0.011
+ok   LifeTest badgesAreEarned 0.009
+ok   LifeTest names 0.02
+ok   LifeTest wordsAndNumbers 0.016
+ok   LifeTest whatHeHasTicked 0.01
+ok   LifeTest theTreeOnlyGrows 0.012
+ok   LifeTest the31stIsNotLost 0.011
+ok   LifeTest theQuietHours 0.011
+ok   LifeTest aCourseIsFinished 0.014
+ok   LifeTest whatTheQuietHoldsBack 0.011
+ok   LifeTest remindedWhenItBeginsAndBefore 0.012
+ok   LifeTest carriedToAnotherPlace 0.01
+ok   LifeTest theMonthCounted 0.01
+ok   LifeTest aLaterDayBeginsLater 0.009
+ok   LifeTest whatWaitsAfterThisWeek 0.008
+ok   BooksTest choicesAndMinutes 3.858
+ok   BooksTest deletingABookTakesItsMarksButKeepsTheDaysRead 0.131
+ok   BooksTest aChapterOpensAtItsOwnLine 0.097
+ok   BooksTest aBookGoesFromWantToDone 0.247
+ok   BooksTest marksFollowWordsThatWereMended 0.144
+ok   BooksTest theNameAtTheTopOfAPageIsNotItsText 0.063
+ok   BooksTest aLabelThatSlippedIsTakenOff 0.266
+ok   BooksTest theBookTurnsEveryWay 0.108
+ok   BooksTest theWordsOfArabicAreKnown 0.141
+ok   BooksTest wordsMarkedWhileThePageChangesAreStillTheWordsTouched 0.201
+ok   BooksTest lettersHiddenUnderOtherCodesAreRead 0.89
+ok   BooksTest theContentsPageGivesTheChapters 0.183
+ok   BooksTest signsAndForeignWordsStandWhereTheyBelong 0.125
+ok   BooksTest chapterHeadings 0.199
+ok   BooksTest lettersDrawnAsOneAreReadInTheirOrder 0.438
+ok   BooksTest contentsInOtherShapes 0.07
+ok   BooksTest chapterNumbersAreSpelledRight 0.051
+ok   BooksTest whatStandsBesideTheTextIsReadByItself 0.052
+ok   BooksTest marksFindTheirWordsAgain 0.041
+ok   BooksTest otherListsAreNotTheContents 0.209
+ok   BooksTest aHighlightThatLostItsPlaceKeepsItsWords 0.04
+ok   BooksTest gluedWordsArePartedOnlyWhenBothAreWordsOfTheBook 0.043
+ok   BooksTest namesOfFilesAreNoChapterNames 0.061
+ok   BooksTest theVoiceRestsWhereTheTextDoes 0.073
+ok   BooksTest highlightsJoinInsteadOfStacking 0.04
+ok   BooksTest aWordInPiecesIsOne 0.041
+ok   BooksTest chaptersWithoutNamesTellWhatTheyAreAbout 0.051
+ok   BooksTest aNameThatIsNoWordIsLeftAsItStands 0.032
+ok   BooksTest changingAWordMovesEverythingOnThePage 0.042
+ok   BooksTest theVoiceIsGivenWordsOnly 0.04
+ok   BooksTest chaptersThatAreOnlyNumbers 0.063
+ok   BooksTest wordsAreReadFromWhereTheirLettersStand 0.207
+ok   BooksTest theVoiceAndTheMarkerKnowTheirPlaceOnThePage 0.031
+ok   BooksTest afterABackupTheFilesDecide 0.047
+ok   BooksTest booksInHisOwnOrder 0.066
+ok   BooksTest notesAreNotRead 0.032
+ok   BooksTest shelves 0.124
+ok   LogicTest theSunIsWhereItIs 0.013
+ok   LogicTest theGreetingFollowsWaking 0.009
+ok   LogicTest theDayTurnsAtThree 0.009
+ok   LogicTest wordsForNumbers 0.045
+ok   LogicTest missedDaysTakeNothingAway 0.013
+ok   LogicTest backupComesBackTheSame 0.014
+ok   LogicTest bothCalendarsAndBothClocks 0.013
+ok   MoneyTest anInstalmentLeftUnpaidIsOwedTwice 0.017
+ok   MoneyTest theBarWarmsLittleByLittle 0.03
+ok   MoneyTest oneLineIsUnderstood 0.015
+ok   MoneyTest aWordFindsItsPlace 0.009
+ok   MoneyTest allHeEverPaid 0.011
+ok   MoneyTest aBillThatBeginsWithTheNextSalary 0.009
+ok   MoneyTest aSpendOnAnotherDay 0.01
+ok   MoneyTest paydays 0.009
+ok   MoneyTest monthsSinceItBegan 0.011
+ok   MoneyTest whatIsLeftGoesOn 0.009
+ok   MoneyTest namesAreOfferedAsHeWrites 0.011
+ok   MoneyTest whatIsSafeToSpend 0.008
+ok   MoneyTest linesAsPeopleWriteThem 0.012
+ok   MoneyTest whatTheNumbersSay 0.011
+ok   MoneyTest theReadyCategoriesKnowTheirWords 0.009
+ok   MoneyTest theBackupHoldsMoney 0.01
+ok   MoneyTest tryingThenTheRealCount 0.009
+ok   MoneyTest whatHeBuysAgain 0.008
+ok   MoneyTest moneyIsWrittenAndRead 0.009
+ok   MoneyTest theExcelFile 0.017
+ok   MoneyTest goalsAndDebts 0.011
+ok   MoneyTest startingOverKeepsBothOfOneName 0.01
+ok   MoneyTest aNewSalaryBringsItsBills 0.011
+ok   MoneyTest theLimitStaysStillWhileHeSpends 0.01
+ok   MoneyTest overTheLimitTodayAndANewOneTomorrow 0.01
+ok   ScreensTest bigLetters 1.961
+ok   ScreensTest theVillageIsHisDay 3.228
+ok   ScreensTest aDayOfUse 3.406
+ok   ScreensTest firstOpening 3.03
+ok   ScreensTest anOldPhoneWithBigLetters 2.069
+ok   ScreensTest whatTheSecondTestersFound 3.016
+ok   ScreensTest sunset 0.591
+ok   ScreensTest theFirstStepsOnASmallPhone 1.18
+ok   ScreensTest aNewDayStartsWithoutYesterdaysLine 0.665
+ok   ScreensTest dawn 0.552
+ok   ScreensTest dusk 0.553
+ok   ScreensTest mine 3.462
+ok   ScreensTest noon 0.536
+ok   ScreensTest night 1.964
+ok   ScreensTest theLastInstantAndTheOtherDay 0.72
+ok   ScreensTest lightAtNight 0.536
+ok   ScreensTest theVillageByDay 1.028
+ok   ScreensTest aSession 4.372
+ok   ScreensTest afternoon 0.57
+ok   ScreensTest smallPhone 1.43
+ok   ScreensTest morning 0.633
+ok   ScreensTest anEmojiAtTheEdge 0.764
+ok   ScreensTest olderPhone 4.031
+ok   ScreensTest theVillageMoves 0.06
+ok   ScreensTest theVillageOnAnOlderPhone 1.15
+ok   EpubTest whatIsInIt 1.466
+ok   EpubTest whatIsNoBook 0.103
+ok   EpubTest itsPages 0.228
