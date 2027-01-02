@@ -104,6 +104,11 @@ class BookScreensTest {
         tap("tool_btn_sounds"); see("sounds_sheet"); shot("b16_sounds_$n"); close("sounds_sheet"); tap("search_btn"); see("search_sheet"); rule.onNodeWithTag("find_field").performTextInput("النافذة"); rule.waitUntil(5000) { rule.onAllNodesWithText("النتائج: 39").fetchSemanticsNodes().isNotEmpty() }; shot("b17_search_$n"); close("search_sheet")
         tap("reader_more"); see("more_sheet"); shot("b18_more_$n"); tap("to_tools"); see("tools_sheet"); shot("b19_tools_$n"); close("tools_sheet"); tap("marker_btn"); see("marker_done"); shot("b20_marker_$n"); tap("marker_done"); tap("pin_btn"); until("no nail") { it.library.book(1)!!.nail == null }; tap("pin_btn"); see("nail_cancel"); shot("b21_nailing_$n"); tap("nail_cancel")
     }
+    /** What he takes off the page waits in the menu: nothing is ever lost, in a book of either kind. */
+    @Test fun aButtonPutAwayIsInTheMenu() {
+        open(); tap("now_ضوء على الرف"); tapDown("read"); see("page_label"); val three = listOf("chapters" to "tool_btn_chapters", "font" to "font_btn", "search" to "search_btn"); three.forEach { see(it.second) }; tap("reader_more"); tap("to_tools"); see("tools_sheet"); three.forEach { tap("show_${it.first}") }; close("tools_sheet")
+        three.forEach { gone(it.second) }; tap("reader_more"); see("more_sheet"); three.forEach { see("more_${it.first}") }; shot("b19b_menu"); tap("more_font"); see("display_sheet")
+    }
     @Test fun byDay() = walk(false)
     @Test fun atNight() = walk(true)
 

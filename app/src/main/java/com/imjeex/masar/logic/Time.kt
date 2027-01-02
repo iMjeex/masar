@@ -31,6 +31,9 @@ object Days {
     private val names = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
     private val months = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
     fun date(ms: Long): String = Instant.ofEpochMilli(ms).atZone(Clock.zone).let { "${names[it.dayOfWeek.value - 1]} ${it.dayOfMonth} ${months[it.monthValue - 1]}" }
+    /** When something was: "اليوم 6:27 م", "أمس 9:10 م", "الخميس 31 ديسمبر، 9:31 م". By the calendar, as a bank's message says it; the year is said once it may be mistaken. */
+    fun stampOf(ms: Long, now: Long): String { val time = clock(Clock.minuteOfDay(ms)); return when (of(now, 0) - of(ms, 0)) { 0L -> "اليوم $time"; 1L -> "أمس $time"; else -> "${full(of(ms, 0), now)}، $time" } }
+    fun full(day: Long, now: Long): String = dayDate(day) + if (of(now, 0) - day > 330) " ${LocalDate.ofEpochDay(day).year}" else ""
     fun dayDate(day: Long): String = LocalDate.ofEpochDay(day).let { "${names[it.dayOfWeek.value - 1]} ${it.dayOfMonth} ${months[it.monthValue - 1]}" }
     /** The month whose salary runs until [nextPay]: until 27 January it is "ديسمبر", also when it came a little early or late. */
     fun salaryMonth(nextPay: Long): String = months[LocalDate.ofEpochDay(nextPay).minusMonths(1).monthValue - 1]

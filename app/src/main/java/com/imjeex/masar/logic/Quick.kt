@@ -96,6 +96,29 @@ object QuickAdd {
         return out
     }
 
+    /** The name he is in the middle of writing, at the end of [text]: what stands after the last amount, comma or joining "و". Empty when it ends with an amount. */
+    fun writing(text: String): String {
+        val run = text.takeLastWhile { it !in "،,؛+\n|" && !it.isDigit() }; val after = run.length < text.length; var s = run.trimStart()
+        while (true) { val w = s.substringBefore(' '); if (w.length < s.length && bare(w) in noise) s = s.drop(w.length).trimStart() else break }
+        // "15 وبن": the و joins; "ورد" alone is a word
+        return if (after && s.length > 1 && s[0] == 'و' && s.trim() != "و") s.drop(1).trimStart() else s
+    }
+    /** Names that go on from what he wrote, the most likely first; when none does, those a slip of one letter away. */
+    fun suggest(text: String, names: List<String>, most: Int = 5): List<String> {
+        val w = writing(text); val k = bare(w); if (k.isEmpty()) return emptyList(); val n = same(w)
+        fun starts(s: String) = bare(s).let { it.startsWith(k) || it.startsWith(n) } || same(s).startsWith(n)
+        val rest = names.filter { same(it) != n }; val first = rest.filter(::starts); val inside = rest.filter { s -> !starts(s) && bare(s).split(' ').any { it.startsWith(k) || it.removePrefix("ال").startsWith(k) } }
+        return (first + inside).ifEmpty { if (names.any { same(it) == n }) emptyList() else rest.filter { near(n, same(it)) } }.take(most)
+    }
+    /** [text] with the name he chose in place of what he was writing. */
+    fun complete(text: String, name: String): String = text.removeSuffix(writing(text)) + name + " "
+    /** One letter more, less, other or changed about, in a word long enough to know it by. */
+    fun near(a: String, b: String): Boolean {
+        if (a == b || minOf(a.length, b.length) < 4 || kotlin.math.abs(a.length - b.length) > 1) return false
+        val i = a.zip(b).indexOfFirst { (x, y) -> x != y }.let { if (it < 0) minOf(a.length, b.length) else it }; val x = a.drop(i); val y = b.drop(i)
+        return x.drop(1) == y.drop(1) || x.drop(1) == y || x == y.drop(1) || x.length > 1 && y.length > 1 && x[0] == y[1] && x[1] == y[0] && x.drop(2) == y.drop(2)
+    }
+
     /** Where it belongs: as he put it the last time, else by the names of his own categories, else by what the word means. Null when nothing says it: then he is asked, once. */
     fun place(name: String, m: Money): Pair<Long, Long>? {
         val n = same(name); if (n.isEmpty()) return null; val cats = m.categories; val open = cats.map { it.id }.toSet(); val items = m.everyItem.filter { !it.hidden && it.category in open }

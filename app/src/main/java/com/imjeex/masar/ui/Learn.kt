@@ -148,7 +148,7 @@ private fun Start(x: Course, all: All, app: App, length: MutableIntState, wish: 
     }
     if (full) {
         Text("كملت المدة اللي حددتها (${days(x.length)}). إذا خلصت الكورس علّمه.", Modifier.padding(top = 10.dp).testTag("course_full"), style = t.titleSmall)
-        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) { MainButton("أنهِ الكورس", Modifier.weight(1f).testTag("course_yes")) { app.finishCourse(x) }; QuietButton("مدّد المدة", Modifier.weight(1f).testTag("course_more")) { more = !more } }
+        Two(Modifier.padding(top = 8.dp), { MainButton("أنهِ الكورس", it.testTag("course_yes")) { app.finishCourse(x) } }, { QuietButton("مدّد المدة", it.testTag("course_more")) { more = !more } })
         if (more) FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { listOf(7 to "أسبوع", 15 to "15 يوم", 30 to "30 يوم").forEach { (n, text) -> Chip("زد $text", false, Modifier.testTag("more_$n")) { app.saveCourse(x, x.name, x.icon, maxOf(x.length, been) + n) } } }
     }
     Stepper("مدة الجلسة", minutes, length(minutes), 5..180, 5, "minutes") { length.intValue = it }

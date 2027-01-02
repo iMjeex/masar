@@ -212,7 +212,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
                             else if (picking) { map?.near(x, y)?.let { o -> picking = false; read(i, sentenceStart(text, o)) } }
                             else if (h != null) editing = h else if (!marker) controls = !controls },
                         // a long press takes the word under it; the finger goes on to take more. A page of pictures has none: the nail goes there, and out when it was there
-                        hold = { x, y -> if (nailing || picking) return@Touches; val w = map?.word(x, y); if (w != null) held = i to w else if (map == null && !book.hasText) { val n = latest.nail; if (n != null && !n.inText && n.page == i && abs(n.fraction - y) < 0.05f) pullNail() else setNail(i, null, x, y) } },
+                        hold = { x, y -> if (nailing || picking) return@Touches; val w = map?.word(x, y); if (w != null) { held = i to w; if (open == Open.LOOK) open = null } else if (map == null && !book.hasText) { val n = latest.nail; if (n != null && !n.inText && n.page == i && abs(n.fraction - y) < 0.05f) pullNail() else setNail(i, null, x, y) } },
                         drag = { x1, y1, x2, y2 -> if (held?.first == i) map?.stroke(x1, y1, x2, y2)?.let { held = i to it } },
                         mark = { r -> app.shelve { highlight(s.id, i, r.first, r.last + 1, words = text.substring(r.first.coerceIn(0, text.length), (r.last + 1).coerceIn(0, text.length))) } })
                     val sheet = laid
@@ -249,7 +249,7 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
             if (book.hasText && "listen" !in hidden) Tool(Icons.Headphones, toolName("listen"), "tool_btn_listen", speaking?.playing == true) { listen() }
             if ("sounds" !in hidden) Tool(Icons.AudioLines, toolName("sounds"), "tool_btn_sounds", sound != null) { open = Open.SOUNDS }
             if (book.hasText && "search" !in hidden) Tool(Icons.Search, toolName("search"), "search_btn") { open = Open.SEARCH }
-            if (!book.hasText && "jump" !in hidden) Tool(Icons.Hash, toolName("jump"), "jump_btn") { open = Open.JUMP }
+            if (!book.hasText) Tool(Icons.Hash, toolName("jump"), "jump_btn") { open = Open.JUMP }
         }
         // the tools are away: the way back stays within reach as long as he hears the voice
         away?.takeIf { it.playing && !quiet && !busy && open == null }?.let { v -> BackToVoice(v.page.takeIf { it != pager.currentPage }, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.background)) { toVoice() } }
@@ -284,8 +284,16 @@ private fun PdfPagesView(s: Screen.Pdf, pdf: BookPages, all: Shelves, nav: Nav, 
                 ActionRow(Icons.Pin, "روح للمسمار", Modifier.testTag("goto_pin"), sub = "صفحة ${n.page + 1}") { close(); leap(n.page, if (n.inText) n.offset else 0) }
                 ActionRow(Icons.PinOff, "شيل المسمار", Modifier.testTag("remove_pin")) { close(); pullNail() }
             }
-            if ("jump" !in hidden) ActionRow(Icons.Hash, toolName("jump"), Modifier.testTag("jump_row")) { open = Open.JUMP }
-            if ("highlights" !in hidden && book.hasText) ActionRow(Icons.Highlighter, toolName("highlights"), Modifier.testTag("to_marks")) { close(); nav.go(Screen.Kept(s.id)) }
+            // what he took off the page
+            if ("pin" in hidden) { if (book.nail?.page != cur) ActionRow(Icons.Pin, "ثبّت المسمار", Modifier.testTag("more_pin")) { close(); nailing = true } }
+            if ("marker" in hidden && book.hasText) ActionRow(Icons.Highlighter, toolName("marker"), Modifier.testTag("more_marker")) { close(); marker = true }
+            if ("chapters" in hidden) ActionRow(Icons.List, toolName("chapters"), Modifier.testTag("more_chapters")) { open = Open.CHAPTERS }
+            if ("font" in hidden) ActionRow(Icons.Palette, toolName("font"), Modifier.testTag("more_font")) { open = Open.LOOK }
+            if ("listen" in hidden && book.hasText) ActionRow(Icons.Headphones, toolName("listen"), Modifier.testTag("more_listen")) { close(); listen() }
+            if ("sounds" in hidden) ActionRow(Icons.AudioLines, toolName("sounds"), Modifier.testTag("more_sounds")) { open = Open.SOUNDS }
+            if ("search" in hidden && book.hasText) ActionRow(Icons.Search, toolName("search"), Modifier.testTag("more_search")) { open = Open.SEARCH }
+            ActionRow(Icons.Hash, toolName("jump"), Modifier.testTag("jump_row")) { open = Open.JUMP }
+            if (book.hasText) ActionRow(Icons.Highlighter, toolName("highlights"), Modifier.testTag("to_marks")) { close(); nav.go(Screen.Kept(s.id)) }
             if (!book.guest) ActionRow(Icons.BookOpen, "صفحة الكتاب", Modifier.testTag("to_book")) { close(); nav.go(Screen.BookPage(s.id)) }
             ActionRow(Icons.Settings, "رتّب أزرار القارئ", Modifier.testTag("to_tools")) { open = Open.TOOLS }
         } }

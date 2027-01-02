@@ -136,7 +136,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
             SettingRow(Icons.Clock, "شكل الساعة", null, if (p.h24) "24 ساعة" else "12 ساعة", Modifier.testTag("set_clock")) { open = "clock" }
             SettingRow(Icons.Flame, "مدة جلسة التعلّم", null, length(p.sessionMinutes), Modifier.testTag("set_learn")) { open = "learn" }
             SettingRow(Icons.Moon, "ساعات الهدوء", "ما يرن فيها إلا اللي تختاره", if (p.quiet) "${Days.clock(p.quietFrom)} إلى ${Days.clock(p.quietTo)}" else "مقفلة", Modifier.testTag("set_quiet")) { open = "quiet" }
-            SettingRow(Icons.Bell, "التنبيه والتطبيق مغلق", null, if (heard == null) "" else if (heard.first && heard.second) "مضبوط" else "يحتاج منك خطوة", Modifier.testTag("set_alerts")) { open = "alerts" }
+            SettingRow(Icons.Bell, "التنبيه والتطبيق مغلق", null, if (heard == null) "" else if (heard.first && heard.second) "مضبوط" else if (!heard.first) "الإشعارات مقفلة" else "البطارية توقفه", Modifier.testTag("set_alerts")) { open = "alerts" }
             SettingRow(Icons.House, "المنظر", null, views[p.scene], Modifier.testTag("set_view")) { go("view") }
             SettingRow(Icons.Palette, "الألوان", null, looks[p.look], Modifier.testTag("set_look")) { open = "look" }
         }
@@ -155,10 +155,7 @@ private fun MeHome(all: All, m: Moment, app: App, scroll: ScrollState, say: Say,
         }
         Card(Modifier.fillMaxWidth()) {
             CardTitle("النسخة الاحتياطية"); Text("بياناتك على جوالك بس. احفظ نسخة في مكان ثاني عشان ما تضيع لو تغيّر الجوال. ملفات الكتب نفسها ما تدخل في النسخة، بس تظليلاتك ومكانك فيها.", style = t.bodyMedium, color = c.onSurfaceVariant)
-            Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
-                QuietButton("احفظ نسخة", Modifier.weight(1f).testTag("backup"), Icons.Upload) { runCatching { save.launch("masar-${Days.stamp(Clock.now())}.json") }.onFailure { say("ما لقيت مدير ملفات في الجوال", null) {} } }
-                QuietButton("استرجع", Modifier.weight(1f).testTag("restore"), Icons.Download) { runCatching { load.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.onFailure { say("ما لقيت مدير ملفات في الجوال", null) {} } }
-            }
+            Two(Modifier.padding(top = 10.dp), { QuietButton("احفظ نسخة", it.testTag("backup"), Icons.Upload) { runCatching { save.launch("masar-${Days.stamp(Clock.now())}.json") }.onFailure { say("ما لقيت مدير ملفات في الجوال", null) {} } } }, { QuietButton("استرجع", it.testTag("restore"), Icons.Download) { runCatching { load.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }.onFailure { say("ما لقيت مدير ملفات في الجوال", null) {} } } })
         }
     }
     val close = { open = "" }

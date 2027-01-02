@@ -220,19 +220,22 @@ fun EventSheet(e: Event?, day0: Long, today: Long, l: Life, app: App, say: Say, 
     val part = if (minute >= 0) partOf(minute) else e?.part ?: 0; val timed = minute >= 0 || e != null && e.minute < 0     // one from before, without an hour, may stay so
     val shape = Event(e?.id ?: 0, title, day, part, minute, again, color, 0, maxOf(every, 0), sound, loud, if (every == Event.WEEK) daysOf(days, day) else dateOf(e, day0, day, every), before = before, alarm = alarm)
     val start = if (minute < 0) 0L else eventMs(if (again) (shape.after(today - 1).let { d -> if (d == today && eventMs(d, minute) <= now) shape.after(today) else d } ?: day) else day, minute)
-    val late = minute >= 0 && !again && start <= now; val (ahead, gone) = shape.leads.filter { it > 0 }.partition { again || start - it * 60_000L > now }; fun names(l: List<Int>) = l.joinToString(" و") + " دقيقة"
+    val late = minute >= 0 && !again && start <= now; val ahead = shape.leads.filter { it > 0 && (again || start - it * 60_000L > now) }; fun names(l: List<Int>) = l.joinToString(" و") + " دقيقة"
     if (again) Text(when (every) { Event.DAY -> if (day > today) "كل يوم، من ${dayName(day, today)}." else "كل يوم."; Event.MONTH -> shape.anchor.let { n -> "كل شهر يوم $n." + if (n > 28) " وفي الشهر الأقصر يجي آخر يوم منه." else "" }; else -> "كل ${(0..6L).map { weekOf(day0) + it }.filter { shape.days and bitOf(it) != 0 }.joinToString(" و") { Days.weekday(it).removePrefix("ال") }}." }, Modifier.testTag("event_when"), style = t.bodySmall, color = c.onSurfaceVariant)
     if (minute >= 0) Text(when {
         late -> "هالوقت راح، وما فيه تذكير له."
         !loud && quiet.has(start) -> "هذا وقت هدوئك، فما يرن. يجيك إشعار باسمه لما يخلص."
-        else -> (if (alarm) "يرن لين توقفه، الساعة ${Days.clock(minute)}" else "أنبّهك الساعة ${Days.clock(minute)}") + (if (ahead.isEmpty()) "." else "، وقبلها بـ${names(ahead)}.") + if (gone.isEmpty()) "" else " والتنبيه اللي قبلها بـ${names(gone)} فات وقته."
+        else -> (if (alarm) "يرن لين توقفه، الساعة ${Days.clock(minute)}" else "أنبّهك الساعة ${Days.clock(minute)}") + (if (ahead.isEmpty()) "." else "، وقبلها بـ${names(ahead)}.")
     }, Modifier.testTag("event_says"), style = t.bodySmall, color = if (late) c.error else c.onSurfaceVariant)
     if (minute >= 0 && l.events.any { it.minute >= 0 }) Unheard()
     if (late && day == today) Chip("خلّه بكرة", false, Modifier.testTag("event_tomorrow")) { picked = today + 1 }
     if (minute >= 0) {
         val ctx = LocalContext.current; val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> if (r.resultCode == Activity.RESULT_OK) { sound = pickedTone(r.data, alarm); draft?.touched = true } }
         Text("تنبيه قبل الموعد (اختياري)", style = t.titleSmall, color = c.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { listOf(Event.HALF to "30 دقيقة", Event.QUARTER to "15 دقيقة").forEach { (k, name) -> Chip(name, before and k != 0, Modifier.testTag("before_$k")) { before = before xor k } } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { listOf(Event.HALF to "30 دقيقة", Event.QUARTER to "15 دقيقة").forEach { (k, name) ->
+            // one whose moment is over cannot be chosen; it comes back when the hour is moved on
+            val over = !again && start - (if (k == Event.HALF) 30 else 15) * 60_000L <= now
+            Chip(if (over) "$name، فات وقته" else name, before and k != 0 && !over, Modifier.testTag("before_$k"), enabled = !over) { before = before xor k } } }
         Text("لما يجي وقته", style = t.titleSmall, color = c.onSurfaceVariant)
         // each kind keeps the tone he picked for it
         Segments(listOf(false to "نغمة قصيرة", true to "منبه"), alarm, "event_alarm", Modifier.fillMaxWidth()) { v -> if (v != alarm) { draft?.touched = true; alarm = v; val was = sound; sound = other; other = was } }
@@ -267,8 +270,8 @@ fun EventSheet(e: Event?, day0: Long, today: Long, l: Life, app: App, say: Say, 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DayDialog(day: Long, close: () -> Unit, onPick: (Long) -> Unit) {
-    val s = rememberDatePickerState(initialSelectedDateMillis = day * 86_400_000L)
+fun DayDialog(day: Long, close: () -> Unit, last: Long = Long.MAX_VALUE, onPick: (Long) -> Unit) {
+    val s = rememberDatePickerState(initialSelectedDateMillis = day * 86_400_000L, selectableDates = remember(last) { object : SelectableDates { override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / 86_400_000L <= last } })
     DatePickerDialog(close, { TextButton({ s.selectedDateMillis?.let { onPick(it / 86_400_000L) }; close() }, Modifier.testTag("day_ok")) { Text("اختر", style = t.labelLarge, color = c.tertiary) } }, dismissButton = { TextButton(close) { Text("إلغاء", style = t.labelLarge, color = c.onSurface) } }, colors = DatePickerDefaults.colors(containerColor = c.surfaceContainer)) {
         DatePicker(s, title = null, headline = null, showModeToggle = false, colors = DatePickerDefaults.colors(containerColor = c.surfaceContainer, selectedDayContainerColor = c.primary, selectedDayContentColor = c.onPrimary, todayContentColor = c.tertiary, todayDateBorderColor = c.tertiary))
     }

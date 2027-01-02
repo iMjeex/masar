@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,7 +48,9 @@ fun Welcome(app: App, light: Light) {
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.background).testTag("welcome")) {
-        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val h = maxWidth * .75f + top + 10.dp; val short = maxHeight < 640.dp || WindowInsets.isImeVisible
+        val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val room = maxHeight / LocalDensity.current.fontScale
+        // on a small phone or with large letters the view is low, and then gives its place to the words
+        val h = if (room >= 700.dp) maxWidth * .75f + top + 10.dp else maxHeight * .26f + top; val short = room < 560.dp || WindowInsets.isImeVisible
         Column(Modifier.fillMaxSize().imePadding()) {
             // with the keyboard open the words matter more than the view
             Box(Modifier.fillMaxWidth().height(if (short) top else h)) { if (!short) VillageScene(light, Modifier.fillMaxSize()) }
