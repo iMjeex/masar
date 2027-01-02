@@ -31,6 +31,8 @@ private val said = HashMap<String, String>()
  */
 @Composable
 fun Rolling(text: String, key: String, modifier: Modifier = Modifier, style: TextStyle, color: Color = Color.Unspecified) {
+    // several words go on to the next line where there is no room; a number is never cut away
+    if (' ' in text.trim()) return RollingLine(text, key, modifier, style, color)
     var now by remember(key) { mutableStateOf(said[key]?.takeIf { Live.moving && alike(it, text) } ?: text) }
     // the page comes to rest first
     val fresh = remember(key) { booleanArrayOf(true) }

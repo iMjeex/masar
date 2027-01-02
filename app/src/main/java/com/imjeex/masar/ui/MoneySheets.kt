@@ -174,14 +174,14 @@ fun CategorySheet(b: Money, x: Category?, app: App, close: () -> Unit, say: Say)
 
 /** Puts a spend on one place, or money that came back from it, and keeps every one of the month open to mending. */
 @Composable
-fun PutSheet(b: Money, mo: Month, at: MoneySheet.Put, app: App, m: Moment, dayStart: Int, close: () -> Unit, say: Say) {
+fun PutSheet(b: Money, mo: Month, at: MoneySheet.Put, app: App, m: Moment, close: () -> Unit, say: Say) {
     val cat = b.everyCategory.firstOrNull { it.id == at.category } ?: return; val name = b.nameOf(at.category, at.item); val here = b.spendsOf(mo).filter { it.category == at.category && (at.item == 0L || it.item == at.item) }.sortedByDescending { it.at }
     var back by rememberSaveable { mutableStateOf(false) }; var sum by rememberSaveable { mutableStateOf("") }; var note by rememberSaveable { mutableStateOf("") }; var editing by remember { mutableStateOf<Spend?>(null) }; var saved by remember { mutableStateOf(false) }
     val a = amount(sum); val all = here.sumOf { it.amount }; val free = b.free(mo); val tooMuch = back && a > all
     val none = mo.salary == 0L || LocalCovered.current; fun left(h: Long) = if (none) "" else "، ويبقى لك ${money(h)}"     // before the salary there is nothing to be left of
     Sheet(close, "put_sheet", if (at.item == 0L) name else "$name (${cat.name})") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chip("صرفت", !back, Modifier.testTag("put_out")) { back = false }; Chip("رجع لي مبلغ", back, Modifier.testTag("put_back")) { back = true } }
-        MoneyField(sum, { sum = it }, if (back) "المبلغ اللي رجع" else "المبلغ", "put_amount", big = true); Field(note, { note = it.cut(40) }, if (back) "اللي رجّعته (اختياري)" else "ملاحظة (اختياري)", "put_note")
+        MoneyField(sum, { sum = it }, if (back) "المبلغ اللي رجع" else "المبلغ", "put_amount", big = true); NoteField(note, { note = it.cut(40) }, if (back) "اللي رجّعته (اختياري)" else "ملاحظة (اختياري)", "put_note", remember(b) { b.copy(spends = b.spends.filter { it.category == at.category }, everyItem = emptyList(), everyCategory = emptyList()).names })
         if (a > 0) Text(when { tooMuch -> "صرفت على $name هالشهر ${money(all.coerceAtLeast(0))} بس. لو اللي رجّعته من شهر فات، عادي سجّله."; back -> "مجموع $name يصير ${money(all - a)}" + left(free + a); else -> "مجموع $name يصير ${money(all + a)}" + left(free - a) }, Modifier.testTag("put_says"), style = t.bodyMedium, color = if (!back && !none && free - a < 0) c.error else c.onSurfaceVariant)
         MainButton(if (back) "سجّل الاسترجاع" else "سجّلها", Modifier.fillMaxWidth().testTag("put_save"), enabled = a > 0) {
             if (!saved) { saved = true; val l = listOf(Spend(Ids.next(), mo.id, at.category, at.item, if (back) -a else a, Clock.now(), note.trim())); app.spend(l); say(if (back) "رجع لك ${money(a)} من $name" else "انسجلت ${money(a)} على $name", "تراجع") { app.dropSpends(l) }; close() }
@@ -189,18 +189,31 @@ fun PutSheet(b: Money, mo: Month, at: MoneySheet.Put, app: App, m: Moment, daySt
         if (here.isNotEmpty()) {
             Text("سجل $name هالشهر", style = t.titleSmall, color = c.onSurfaceVariant)
             here.take(60).forEach { s -> Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.surfaceContainerHigh).padding(start = 14.dp).heightIn(min = 56.dp).testTag("spend_${abs(s.amount) / 100}"), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text((if (s.amount < 0) "\u200E+" else "") + money(abs(s.amount)), style = t.titleSmall, color = if (s.amount < 0) c.tertiary else c.onSurface); Text(listOfNotNull("استرجاع".takeIf { s.amount < 0 }, s.note.ifBlank { null }, b.nameOf(0, s.item).ifBlank { null }?.takeIf { at.item == 0L }, ago(s.at, m.today, dayStart)).joinToString("، "), style = t.bodySmall, color = c.onSurfaceVariant) }
+                Column(Modifier.weight(1f)) { Text((if (s.amount < 0) "\u200E+" else "") + money(abs(s.amount)), style = t.titleSmall, color = if (s.amount < 0) c.tertiary else c.onSurface); Text(listOfNotNull("استرجاع".takeIf { s.amount < 0 }, s.note.ifBlank { null }, b.nameOf(0, s.item).ifBlank { null }?.takeIf { at.item == 0L }, Days.stampOf(s.at, m.now)).joinToString("، "), style = t.bodySmall, color = c.onSurfaceVariant) }
                 IconButton({ editing = s }, Modifier.testTag("mend_${abs(s.amount) / 100}")) { Icon(Icons.Pencil, "عدّل ${money(abs(s.amount))}", Modifier.size(18.dp), tint = c.onSurfaceVariant) }
             } }
         }
     }
-    editing?.let { s -> MendSheet(b, s, app) { editing = null } }
+    editing?.let { s -> MendSheet(b, s, m.now, app) { editing = null } }
 }
 
 @Composable
-fun MendSheet(b: Money, s: Spend, app: App, close: () -> Unit) = Sheet(close, "mend_sheet", "عدّل ${money(abs(s.amount))} ريال") {
+fun MendSheet(b: Money, s: Spend, now: Long, app: App, close: () -> Unit) = Sheet(close, "mend_sheet", "عدّل ${money(abs(s.amount))} ريال") {
     var sum by rememberSaveable { mutableStateOf(plain(abs(s.amount))) }; var note by rememberSaveable { mutableStateOf(s.note) }; var place by remember { mutableStateOf(s.category to s.item) }
-    MoneyField(sum, { sum = it }, "المبلغ", "mend_amount", big = true); Field(note, { note = it.cut(40) }, "ملاحظة (اختياري)", "mend_note"); Text("التصنيف", style = t.titleSmall, color = c.onSurfaceVariant); Places(b, place) { place = it }
-    MainButton("احفظ", Modifier.fillMaxWidth().testTag("mend_save"), enabled = amount(sum) > 0) { app.spend(listOf(s.copy(amount = if (s.amount < 0) -amount(sum) else amount(sum), note = note.trim(), category = place.first, item = place.second))); close() }
+    MoneyField(sum, { sum = it }, "المبلغ", "mend_amount", big = true); NoteField(note, { note = it.cut(40) }, "ملاحظة (اختياري)", "mend_note", b.names)
+    var at by rememberSaveable { mutableLongStateOf(s.at) }; WhenRows(at, now, "mend") { at = it }
+    // another month's salary pays for it then: he is told what that does
+    val new = b.moved(s, at); val to = b.months.firstOrNull { it.id == new.month }; if (new.month != s.month && to != null) { val mo = b.month; val was = mo?.let(b::free) ?: 0; val free = mo?.let { b.copy(spends = b.spends.map { x -> if (x.id == s.id) new else x }).free(it) } ?: 0
+        Note("ينحسب على راتب ${Days.salaryMonth(to.nextPay)}، لأنه قبل راتبك الحالي.".takeIf { mo?.id == s.month } ?: "ينحسب على راتب ${Days.salaryMonth(to.nextPay)}.", Icons.Info, 4, Modifier.testTag("mend_month")); if (free != was) Text("«آمن للصرف» يصير ${secret(free.coerceAtLeast(0))} بدل ${secret(was.coerceAtLeast(0))}.", Modifier.testTag("mend_free"), style = t.bodyMedium, color = c.onSurfaceVariant) }
+    Text("التصنيف", style = t.titleSmall, color = c.onSurfaceVariant); Places(b, place) { place = it }
+    MainButton("احفظ", Modifier.fillMaxWidth().testTag("mend_save"), enabled = amount(sum) > 0 && at <= now) { app.spend(listOf(new.copy(amount = if (s.amount < 0) -amount(sum) else amount(sum), note = note.trim(), category = place.first, item = place.second))); close() }
     Remove("احذفها", "mend_remove", "حذف ${money(abs(s.amount))}", if (s.amount < 0) "ينشال الاسترجاع كأنه ما صار." else "يرجع المبلغ لـ«آمن للصرف» كأنه ما انصرف.") { app.dropSpends(listOf(s)); close() }
+}
+
+/** The day a bill or an instalment was really paid. */
+@Composable
+fun PaidSheet(b: Money, d: Due, now: Long, app: App, close: () -> Unit) = Sheet(close, "paid_sheet", "${Money.bare(d.name)}، ${money(d.amount)} ريال") {
+    var at by rememberSaveable { mutableLongStateOf(d.paidAt ?: now) }; Text("متى دفعتها؟ اسمها ومبلغها يتعدلون من صفحتها في الميزانية.", style = t.bodyMedium, color = c.onSurfaceVariant)
+    WhenRows(at, now, "paid") { at = it }
+    MainButton("احفظ", Modifier.fillMaxWidth().testTag("paid_save"), enabled = at <= now) { if (at != d.paidAt) app.paidAt(d, at); close() }
 }

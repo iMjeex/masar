@@ -178,6 +178,13 @@ class BooksTest {
         assertEquals("ثم مشى وهو يفكر في،", on[1].text); assertTrue(on[1].pause < 100); assertTrue(on[3].text, on[3].text.endsWith("ثم وقف،")); assertTrue(on.last().text.endsWith("بعد."))
     }
 
+    /** The voice passes over the notes at the foot of a page; they are known by their mark, and not by small letters or by a number alone. */
+    @Test fun notesAreNotRead() {
+        val body = "والقدرة على حفز النفس، وهذه المهارات كما سنرى فيما بعد يمكن تعليمها لأطفالنا(*) لنوفر لهم فرصا أفضل، فنحن نمر اليوم بأوقات تبدو فيها بنية المجتمع وقد أخذت في التفكك بصورة متسارعة"; val note = "رقم يمثل ذكاء الفرد كما تحدده قسمة سنة العقل على عمره الزمني (المراجع)."
+        fun cut(t: String) = com.imjeex.masar.audio.Notes.without(t)
+        assertEquals("joined to the line before it", "$body ", cut("$body (*) $note")); assertEquals("$body\n\n", cut("$body\n\n(*) $note")); val n = body.replace("(*)", "(1)"); assertEquals("$n\n\n", cut("$n\n\n(1) $note\n\n(2) $note")); val small = body.replace("(*)", "1"); assertEquals("a small figure", "$small\n\n", cut("$small\n\n1- $note"))
+        val bare = body.replace("(*)", ""); assertEquals("its mark above was lost", "$bare\n\n", cut("$bare\n\n(*) $note")); for (t in listOf(body, bare, "$bare\n\n1- الأول\n\n2- الثاني $note", "$bare\n\n(1) الأول $note\n\n(2) الثاني $note", "$bare عام 1910\n\n1910 كان عاما طويلا $note", "", "(*) $note")) assertEquals("nothing is taken from it", t, cut(t))
+    }
     /** Every line here was given to the app's own voice, and it said the first form wrongly: the star as a word, "ق.م" as a name, "(1)" as "one". */
     @Test fun theVoiceIsGivenWordsOnly() {
         fun say(t: String, page: String = t) = com.imjeex.masar.audio.Spoken.of(t, page)

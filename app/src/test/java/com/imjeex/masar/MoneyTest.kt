@@ -134,8 +134,31 @@ class MoneyTest {
     @Test fun whatTheNumbersSay() {
         val old = Month(50, at("2026-11-27T16:00:00"), 7_500_00, 0, at("2026-12-27T16:00:00"))
         val m = base(Spend(1, 100, 2, 0, 90_00, at("2026-12-29T17:00:00"), "قهوة"), Spend(2, 100, 3, 31, 40_00, at("2026-12-29T18:00:00")), Spend(3, 100, 3, 32, 60_00, at("2026-12-28T18:00:00")), Spend(4, 50, 2, 0, 50_00, at("2026-11-28T18:00:00"), "قهوة"), Spend(5, 50, 2, 0, 500_00, at("2026-12-20T18:00:00"))).let { it.copy(months = listOf(old) + it.months) }
-        val x = m.month!!; assertEquals(listOf("السيارة" to 100_00L, "قهوة وشاهي" to 90_00L), m.drains(x).map { it.name to it.amount }); assertEquals("داخل السيارة: غسيل سيارة \u200E60%، بنزين \u200E40%", m.inside(x, cats[2])); assertNull(m.inside(x, cats[1]))
+        val x = m.month!!; assertEquals(listOf("السيارة" to 100_00L, "قهوة وشاهي" to 90_00L), m.drains(x).map { it.name to it.amount }); assertEquals("a category with parts is said by its parts, each with what it took", listOf("غسيل سيارة" to 60_00L, "بنزين" to 40_00L, "قهوة وشاهي" to 90_00L), m.portions(x).map { it.name to it.amount })
+        assertEquals("what has no part keeps the name of its category", listOf("غسيل سيارة", "بنزين", "السيارة، بدون بند", "قهوة وشاهي"), m.copy(spends = m.spends + Spend(6, 100, 3, 0, 5_00, at("2026-12-29T18:00:00"))).portions(x).map { it.name }); assertEquals("one part only is its category", listOf("السيارة"), base(Spend(1, 100, 3, 31, 40_00, at("2026-12-29T18:00:00"))).let { it.portions(it.month!!) }.map { it.name })
         assertEquals("قهوة وشاهي: 90 بدل 50 في نفس الوقت من الشهر اللي فات", m.grew(x, at("2026-12-29T20:00:00"))); assertNull("too early to say", m.atTheEnd(x, day("2026-12-28"), 900)); assertEquals(m.free(x) - 190_00 / 3 * 28, m.atTheEnd(x, day("2026-12-29"), 900))
+    }
+    /** A letter is enough to be offered the name he means, so that a slip does not make another one of it. */
+    @Test fun namesAreOfferedAsHeWrites() {
+        fun s(id: Long, note: String, cat: Long = 1) = Spend(id, 100, cat, 0, 11_00, at("2026-12-28T17:00:00") + id, note)
+        val m = base(s(1, "بوفيه"), s(2, "بوفيه"), s(3, "بوفيه"), s(4, "بوفبه"), s(5, "بيض", 4), s(6, "ورد", 4)); val n = m.names; fun offered(t: String) = QuickAdd.suggest(t, n)
+        assertEquals("the one he uses most is first, and his slip is not offered", listOf("بوفيه", "بيض"), offered("11 ب").take(2)); assertFalse("بوفبه" in offered("11 بو")); assertEquals(listOf("بوفيه"), offered("بوف")); assertEquals("a slip of one letter", listOf("بوفيه"), offered("11 بوفبه")); assertEquals("written to its end, there is nothing to offer", emptyList<String>(), offered("11 بوفيه"))
+        assertEquals("the و that joins", listOf("بوفيه"), offered("قهوة 15 وبو")); assertEquals("a name that begins with و", listOf("ورد"), offered("ور")); assertEquals("words inside a name", listOf("غسيل سيارة"), offered("20 غس")); assertEquals(emptyList<String>(), offered("قهوة 15")); assertEquals(emptyList<String>(), offered("")); assertTrue("with its ال or without", "السيارة" in offered("سيا") && "السيارة" in offered("السي"))
+        assertEquals("11 بوفيه ", QuickAdd.complete("11 بو", "بوفيه")); assertEquals("قهوة 15 وبوفيه ", QuickAdd.complete("قهوة 15 وبو", "بوفيه")); assertEquals("15 ريال بوفيه ", QuickAdd.complete("15 ريال بو", "بوفيه")); assertEquals("بوفيه ", QuickAdd.complete("ب", "بوفيه")); assertEquals(listOf(Quick("بوفيه", 11_00)), QuickAdd.read(QuickAdd.complete("11 بو", "بوفيه")))
+        assertTrue(QuickAdd.near("بوفيه", "بوفييه") && QuickAdd.near("بوفيه", "بفويه") && QuickAdd.near("بوفيه", "بوفي")); assertFalse("short words are not guessed", QuickAdd.near("شاي", "شال")); assertFalse(QuickAdd.near("بوفيه", "بقاله"))
+    }
+    /** When did he fill the car last? Every month is looked through, and the bills he paid with it. */
+    @Test fun allHeEverPaid() {
+        val old = Month(50, at("2026-11-27T16:00:00"), 7_500_00, day("2026-12-27"), at("2026-12-27T16:00:00"))
+        val m = base(Spend(1, 50, 3, 31, 80_00, at("2026-12-20T17:00:00")), Spend(2, 100, 3, 32, 20_00, at("2026-12-29T17:00:00")), Spend(3, 100, 1, 0, 34_00, at("2026-12-30T17:00:00"), "غداء بنزين")).let { it.copy(months = listOf(old) + it.months, dues = listOf(Due(7, 100, Due.BILL, 0, "اشتراك شات (من شهر 11)", 75_00, true, at("2026-12-28T10:00:00")), Due(8, 100, Due.BILL, 0, "إيجار", 1_000_00, true))) }
+        assertEquals("the newest first, and only what is paid", listOf("غداء بنزين", "غسيل سيارة", "اشتراك شات", "بنزين"), m.log().map { it.name }); assertEquals(listOf(3L, 1L), m.log("بنز").map { it.spend!!.id }); assertEquals("a bill is found too", 7L, m.log("اشتراك").single().due!!.id); assertEquals("by its category", listOf(2L, 1L), m.log("السيارة").map { it.spend!!.id }); assertEquals(1, m.log("سياره غسيل").size); assertEquals(0, m.log("قطار").size)
+    }
+    /** What he forgot to write down is given its own day, and the salary of that day pays for it. */
+    @Test fun aSpendOnAnotherDay() {
+        val old = Month(50, at("2026-11-27T16:00:00"), 7_500_00, day("2026-12-27"), at("2026-12-27T16:00:00")); val s = Spend(1, 100, 1, 0, 40_00, at("2026-12-29T17:00:00")); val m = base(s).let { it.copy(months = listOf(old) + it.months) }
+        assertEquals(s, m.moved(s, s.at)); assertEquals(100, m.moved(s, at("2026-12-28T09:00:00")).month); assertEquals("before the salary came down", 50, m.moved(s, at("2026-12-27T15:00:00")).month); assertEquals(50, m.moved(s, at("2026-12-20T09:00:00")).month); assertEquals("older than all the app knows", 50, m.moved(s, at("2026-10-01T09:00:00")).month)
+        val now = at("2027-01-02T18:27:00"); com.imjeex.masar.logic.Days.h24 = false; fun said(x: String) = com.imjeex.masar.logic.Days.stampOf(at(x), now)
+        assertEquals("اليوم 6:27 م", said("2027-01-02T18:27:00")); assertEquals("أمس 9:10 ص", said("2027-01-01T09:10:00")); assertEquals("الخميس 31 ديسمبر، 9:31 م", said("2026-12-31T21:31:00")); assertEquals("the year, where it may be mistaken", "الجمعة 2 يناير 2026، 1:00 م", said("2026-01-02T13:00:00"))
     }
     @Test fun whatHeBuysAgain() {
         val now = at("2027-01-05T16:00:00"); fun s(i: Long, a: Long, n: String, d: Int, c: Long = 2) = Spend(i, 100, c, 0, a, now - d * 86_400_000L, n)

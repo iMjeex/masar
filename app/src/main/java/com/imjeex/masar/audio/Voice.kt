@@ -105,7 +105,9 @@ object Voice {
         state.value = Speaking(bookId, page, offset, offset, true, state.value?.voice.orEmpty())
         app.app.scope.launch {
             val lib = app.app.library
-            val book = lib.dao.book(bookId); val pages = lib.texts(bookId)
+            val book = lib.dao.book(bookId); val whole = lib.texts(bookId)
+            // the notes at the foot of a page are passed over, unless he put the voice on one himself: then that page is read to its end
+            val pages = whole.mapIndexed { i, x -> if (i == page && offset >= Notes.at(x)) x else Notes.without(x) }
             withContext(Dispatchers.Main) {
                 if (mine != run) return@withContext
                 if (book == null) return@withContext stop()

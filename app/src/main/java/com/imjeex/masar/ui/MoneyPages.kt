@@ -203,6 +203,25 @@ fun MonthsPage(b: Money, back: () -> Unit) {
     }
 }
 
+/** All he ever paid, the newest first and under its day, and a place to ask when something was paid last. */
+@Composable
+fun LogPage(b: Money, now: Long, back: () -> Unit, open: (MoneySheet) -> Unit) {
+    var words by rememberSaveable { mutableStateOf("") }; val l = remember(b, words) { b.log(words) }; val days = remember(l) { l.groupBy { Days.of(it.at, 0) }.entries.toList() }; val asked = words.isNotBlank()
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding().testTag("log"), contentPadding = PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) {
+        item { PageTitle("كل المصاريف", "ومعها الفواتير والأقساط اللي دفعتها", back) }
+        item { Field(words, { words = it.cut(40) }, "ابحث باسم المصروف أو تصنيفه", "log_find") }
+        if (l.isEmpty()) item { Text(if (asked) "ما لقيت شي بهالاسم." else "ما سجّلت شي للحين.", Modifier.testTag("log_none"), style = t.bodyLarge, color = c.onSurfaceVariant) }
+        else if (asked) item { Note("آخر مرة: ${Days.stampOf(l[0].at, now)}" + if (l.size > 1) ". المجموع ${money(l.sumOf { it.amount })} على ${times(l.size)}" else "", Icons.Clock, 1, Modifier.testTag("log_last")) }
+        items(days, { it.key }) { (day, list) -> Card(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) { Text(when (Days.of(now, 0) - day) { 0L -> "اليوم، "; 1L -> "أمس، "; else -> "" } + Days.full(day, now), Modifier.weight(1f), style = t.titleSmall, color = c.secondary); if (list.size > 1) Text(money(list.sumOf { it.amount }), style = t.titleSmall, color = c.onSurfaceVariant) }
+            list.forEach { p ->
+                val cat = p.spend?.let { s -> b.everyCategory.firstOrNull { it.id == s.category } }
+                SpendLine(p.name, listOfNotNull(p.place.takeIf { it != p.name }, Days.clock(com.imjeex.masar.logic.Clock.minuteOfDay(p.at))).joinToString("، "), p.amount, Modifier.testTag("log_${p.spend?.id ?: p.due?.id}"), { if (p.due != null) Round("card", 3) else Round(cat?.icon ?: "package", cat?.color ?: 7) }) { p.spend?.let { open(MoneySheet.Mend(it)) } ?: p.due?.let { open(MoneySheet.PaidOn(it)) } }
+            }
+        } }
+    }
+}
+
 /** The months he wants as Excel files, each one a file of its own. They stay kept in the app whether he takes them out or not. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

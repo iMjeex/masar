@@ -109,9 +109,14 @@ data class Money(
     /** Where it went, most first. */
     fun drains(m: Month): List<Slice> = everyCategory.map { Slice(it.name, total(m, it), it) }.filter { it.amount > 0 }.sortedByDescending { it.amount }
     fun parts(m: Month, c: Category): List<Pair<String, Long>> = spendsOf(m).filter { it.category == c.id }.groupBy { it.item }
-        .map { (i, l) -> (everyItem.firstOrNull { it.id == i }?.name ?: "بدون بند") to l.sumOf { it.amount } }.filter { it.second > 0 }.sortedByDescending { it.second }
-    /** "داخل قهوة وشاهي: قهوة 70%، شاهي 30%", when there is more than one part. */
-    fun inside(m: Month, c: Category): String? { val p = parts(m, c); val all = p.sumOf { it.second }; return if (p.size < 2) null else "داخل ${c.name}: " + p.take(4).joinToString("، ") { "${it.first} ${percent(it.second, all)}" } }
+        .map { (i, l) -> (everyItem.firstOrNull { it.id == i }?.name ?: NO_ITEM) to l.sumOf { it.amount } }.filter { it.second > 0 }.sortedByDescending { it.second }
+    /** [nth]: which part of its category it is. */
+    data class Portion(val name: String, val amount: Long, val category: Category, val nth: Int)
+    /** As [drains], but a category he spent on in more than one of its parts is said part by part. */
+    fun portions(m: Month): List<Portion> = drains(m).flatMap { d ->
+        val p = parts(m, d.category); if (p.size < 2 || p.sumOf { it.second } != d.amount) listOf(Portion(d.name, d.amount, d.category, 0))
+        else p.mapIndexed { i, (n, a) -> Portion(if (n == NO_ITEM) "${d.name}، $NO_ITEM" else n, a, d.category, i) }
+    }
 
     /** What grew most against the same point of the month before. */
     fun grew(m: Month, now: Long): String? {
@@ -130,6 +135,27 @@ data class Money(
     fun reached(p: Plan) = p.start + dues.filter { it.kind == p.kind && it.plan == p.id && it.paid }.sumOf { it.amount }
     fun share(p: Plan) = if (p.target <= 0) 0f else (reached(p).toFloat() / p.target).coerceIn(0f, 1f)
     fun plansOf(kind: Int) = plans.filter { it.kind == kind && !it.hidden }
+
+    /** The month a payment of that moment counts in: the one that ran then. What is older than all of them counts in the first. */
+    fun monthAt(at: Long): Month? = months.lastOrNull { it.startedAt <= at } ?: months.firstOrNull()
+    /** The same spend at another moment, in the month of that moment. */
+    fun moved(s: Spend, at: Long): Spend = if (at == s.at) s else s.copy(at = at, month = monthAt(at)?.id ?: s.month)
+
+    /** One line of all he ever paid: a spend, or a bill, a saving or an instalment on the day it was paid. */
+    data class Paid(val at: Long, val name: String, val place: String, val amount: Long, val spend: Spend? = null, val due: Due? = null)
+    /** The newest first. [words]: only those whose name or place has all these words, or their beginnings. */
+    fun log(words: String = ""): List<Paid> {
+        val all = spends.map { s -> val place = placeOf(s.category, s.item); Paid(s.at, s.note.ifBlank { nameOf(s.category, s.item) }, place, s.amount, spend = s) } +
+            dues.mapNotNull { d -> d.paidAt?.let { Paid(it, bare(d.name), when (d.kind) { Due.BILL -> "الفواتير"; Due.GOAL -> "الادخار"; else -> "قسط دين" }, d.amount, due = d) } }
+        val said = QuickAdd.same(words).split(' ').filter { it.isNotEmpty() }
+        return all.filter { p -> said.isEmpty() || QuickAdd.same("${p.name} ${p.place}".replace(Regex("[،:()]"), " ")).split(' ').let { l -> said.all { w -> l.any { it.startsWith(w) || it.removePrefix("و").startsWith(w) } } } }.sortedByDescending { it.at }
+    }
+    /** Every name a spend of his may have: what he wrote before, the most used first, then his own lists. One that differs in a letter from a name he uses far more is a slip, and is not offered. */
+    val names: List<String> by lazy {
+        val said = spends.filter { it.note.isNotBlank() }.groupBy { QuickAdd.same(it.note) }.map { (k, l) -> Triple(k, l.groupingBy { it.note.trim() }.eachCount().maxBy { it.value }.key, l.size) }.sortedByDescending { it.third }
+        val good = said.filter { (k, _, n) -> said.none { (o, _, m) -> m >= 3 * n && QuickAdd.near(k, o) } }.map { it.second }; val open = categories.map { it.id }.toSet()
+        (good + everyItem.filter { !it.hidden && it.category in open }.map { it.name } + categories.map { it.name }).distinctBy { QuickAdd.same(it) }
+    }
 
     data class Again(val name: String, val amount: Long, val category: Long, val item: Long)
     /** What he buys again and again, for one tap. */
@@ -205,6 +231,7 @@ data class Money(
         private val lateMark = Regex(" \\(من شهر (فات|\\d{1,2})\\)$")
         fun isLate(name: String) = lateMark.containsMatchIn(name)
         fun bare(name: String) = name.replace(lateMark, "")
+        private const val NO_ITEM = "بدون بند"
         private val starters = listOf("مطاعم" to "food", "بقالة" to "basket", "قهوة وشاهي" to "coffee", "السيارة" to "car", "اشتراكات وباقات" to "phone", "مغسلة" to "washer", "البيت ومنظفات" to "home", "ملابس" to "shirt", "كتب ومكتبة" to "book", "حلاق وعناية" to "scissors", "صحة وصيدلية" to "health",
             "إلكترونيات" to "tech", "ترفيه وألعاب" to "game", "هدايا ومناسبات" to "gift", "الأهل" to "family", "رياضة" to "gym", "سفر" to "plane", "مواصلات وتوصيل" to "bus", "دراسة ودورات" to "study", "صدقة وخير" to "heart", "عرضية" to "rare")
         fun starterCategories() = starters.mapIndexed { i, (n, k) -> Category(Ids.next(), n, k, i, i, example = true) }

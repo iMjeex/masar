@@ -178,6 +178,22 @@ class MoneyScreensTest {
         assertEquals(listOf("راتب نوفمبر 2026", "راتب ديسمبر 2026"), m.months.map(::monthName))
     }
     /** An amount alone is something he wrote: leaving asks about it. */
+    /** A letter, a press, and it is kept under the name he uses. */
+    @Test fun aNameIsFinishedForHim() {
+        lived(); runBlocking { app.dao.putSpends((0..2).map { Spend(600L + it, 2, 1, 0, 12_00, ms("2027-01-02T10:00:00") + it, "بوفيه") }) }; open("2027-01-05T17:00:00"); until("there") { m -> m.spends.count { it.note == "بوفيه" } == 3 }
+        rule.onNodeWithTag("quick").performScrollTo(); type("quick", "11 ب"); see("suggest_بوفيه"); shot("h0_suggest"); tap("suggest_بوفيه"); rule.onNodeWithTag("quick").assertTextContains("11 بوفيه "); shot("h1_taken"); tapDown("quick_save"); until("kept") { m -> m.spends.last().let { it.note == "بوفيه" && it.amount == 11_00L && it.category == 1L } }
+        type("quick", "بوفبه"); see("suggest_بوفيه"); type("quick", "")
+    }
+    /** All of it, with its day and hour; he looks for when he paid something last, and sets a day right. */
+    @Test fun allHisSpending() {
+        lived(); open("2027-01-05T17:00:00"); rule.onNodeWithTag("go_log").performScrollTo(); shot("h2_last"); tap("go_log"); see("log"); shot("h3_log"); find("log", "log_70"); shot("h4_log_before"); rule.onNodeWithTag("log").performScrollToIndex(0)
+        type("log_find", "بنزين"); see("log_last"); shot("h5_found"); assertTrue("only those", rule.onAllNodesWithTag("log_302", true).fetchSemanticsNodes().isEmpty()); tap("log_300"); see("mend_sheet"); shot("h6_mend"); tapDown("mend_day"); see("day_ok"); shot("h7_day"); tap("day_ok"); tapDown("mend_time"); see("time_ok"); tap("clock_24"); tap("time_ok"); back("mend_sheet"); type("log_find", "لا شي مثله"); see("log_none"); shot("h8_none"); type("log_find", "إيجار"); tap("log_72"); see("paid_sheet"); shot("h9_paid"); tap("paid_save"); gone("paid_sheet")
+    }
+    /** A spend moved before the salary is the old salary's, and he is told. */
+    @Test fun aForgottenSpend() {
+        lived(); open("2027-01-05T17:00:00"); val s = app.all.value.money.spends.first { it.id == 302L }; val b = app.all.value.money; val new = b.moved(s, ms("2026-12-20T12:00:00")); app.spend(listOf(new)); until("with the month before") { m -> m.spends.first { it.id == 302L }.month == 1L }
+        tap("go_log"); type("log_find", "مقاضي"); tap("log_302"); see("mend_sheet"); rule.onAllNodesWithTag("mend_month").assertCountEquals(0); shot("h10_moved")
+    }
     @Test fun anAmountIsNotLost() {
         lived(); open("2027-01-05T17:00:00"); tapDown("go_spends"); tap("open_السيارة"); tap("item_بنزين"); see("put_amount"); type("put_amount", "250")
         scene.onActivity { (org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing } as androidx.activity.ComponentDialog).onBackPressedDispatcher.onBackPressed() }; see("draft_save"); shot("a2b_unsaved"); tap("draft_save"); until("kept") { m -> m.spends.any { it.amount == 250_00L } }

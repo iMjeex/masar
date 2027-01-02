@@ -356,9 +356,10 @@ fun SearchSheet(texts: List<String>, onDismiss: () -> Unit, onGo: (page: Int, of
     }
 }
 
-/** Which buttons stand on the page: each can be put away. */
+/** Which buttons stand on the page; the others wait in the menu. */
 @Composable
 fun ToolsSheet(p: ReadPrefs, onDismiss: () -> Unit) = Sheet(onDismiss, "tools_sheet", "أزرار القارئ") {
     val app = LocalContext.current.app
-    Column { READER_TOOLS.forEach { (id, name) -> SwitchRow(name, id !in p.hiddenTools, "show_$id") { on -> app.shelve { prefs { it.copy(hiddenTools = if (on) it.hiddenTools - id else it.hiddenTools + id) } } } } }
+    Text("اللي تطفّيه يروح من الصفحة، وتلقاه في «المزيد» (⋮).", style = t.bodyMedium, color = c.onSurfaceVariant)
+    Column { READER_TOOLS.filter { it.first !in listOf("jump", "highlights") }.forEach { (id, name) -> SwitchRow(name, id !in p.hiddenTools, "show_$id") { on -> app.shelve { prefs { it.copy(hiddenTools = if (on) it.hiddenTools - id else it.hiddenTools + id) } } } } }
 }

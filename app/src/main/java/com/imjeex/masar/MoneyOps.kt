@@ -120,6 +120,8 @@ fun App.dropExtra(p: Plan, extra: Due) = change { m -> dao.dropDue(extra.id); if
 
 // ---------------------------------------------------------------- spending
 fun App.spend(l: List<Spend>) = change { m -> dao.putSpends(l); dao.putCategories(m.everyCategory.filter { c -> c.example && l.any { it.category == c.id } }.map { it.copy(example = false) }) }     // a starter that is used is his
+/** He paid it on another day than the one he ticked it. */
+fun App.paidAt(d: Due, at: Long) = change { m -> m.dues.firstOrNull { it.id == d.id && it.paid }?.let { dao.putDues(listOf(it.copy(paidAt = at))) } }
 fun App.dropSpends(l: List<Spend>) = change { l.forEach { dao.dropSpend(it.id) } }
 fun App.saveCategory(c: Category?, name: String, icon: String, color: Int, items: List<Item>) = change { m ->
     val new = c?.copy(name = name, icon = icon, color = color, example = false) ?: Category(Ids.next(), name, icon, color, (m.everyCategory.maxOfOrNull { it.position } ?: 0) + 1)

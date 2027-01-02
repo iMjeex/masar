@@ -4,6 +4,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
 import com.imjeex.masar.app
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asImageBitmap
 import android.Manifest
@@ -87,8 +93,13 @@ private fun Pill(text: String, icon: ImageVector?, bg: Color, fg: Color, modifie
     }
 }
 @Composable fun MainButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
-    val draft = LocalDraft.current; if (draft != null) SideEffect { draft.name = text; draft.save = if (enabled) onClick else null; draft.keeps = true }
-    Pill(text, icon, c.primary, c.onPrimary, modifier, enabled, onClick)
+    val draft = LocalDraft.current; if (draft != null) SideEffect { draft.name = text; draft.save = if (enabled) onClick else null; draft.keeps = true; draft.ready = enabled }
+    Pill(text, icon, c.primary, c.onPrimary, if (draft == null) modifier else modifier.onGloballyPositioned { draft.end = it.boundsInWindow(clipBounds = false).bottom }, enabled, onClick)
+}
+/** Two buttons beside each other, or one under the other on a narrow phone or with large letters. */
+@Composable fun Two(modifier: Modifier = Modifier, first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    val conf = LocalConfiguration.current
+    if (conf.screenWidthDp / conf.fontScale < 320) Column(modifier, Arrangement.spacedBy(10.dp)) { first(Modifier.fillMaxWidth()); second(Modifier.fillMaxWidth()) } else Row(modifier, Arrangement.spacedBy(10.dp)) { first(Modifier.weight(1f)); second(Modifier.weight(1f)) }
 }
 @Composable fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) = Pill(text, icon, c.surfaceContainerHigh, c.onSurface, modifier.border(1.dp, c.outline.copy(alpha = .45f), CircleShape), enabled, onClick)
 
@@ -150,9 +161,9 @@ fun Bar(share: Float, modifier: Modifier = Modifier, color: Color = c.tertiary) 
 }
 
 @Composable
-fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) =
-    Row(modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (on) c.secondaryContainer else c.surfaceContainerHigh).border(1.dp, if (on) c.tertiary else c.outline.copy(alpha = .45f), CircleShape).selectable(on, role = Role.Checkbox, onClick = LocalDraft.current.touching(onClick)).padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        val ink = if (on) c.onSecondaryContainer else c.onSurface
+fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) =
+    Row(modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (on) c.secondaryContainer else c.surfaceContainerHigh).border(1.dp, if (on) c.tertiary else c.outline.copy(alpha = .45f), CircleShape).selectable(on, enabled, role = Role.Checkbox, onClick = LocalDraft.current.touching(onClick)).padding(16.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        val ink = if (!enabled) c.onSurfaceVariant else if (on) c.onSecondaryContainer else c.onSurface
         if (on || icon != null) Icon(if (on) Icons.Check else icon!!, null, Modifier.size(18.dp), tint = ink)
         Text(text, style = t.titleSmall, color = ink)
     }
@@ -177,26 +188,63 @@ fun Field(value: String, onChange: (String) -> Unit, label: String, tag: String,
         keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.tertiary, focusedLabelColor = c.tertiary, cursorColor = c.tertiary, unfocusedBorderColor = c.outline))
 
+/** As [Field], for one that other things write in too: the mark stays after the last letter. */
+@Composable
+fun Field(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, label: String, tag: String, modifier: Modifier = Modifier) =
+    OutlinedTextField(value, LocalDraft.current.let { d -> { v: TextFieldValue -> if (v.text != value.text) d?.touched = true; onChange(v) } }, modifier.fillMaxWidth().testTag(tag), label = { Text(label, style = LocalTextStyle.current) }, singleLine = true, textStyle = t.bodyLarge, shape = MaterialTheme.shapes.medium,
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.tertiary, focusedLabelColor = c.tertiary, cursorColor = c.tertiary, unfocusedBorderColor = c.outline))
+
+/** Names to press instead of writing them to the end. */
+@Composable
+fun Suggest(names: List<String>, modifier: Modifier = Modifier, onPick: (String) -> Unit) { if (names.isNotEmpty()) Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("suggest"), Arrangement.spacedBy(8.dp)) {
+    names.forEach { n -> Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(c.primaryContainer).clickable(role = Role.Button, onClickLabel = "اكتبها") { onPick(n) }.padding(18.dp, 8.dp).testTag("suggest_$n"), Alignment.Center) { Text(n, style = t.titleSmall, color = c.onPrimaryContainer, maxLines = 1) } }
+} }
+/** A note about a spend, with the names he used before. */
+@Composable
+fun NoteField(value: String, onChange: (String) -> Unit, label: String, tag: String, names: List<String>) {
+    var v by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }; val shown = if (v.text == value) v else TextFieldValue(value, TextRange(value.length)); var typing by remember { mutableStateOf(false) }
+    Field(shown, { if (it.text != value) typing = true; v = it; onChange(it.text) }, label, tag)
+    if (typing) Suggest(remember(value, names) { com.imjeex.masar.logic.QuickAdd.suggest(value, names) }) { n -> v = TextFieldValue(n, TextRange(n.length)); typing = false; onChange(n) }
+}
+
+/** The day and the hour of something that is over. */
+@Composable
+fun WhenRows(at: Long, now: Long, tag: String, onPick: (Long) -> Unit) {
+    val draft = LocalDraft.current; var day by remember { mutableStateOf(false) }; val d = Days.of(at, 0); val minute = com.imjeex.masar.logic.Clock.minuteOfDay(at)
+    Column {
+        SettingRow(Icons.CalendarDays, "التاريخ", null, Days.full(d, now), Modifier.testTag("${tag}_day")) { day = true }
+        TimeRow("الوقت", null, minute, "${tag}_time", Icons.Clock) { if (it != minute) onPick(com.imjeex.masar.data.eventMs(d, it)) }
+        if (at > now) Text("هالوقت ما جا للحين.", Modifier.testTag("${tag}_ahead"), style = t.bodySmall, color = c.error)
+    }
+    if (day) DayDialog(d, { day = false }, last = Days.of(now, 0)) { if (it != d) { draft?.touched = true; onPick(com.imjeex.masar.data.eventMs(it, minute)) } }
+}
+
 /** Reads ٣٥٠٠, 3,500 and 3500 the same way. */
 fun digits(s: String): String = s.map { when (it) { in '٠'..'٩' -> '0' + (it - '٠'); in '۰'..'۹' -> '0' + (it - '۰'); else -> it } }.filter { it in '0'..'9' }.joinToString("").take(9)
 
-/** What he has put into a sheet and not kept yet. The fields in it say when they are [touched]; its main button is what would keep it: [keeps] when there is one, [save] while it can be pressed. */
-class Draft { var touched by mutableStateOf(false); var name = ""; var save: (() -> Unit)? = null; var keeps = false; var asking by mutableStateOf(false) }
+/** What he has put into a sheet and not kept yet. The fields in it say when they are [touched]; its main button is what would keep it: [keeps] when there is one, [save] while it can be pressed, [end]: how far down it reaches, and [view]: how far down the sheet is seen. */
+class Draft { var end by mutableFloatStateOf(0f); var view by mutableFloatStateOf(0f); var touched by mutableStateOf(false); var name by mutableStateOf(""); var save: (() -> Unit)? = null; var keeps by mutableStateOf(false); var ready by mutableStateOf(false); var asking by mutableStateOf(false) }
 val LocalDraft = staticCompositionLocalOf<Draft?> { null }
 fun Draft?.touching(f: () -> Unit): () -> Unit = if (this == null) f else ({ touched = true; f() })
 /** For what is kept at once, inside a sheet that keeps the rest later. */
 @Composable fun KeptAtOnce(content: @Composable () -> Unit) = CompositionLocalProvider(LocalDraft provides null, content = content)
 
 /** [guard]: what was put in and not kept is asked about before the sheet goes. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun Sheet(onDismiss: () -> Unit, tag: String, title: String, scroll: Boolean = true, guard: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val draft = rememberSaveable(saver = Saver<Draft, Boolean>({ it.touched }, { Draft().apply { touched = it } })) { Draft() }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true) { to -> if (guard && to == SheetValue.Hidden && draft.touched && draft.keeps) { draft.asking = true; false } else true }, containerColor = c.background, contentColor = c.onSurface) {
         // a sheet is a window of its own: it has to be told the direction again
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDraft provides draft) {
-            Column(Modifier.fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().imePadding().testTag(tag), Arrangement.spacedBy(GAP)) {
-                Text(title, Modifier.semantics { heading() }, style = t.headlineSmall, color = c.secondary); content()
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+                Box(Modifier.weight(1f, false).onGloballyPositioned { draft.view = it.boundsInWindow(clipBounds = false).bottom }) {
+                    Column(Modifier.fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 20.dp).padding(bottom = 24.dp).testTag(tag), Arrangement.spacedBy(GAP)) {
+                        Text(title, Modifier.semantics { heading() }, style = t.headlineSmall, color = c.secondary); content()
+                    }
+                }
+                // while he types, what keeps it stands over the keys, however long the sheet is
+                if (WindowInsets.isImeVisible && draft.keeps && draft.end > draft.view + 1) CompositionLocalProvider(LocalDraft provides null) { MainButton(draft.name, Modifier.fillMaxWidth().padding(20.dp, 8.dp).testTag("foot_save"), enabled = draft.ready) { draft.save?.invoke() } }
             }
             if (draft.asking) { val save = draft.save; AlertDialog({ draft.asking = false }, containerColor = c.surfaceContainer,
                 title = { Text("ما انحفظ للحين", style = t.titleLarge, color = c.secondary) }, text = { Text(if (save == null) "باقي شي ناقص عشان ينحفظ. لو طلعت الحين يروح اللي سويته." else "لو طلعت الحين يروح اللي سويته.", style = t.bodyLarge, color = c.onSurface) },

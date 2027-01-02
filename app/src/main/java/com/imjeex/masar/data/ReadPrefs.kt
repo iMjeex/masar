@@ -41,22 +41,22 @@ data class ReadPrefs(
     /** Does he want the page laid out anew, or as the book has it? */
     val relaid get() = letter.isNotEmpty() || size != 1f || spacing != 1f
     fun rows(): List<Setting> = mapOf("look" to look.name, "order" to order.name, "lang" to lang, "letter" to letter, "size" to "$size", "gap" to "$spacing", "textColor" to "$textColor", "pageColor" to "$pageColor", "fold" to "$fold", "justify" to "$justify",
-        "trim" to "$crop", "hiddenTools" to hiddenTools.joinToString(","), "voiceSpeed" to "$voiceSpeed", "voice" to voice, "soundVolume" to "$soundVolume", "eyeLight" to "$eyeLight", "nightLight" to "$nightLight").map { (k, v) -> Setting(BEFORE + k, v) }
+        "trim" to "$crop", AWAY to hiddenTools.joinToString(","), "voiceSpeed" to "$voiceSpeed", "voice" to voice, "soundVolume" to "$soundVolume", "eyeLight" to "$eyeLight", "nightLight" to "$nightLight").map { (k, v) -> Setting(BEFORE + k, v) }
 
     companion object {
-        const val BEFORE = "read_"; const val SIZE_MAX = 2.6f
+        const val BEFORE = "read_"; /** under a new name since what is put away stays in the menu: what was hidden before stands on the page again */ private const val AWAY = "toolsAway"; const val SIZE_MAX = 2.6f
         fun of(rows: List<Setting>): ReadPrefs {
             val m = rows.filter { it.name.startsWith(BEFORE) }.associate { it.name.removePrefix(BEFORE) to it.value }; val d = ReadPrefs()
             fun on(k: String, or: Boolean) = m[k]?.toBooleanStrictOrNull() ?: or
             fun num(k: String, or: Float, range: ClosedFloatingPointRange<Float>) = m[k]?.toFloatOrNull()?.takeIf { it in range } ?: or
             return ReadPrefs(Look.entries.firstOrNull { it.name == m["look"] } ?: d.look, Order.entries.firstOrNull { it.name == m["order"] } ?: d.order, m["lang"] ?: d.lang, m["letter"] ?: d.letter, num("size", d.size, 1f..SIZE_MAX), num("gap", d.spacing, 1f..2f),
                 m["textColor"]?.toIntOrNull() ?: d.textColor, m["pageColor"]?.toIntOrNull() ?: d.pageColor, on("fold", d.fold), on("justify", d.justify), on("trim", d.crop),
-                m["hiddenTools"].orEmpty().split(",").filter { it.isNotEmpty() }.toSet(), num("voiceSpeed", d.voiceSpeed, .5f..2f), m["voice"] ?: d.voice, num("soundVolume", d.soundVolume, 0f..1f), num("eyeLight", 0f, 0f..1f), num("nightLight", 0f, 0f..1f))
+                m[AWAY].orEmpty().split(",").filter { it.isNotEmpty() }.toSet(), num("voiceSpeed", d.voiceSpeed, .5f..2f), m["voice"] ?: d.voice, num("soundVolume", d.soundVolume, 0f..1f), num("eyeLight", 0f, 0f..1f), num("nightLight", 0f, 0f..1f))
         }
     }
 }
 
-/** The reader's buttons, each of which he can put away, by the names that stand on them. */
+/** The reader's buttons, each of which he can move into the menu, by the names that stand on them. */
 val READER_TOOLS = listOf("pin" to "المسمار", "marker" to "قلم التظليل", "listen" to "استماع", "sounds" to "أصوات", "chapters" to "الفصول", "font" to "العرض", "jump" to "روح لصفحة", "search" to "بحث", "highlights" to "محفوظات الكتاب")
 
 fun toolName(id: String) = READER_TOOLS.first { it.first == id }.second
