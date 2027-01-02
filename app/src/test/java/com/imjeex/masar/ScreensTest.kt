@@ -78,7 +78,7 @@ class ScreensTest {
     /** A narrow phone and large letters: what he types is in sight from the first step, and no number is cut away. */
     @Test @Config(qualifiers = "ar-w360dp-h640dp-xhdpi", fontScale = 1.3f) fun anOldPhoneWithBigLetters() {
         time("24T16:50:00"); open(); see("welcome"); shot("v0_welcome"); rule.onNodeWithTag("w_name").assertIsDisplayed(); type("w_name", "سالم"); tap("w_next"); see("w_wake"); shot("v1_times"); rule.onNodeWithTag("w_start").assertIsDisplayed(); tap("w_next"); see("w_own"); shot("v2_habits"); tap("w_next"); see("w_own_field"); shot("v3_fields"); tap("w_next"); see("today")
-        rule.onNodeWithTag("streak", true).performScrollTo(); shot("v4_today"); assertTrue("the number goes on to the next line", rule.onNodeWithTag("streak", true).getBoundsInRoot().height > androidx.compose.ui.unit.Dp(78f)); tap("tab_ME"); rule.onNodeWithTag("backup").performScrollTo(); shot("v5_backup")
+        rule.onNodeWithTag("streak", true).performScrollTo(); shot("v4_today"); assertTrue("the number goes on to the next line", rule.onNodeWithTag("streak", true).getBoundsInRoot().let { it.bottom - it.top } > androidx.compose.ui.unit.Dp(78f)); tap("tab_ME"); rule.onNodeWithTag("backup").performScrollTo(); shot("v5_backup")
     }
     @Test @Config(sdk = [31]) fun olderPhone() = day("24T16:20:00", "13b_older")
     @Test @Config(fontScale = 1.5f) fun bigLetters() { day("24T16:20:00", "60_big"); down("today", .6f); shot("61_big_down"); habits(); shot("62_big_habits"); tap("tab_LEARN"); shot("63_big_learn"); tap("tab_ME"); shot("64_big_me") }
