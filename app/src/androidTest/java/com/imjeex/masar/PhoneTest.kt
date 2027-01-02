@@ -90,7 +90,8 @@ class PhoneTest {
         find("اكتب مثل: قهوة 15 وبنزين 50").click(); Thread.sleep(3000); ui.wait(Until.findObject(By.focused(true)), 5000).text = "قهوة 15 وبنزين 50"; find("سجّلها كلها"); Thread.sleep(1500); shot("10_quick"); find("سجّلها كلها").click()
         find("7,435"); assertEquals(2, runBlocking { app.dao.spendList() }.size); Thread.sleep(1500); shot("11_kept")
         // a long sheet: while he types in it, what keeps it stands over the keys
-        find("سجل المصاريف").click(); Thread.sleep(1500); shot("12_log"); ui.findObjects(By.text("بنزين")).first().click(); find("التاريخ"); find("ملاحظة (اختياري)").click(); Thread.sleep(5000); shot("13_over_the_keys")
+        find("سجل المصاريف").click(); Thread.sleep(1500); shot("12_log"); for (n in 0..4) if (ui.wait(Until.findObject(By.text("التاريخ")), 3000) == null) runCatching { find("بنزين").click() }     // the page may still be on its way
+        find("التاريخ"); Thread.sleep(1200); find("ملاحظة (اختياري)").click(); Thread.sleep(5000); shot("13_over_the_keys")
         ins.uiAutomation.apply { serviceInfo = serviceInfo.apply { flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS } }; val keys = android.graphics.Rect(); ins.uiAutomation.windows.first { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }.getBoundsInScreen(keys)
         val save = find("احفظ").visibleBounds; assertTrue("save $save over the keys $keys", keys.height() in 400..1600 && save.bottom <= keys.top + 8); find("احفظ").click(); Thread.sleep(1500); shot("14_log")
         // the month as a file in the phone's own downloads; taken out again it is the same file, and not a second one
