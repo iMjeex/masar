@@ -39,6 +39,7 @@ Native Android life planner: Kotlin, Jetpack Compose, Material 3, Room. Arabic, 
 - `App.kt`, `LifeOps.kt`, `MoneyOps.kt`: what the app does, reminders. `data/`: entities, state, backup. `logic/`: days and time.
 - `epub/`: EPUB books, read and cut into pages once (raise `EpubPages.VERSION` when that changes). A book he only looks into has a number below zero: it counts nowhere until he keeps it.
 - `ui/`: screens. `Flow.kt`: how pages change; `Rolling.kt`: numbers that roll; `Moving.kt`: order by the finger. `reader/`, `pdf/`, `audio/`: books and the reading voice. `scene/`: the living village.
+- `audio/Notes.kt`: where the notes at the foot of a page begin; the voice passes over them. `data/Money.kt` `log()`: all he ever paid; dates there follow the calendar.
 - A day begins at the hour he chose (`prefs.dayStart`), not always at midnight: use `Days.of`.
 
 ## Build
