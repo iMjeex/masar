@@ -208,7 +208,7 @@ fun MonthsPage(b: Money, back: () -> Unit) {
 fun LogPage(b: Money, now: Long, back: () -> Unit, open: (MoneySheet) -> Unit) {
     var words by rememberSaveable { mutableStateOf("") }; val l = remember(b, words) { b.log(words) }; val days = remember(l) { l.groupBy { Days.of(it.at, 0) }.entries.toList() }; val asked = words.isNotBlank()
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding().testTag("log"), contentPadding = PaddingValues(EDGE, 0.dp, EDGE, 24.dp), verticalArrangement = Arrangement.spacedBy(GAP)) {
-        item { PageTitle("كل المصاريف", "ومعها الفواتير والأقساط اللي دفعتها", back) }
+        item { PageTitle("سجل المصاريف", "ومعها الفواتير والأقساط اللي دفعتها", back) }
         item { Field(words, { words = it.cut(40) }, "ابحث باسم المصروف أو تصنيفه", "log_find") }
         if (l.isEmpty()) item { Text(if (asked) "ما لقيت شي بهالاسم." else "ما سجّلت شي للحين.", Modifier.testTag("log_none"), style = t.bodyLarge, color = c.onSurfaceVariant) }
         else if (asked) item { Note("آخر مرة: ${Days.stampOf(l[0].at, now)}" + if (l.size > 1) ". المجموع ${money(l.sumOf { it.amount })} على ${times(l.size)}" else "", Icons.Clock, 1, Modifier.testTag("log_last")) }

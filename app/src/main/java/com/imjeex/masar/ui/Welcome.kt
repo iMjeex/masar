@@ -50,7 +50,7 @@ fun Welcome(app: App, light: Light) {
     BoxWithConstraints(Modifier.fillMaxSize().background(c.background).testTag("welcome")) {
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(); val room = maxHeight / LocalDensity.current.fontScale
         // on a small phone or with large letters the view is low, and then gives its place to the words
-        val h = if (room >= 700.dp) maxWidth * .75f + top + 10.dp else maxHeight * .26f + top; val short = room < 560.dp || WindowInsets.isImeVisible
+        val h by androidx.compose.animation.core.animateDpAsState(if (room >= 700.dp) maxWidth * .75f + top + 10.dp else if (step < 2) maxHeight * .26f + top else top + 26.dp, label = "view"); val short = room < 560.dp || WindowInsets.isImeVisible
         Column(Modifier.fillMaxSize().imePadding()) {
             // with the keyboard open the words matter more than the view
             Box(Modifier.fillMaxWidth().height(if (short) top else h)) { if (!short) VillageScene(light, Modifier.fillMaxSize()) }

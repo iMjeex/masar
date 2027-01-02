@@ -282,7 +282,7 @@ private fun QuickCard(b: Money, mo: Month, now: Long, app: App, say: Say, open: 
     if (read.isEmpty() && b.spends.isNotEmpty()) Column(Modifier.padding(top = 12.dp)) {
         if (last.isNotEmpty()) Text("آخر اللي سجلته", style = t.titleSmall, color = c.onSurfaceVariant)
         last.forEach { s -> SpendLine(s.note.ifBlank { b.nameOf(s.category, s.item) }, Days.stampOf(s.at, now), s.amount, Modifier.testTag("last_${kotlin.math.abs(s.amount) / 100}")) { open(MoneySheet.Mend(s)) } }
-        TextButton(all, Modifier.fillMaxWidth().testTag("go_log")) { Text("كل المصاريف", style = t.titleSmall, color = c.tertiary) }
+        TextButton(all, Modifier.fillMaxWidth().testTag("go_log")) { Text("سجل المصاريف", style = t.titleSmall, color = c.tertiary) }
     }
     if (choosing in read.indices) Sheet({ choosing = -1 }, "place_sheet", "تصنيف «${read[choosing].name.ifBlank { money(read[choosing].amount) }}»", guard = false) {
         MoneyField(sums[choosing] ?: plain(read[choosing].amount), { sums[choosing] = it }, "المبلغ", "place_amount")
