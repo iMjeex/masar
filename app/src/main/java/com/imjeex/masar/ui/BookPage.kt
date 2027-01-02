@@ -113,7 +113,7 @@ fun BookPage(id: Long, all: All, m: Moment, app: App, nav: Nav, tell: (String) -
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ShelfChips(lib: Shelves, on: Long, tag: String, onPick: (Long) -> Unit, onNew: () -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Chip("بدون رف", lib.shelves.none { it.id == on }, Modifier.testTag("${tag}_noshelf")) { onPick(0) }; lib.shelves.forEach { s -> Chip(s.name, on == s.id, Modifier.testTag("${tag}_shelf_${s.name}")) { onPick(s.id) } }; Chip("رف جديد", false, Modifier.testTag("${tag}_newshelf"), Icons.Plus, onNew)
+    Chip("بدون رف", lib.shelves.none { it.id == on }, Modifier.testTag("${tag}_noshelf")) { onPick(0) }; lib.shelves.forEach { s -> Chip(s.name, on == s.id, Modifier.testTag("${tag}_shelf_${s.name}")) { onPick(s.id) } }; Chip("رف جديد", false, Modifier.testTag("${tag}_newshelf"), Icons.Plus, onClick = onNew)
 }
 
 @Composable

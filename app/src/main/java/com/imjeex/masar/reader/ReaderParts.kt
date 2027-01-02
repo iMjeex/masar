@@ -239,7 +239,7 @@ fun BoxScope.ModeHint(text: String?, done: String, tag: String, onDone: () -> Un
 
 /** He has gone to another place while the voice reads on, or rests: the way back to it. */
 @Composable
-fun BackToVoice(page: Int?, modifier: Modifier = Modifier, onBack: () -> Unit) = Chip(if (page == null) "ارجع للصوت" else "ارجع للصوت، صفحة ${page + 1}", false, modifier.testTag("to_voice"), Icons.Headphones, onBack)
+fun BackToVoice(page: Int?, modifier: Modifier = Modifier, onBack: () -> Unit) = Chip(if (page == null) "ارجع للصوت" else "ارجع للصوت، صفحة ${page + 1}", false, modifier.testTag("to_voice"), Icons.Headphones, onClick = onBack)
 
 @Composable
 fun JumpDialog(count: Int, onDismiss: () -> Unit, onGo: (Int) -> Unit) = Sheet(onDismiss, "jump_sheet", guard = false, title = "روح لصفحة") {
