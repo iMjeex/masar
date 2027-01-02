@@ -1,0 +1,5 @@
+ToneTest > eachLookKeepsItsOwnBrightness PASSED
+ToneTest > paperAndInkAreTheChosenOnes STARTED
+ToneTest > paperAndInkAreTheChosenOnes PASSED
+ToneTest > aColourStaysItself STARTED
+ToneTest > aColourStaysItself PASSED
